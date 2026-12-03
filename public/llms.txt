@@ -17,6 +17,7 @@
 ## Experiments
 - [Democracy](https://www.kiwee.one/democracy): bilingual (BG/EN) interactive explainer of the five layers of democracy and how Bulgaria scores on them since 1989, using V-Dem data.
 - [Four Bulgarias](https://www.kiwee.one/four-bulgarias): bilingual (BG/EN) interactive explainer that splits Bulgaria's divide into four quadrants (EU or Russia lean × trust in the system) and shows what they share on fears, belonging, beliefs, convictions and affiliation.
+- [House of Cards](https://www.kiwee.one/house-of-cards): interactive playing-card explainer (in Bulgarian) of who really holds power in Bulgaria and Sofia — perceived vs real power of each post, its levers, limits, accountability and sources.
 - [Samardala](https://samardala.com): a live WebGL experience about the Bulgarian herb samardala.
 - [F1 Predictor](https://www.kiwee.one/f1predictor): AI-powered F1 Fantasy prediction tool.
 

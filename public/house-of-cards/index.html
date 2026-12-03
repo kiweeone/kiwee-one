@@ -201,12 +201,29 @@ body.tarot .sub{font-weight:700}
 .tarot .big .face{border-radius:14px;padding:26px 22px;box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 0 0 8px var(--paper),inset 0 0 0 10px var(--gold)}
 .tarot .big .face.back{border:0!important}
 .big .trk{font-size:30px}
-.big .tic{width:150px;height:150px}
-.big .tban{font-size:26px;padding:10px 4px}
+.big .tic{width:150px;height:150px;color:var(--ink)}
+.big .tban{font-size:22px;padding:10px 4px}
+.anum{font-family:var(--serif);font-weight:700;font-size:max(11px,calc(var(--cw)*.14));line-height:1;letter-spacing:.08em;color:var(--ink-2)}
+.tarot .mini .tic{width:calc(var(--cw)*.42);height:calc(var(--cw)*.42);color:var(--ink)}
+.tic.rev svg{transform:rotate(180deg)}
+.tarot .mini .tban{font-size:max(9px,calc(var(--cw)*.085));letter-spacing:.1em;text-transform:uppercase;padding:calc(var(--cw)*.035) 0;color:var(--red)}
+.tpost{display:block;font-family:var(--serif);font-weight:700;font-size:max(11px,calc(var(--cw)*.12));line-height:1.08;color:var(--ink);text-align:center;text-wrap:balance;hyphens:auto;-webkit-hyphens:auto;hyphenate-limit-chars:13 6 5}
+html[lang="bg"] .tpost{hyphens:manual;-webkit-hyphens:manual}
+.trank{display:inline-flex;align-items:center;gap:3px;font-family:var(--sans);font-weight:700;font-size:max(9px,calc(var(--cw)*.075));letter-spacing:.06em;text-transform:uppercase;line-height:1}
+.tsu{display:inline-grid;width:1.25em;height:1.25em}.tsu svg{width:100%;height:100%}
+.tarot .mini .back .tic{width:calc(var(--cw)*.3);height:calc(var(--cw)*.3);color:var(--ink-3)}
+.tarot .real .mini .flip{transform:rotateX(180deg)}
+.tarot .back{transform:rotateX(180deg)}
+.tarot .big.on .flip{transform:rotateX(180deg)}
+.big .anum{font-size:26px}
+.big .tpost{font-size:22px}
+.big .tban{color:var(--red);letter-spacing:.1em;text-transform:uppercase}
+.big .tic.sm{width:70px;height:70px;color:var(--ink-3)}
 .tarot .big .head{font-family:var(--serif);font-weight:700;font-size:27px;line-height:1.15}
 .tarot .big .cap{color:var(--ink-3)}
 html[lang="bg"] .mini .nm,html[lang="bg"] .tban{hyphens:manual;-webkit-hyphens:manual}
 @media (max-width:640px){
+  .tpost{font-size:10.5px}
   .mini .nm{font-size:11px;letter-spacing:-.01em;hyphenate-limit-chars:9 4 4;overflow-wrap:break-word}
   .tabs{gap:10px}.tab{gap:12px;min-height:60px;padding:10px 16px 10px 12px}
   .crumbs{flex-wrap:wrap}
@@ -392,8 +409,8 @@ st.tarot = new URLSearchParams(location.search).get('deck') === 'tarot';
 const TT = {
   eyebrow:{bg:'Таро на властта · България и София',en:'The Tarot of Power · Bulgaria and Sofia'},
   sub:{bg:'Изтегли картите на властта',en:'Draw the cards of power'},
-  lede:{bg:'Картите са подредени според това колко силни изглеждат постовете. Обърни ги за тълкуване и виж кой пада и кой се издига. Натисни карта, за да прочетеш значението ѝ.',en:'The cards are ordered by how powerful each post looks. Turn them for the reading and watch who falls and who rises. Tap a card to read its meaning.'},
-  perceived:{bg:'Както изглежда',en:'As it appears'}, realP:{bg:'Тълкуване',en:'The reading'},
+  lede:{bg:'Всеки пост е карта от Голямата аркана. Изправена показва как изглежда властта му, обърната — какво всъщност може. Обърни картите и виж кой пада и кой се издига.',en:'Each post is a card from the Major Arcana. Upright shows how its power looks; reversed shows what it can actually do. Turn the cards and watch who falls and who rises.'},
+  perceived:{bg:'Изправени',en:'Upright'}, realP:{bg:'Обърнати',en:'Reversed'},
   legend:{bg:'Какво значат мастите',en:'What the suits mean'},
   sp:{bg:'Жезли — изпълнителна',en:'Wands — executive'}, he:{bg:'Чаши — представителна',en:'Cups — representative'},
   cl:{bg:'Мечове — съдебна и контрол',en:'Swords — judiciary and oversight'}, di:{bg:'Пентакли — пари, регулатори',en:'Pentacles — money, regulators'},
@@ -403,9 +420,9 @@ const TT = {
   caseTab:{bg:'Разклад: парното',en:'Spread: Sofia’s heating'},
   caseH:{bg:'Разклад: кризата с парното',en:'Spread: Sofia’s heating crisis'},
   redeal:{bg:'Разбъркай и изтегли отново',en:'Shuffle and draw again'}, boxFoot:{bg:'Таро на властта',en:'The Tarot of Power'},
-  capR:{bg:'Тълкуване',en:'The reading'}, capJ:{bg:'Нулевата карта',en:'Card zero'}, capRJ:{bg:'Без ранг',en:'Unranked'},
+  capR:{bg:'Обърната карта',en:'Reversed'}, looks:{bg:'от ',en:'from '}, capUp:{bg:'Изправена: ',en:'Upright: '}, capJ:{bg:'Нулевата карта',en:'Card zero'}, capRJ:{bg:'Без ранг',en:'Unranked'},
   noval:{bg:'без ранг',en:'unranked'}, unranked:{bg:'без ранг',en:'unranked'},
-  vis:{bg:'изглежда',en:'appears'}, real:{bg:'тълкуване',en:'reading'}, jokerMeta:{bg:'Глупакът, без ранг',en:'The Fool, unranked'},
+  vis:{bg:'изправена',en:'upright'}, real:{bg:'обърната',en:'reversed'}, jokerMeta:{bg:'Глупакът, без ранг',en:'The Fool, unranked'},
   shEnd:{bg:'Коя карта те изненада? Сподели разклада.',en:'Which card surprised you? Share the spread.'},
   title:{bg:'House of Cards — таро на властта',en:'House of Cards — the tarot of power'},
   tarotOn:{bg:'Обратно към картите за игра',en:'Back to playing cards'}
@@ -461,11 +478,40 @@ function deltaOf(c){
 }
 const SHY = {председател:'пред-се-да-тел',представител:'пред-ста-ви-тел',енергетиката:'енер-ге-ти-ка-та',вътрешните:'вът-реш-ни-те',финансите:'фи-нан-си-те',конституционен:'кон-сти-ту-ци-о-нен',административен:'ад-ми-ни-стра-ти-вен',прокуратура:'про-ку-ра-ту-ра',комисия:'ко-ми-сия',управител:'уп-ра-ви-тел',европейска:'ев-ро-пей-ска'};
 const shy = (s) => esc(s).replace(/[А-Яа-я]{7,}/g, (w) => { const h = SHY[w.toLowerCase()]; if (!h) return w; let k = 0; return h.split('-').map((p) => { const o = w.slice(k, k + p.length); k += p.length; return o; }).join('&shy;'); });
+
+const ARC = {
+  1:['Магът','The Magician','воля, умение, инструменти','will, skill, tools','неизползвани инструменти','tools left unused','<path d="M5 19 15 9"/><path d="M14 8l2 2"/><path d="M18 3v5M15.5 5.5h5"/><path d="M20 11v2.5M18.8 12.2h2.4"/>'],
+  2:['Върховната жрица','The High Priestess','пазителка на прага, скрито знание','keeper of the threshold, hidden knowledge','затворени врати','closed doors','<path d="M5 4v16M19 4v16M3.5 4h3M17.5 4h3M3.5 20h3M17.5 20h3"/><path d="M13.5 8.5a3.6 3.6 0 1 0 0 7 2.9 2.9 0 0 1 0-7z"/>'],
+  3:['Императрицата','The Empress','създава, ражда, дава','creation, abundance, care','всички зависят от нея','everyone depends on her','<circle cx="12" cy="9" r="5"/><path d="M12 14v8M8.5 18.5h7"/>'],
+  4:['Императорът','The Emperor','ред, авторитет, контрол','order, authority, control','власт без опора','authority without footing','<path d="M4.5 17 3.5 8l4.5 3.5L12 5l4 6.5L20.5 8l-1 9z"/><path d="M4.5 20.5h15"/>'],
+  5:['Жрецът','The Hierophant','традиция, институция, морален авторитет','tradition, institution, moral authority','форма без лостове','form without levers','<path d="M12 2.5v19M9 6h6M7.5 10h9M6 14h12"/>'],
+  6:['Влюбените','The Lovers','избор, съюз','choice, union','изборът е чужд','the choice is someone else’s','<circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/><path d="M12 3.5l.8 1.7 1.7.8-1.7.8L12 8.5l-.8-1.7-1.7-.8 1.7-.8z"/>'],
+  7:['Колесницата','The Chariot','воля, движение напред','will, forward motion','без спирачки','no brakes','<path d="M4 6.5h16"/><path d="M6 6.5v3M18 6.5v3"/><path d="M5 9.5h14l-2 6H7z"/><circle cx="8" cy="18" r="2.4"/><circle cx="16" cy="18" r="2.4"/>'],
+  8:['Силата','Strength','сила, овладяна с мекота','strength tamed with gentleness','сила без последствия','force without consequence','<path d="M12 7.5c-1.8-2.4-5-2.4-5 0s3.2 2.4 5 0 5-2.4 5 0-3.2 2.4-5 0z"/><path d="M6 12h12v3.5a6 6 0 0 1-12 0z"/>'],
+  9:['Отшелникът','The Hermit','търси истината с фенер','seeks the truth with a lantern','вижда, но не наказва','sees, but cannot punish','<path d="M12 2v2.5"/><path d="M9.5 4.5h5l1 2.5h-7z"/><path d="M8.5 7h7v9h-7z"/><path d="M12 9.5l1.6 2.3L12 14l-1.6-2.2z"/><path d="M12 16v3M9.5 19.5h5"/>'],
+  10:['Колелото на съдбата','Wheel of Fortune','цикли, повратни точки','cycles, turning points','колелото се върти само','the wheel turns on its own','<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 3.5V10M12 14v6.5M3.5 12H10M14 12h6.5M6 6l4.6 4.6M13.4 13.4 18 18M18 6l-4.6 4.6M10.6 13.4 6 18"/>'],
+  11:['Справедливостта','Justice','равновесие, причина и следствие','balance, cause and effect','никой не държи везните','no one holds the scales','<path d="M12 3v17M7.5 20.5h9M4.5 7h15"/><path d="M4.5 7 2 13h5zM19.5 7 17 13h5z"/><path d="M2 13a2.5 1.6 0 0 0 5 0M17 13a2.5 1.6 0 0 0 5 0"/>'],
+  12:['Обесеният','The Hanged Man','пауза, изчакване','pause, suspension','вързани ръце','tied hands','<path d="M3.5 4h17M12 4v4.5"/><path d="M9.5 6.5 12 8.5l2.5-2"/><path d="M12 8.5V15"/><path d="M9 11.5h6"/><circle cx="12" cy="17.5" r="2.3"/>'],
+  13:['Смъртта','Death','край и ново начало','endings and new beginnings','отказ от промяна','refusing change','<path d="M12 4.5a3 3 0 0 1 3 2.8 3 3 0 0 1 2 3.9 3 3 0 0 1-3 2.8h-4a3 3 0 0 1-3-2.8 3 3 0 0 1 2-3.9 3 3 0 0 1 3-2.8z"/><circle cx="12" cy="10" r="1.6"/><path d="M12 14v7.5M12 18.5l-3-2"/>'],
+  14:['Умереността','Temperance','мярка, смесване, равновесие','measure, blending, balance','мярката я определя друг','someone else sets the measure','<path d="M3.5 4.5h6.5l-1 5H4.5z"/><path d="M14 14.5h6.5l-1 5h-4.5z"/><path d="M9.5 8.5c3 .3 5.6 2.3 6.6 5.6" stroke-dasharray="1.6 1.6"/>'],
+  15:['Дяволът','The Devil','обвързаност, зависимост','bondage, dependence','веригите държат и двете страни','the chains bind both sides','<rect x="2.5" y="9" width="10.5" height="6" rx="3"/><rect x="11" y="9" width="10.5" height="6" rx="3"/>'],
+  16:['Кулата','The Tower','внезапен срив, разкритие','sudden collapse, revelation','всички гледат кулата, не основите','everyone watches the tower, not its base','<path d="M8 21V8.5h8V21"/><path d="M7 8.5 8 5.5h8l1 3"/><path d="M11 21v-4h2v4"/><path d="M19.5 2 17 5.5h2.6L17 9.5"/>'],
+  17:['Звездата','The Star','надежда, вдъхновение','hope, inspiration','надежда без лостове','hope without levers','<path d="M12 3v18M3 12h18M6 6l12 12M18 6 6 18"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>'],
+  18:['Луната','The Moon','скритото, невидимото','the hidden, the unseen','влияние без отговорност','influence without accountability','<path d="M15.5 3.5a8.5 8.5 0 1 0 5 14.3 7 7 0 0 1-5-14.3z"/>'],
+  19:['Слънцето','The Sun','светлина, топлина','light, warmth','топлината идва от другаде','the warmth comes from elsewhere','<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'],
+  20:['Съдът','Judgement','последна дума, призив','the final word, a calling','мълчи, докато не го повикат','silent until someone calls','<path d="M3.5 10v4h3l9.5 5.5V4.5L6.5 10z"/><path d="M19 9c1.2 1.8 1.2 4.2 0 6"/>'],
+  21:['Светът','The World','завършеност, по-голямото цяло','completion, the bigger whole','решенията са в по-голям свят','decisions live in a bigger world','<ellipse cx="12" cy="12" rx="6.5" ry="9"/><path d="M12 8.6l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z"/>']
+};
+const POST = {'Министър-председател':4,'Президент':5,'Служебен премиер':7,'Министър на вътрешните работи':8,'Министър на финансите':1,'Министър на енергетиката':19,'Областен управител':16,'Народно събрание':3,'Народен представител':6,'Председател на НС':2,'Постоянна комисия на НС':14,'Партиен лидер без пост':18,'Главен прокурор':11,'Конституционен съд':20,'КПК':13,'Омбудсман':17,'ВСС':10,'Административен съд':20,'Европейска прокуратура':9,'Управител на БНБ':21,'Сметна палата':9,'КЕВР':14,'Булгаргаз / БЕХ':15,'АДФИ':12,
+  'Кмет на София':4,'Районен кмет':17,'Главен архитект':1,'Заместник-кмет':10,'Столичен инспекторат':8,'Столичен общински съвет':3,'Председател на СОС':2,'Общински съветник':6,'Комисия на СОС':12,'Партийни централи в СОС':18,'Софийска градска прокуратура':11,'Общински омбудсман':17,'Директор на „Топлофикация“':16,'Директор на общинско дружество':7,'„Софийска вода“':14,'Надзорен съвет на „Топлофикация“':2};
+const ROMA = (x) => ['0','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI'][x];
+const arcOf = (c) => { const k = POST[c.n]; const a = ARC[k]; const e = st.lang === 'en'; return { num: ROMA(k), name: a[e?1:0], up: a[e?3:2], rev: a[e?5:4], svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+a[6]+'</svg>' }; };
 function miniTarot(c, lab){
-  const dl = deltaOf(c), n = f(c,'n'), col = colorOf(c.s), v = rankLabel(c.v), r = rankLabel(c.r);
+  const dl = deltaOf(c), n = f(c,'n'), col = colorOf(c.s), v = rankLabel(c.v), r = rankLabel(c.r), a = arcOf(c), jk = isJoker(c);
+  const rk = (x) => '<span class="trank" style="color:'+col+'"><span class="tsu">'+suitSVG(c.s)+'</span>'+esc(jk ? tr('unranked') : x)+'</span>';
   return '<button class="mini" data-id="'+c.id+'" aria-label="'+esc(lab)+'"><span class="flip">'+
-    '<span class="face tf"><span class="trk" style="color:'+col+'">'+esc(v)+'</span><span class="tic" style="color:'+col+'">'+suitSVG(c.s)+'</span><span class="tban">'+shy(n)+'</span></span>'+
-    '<span class="face back tf"><span class="top"><span class="trk" style="color:'+col+'">'+esc(r)+'</span><span class="delta" style="color:'+dl.col+';font-size:max(9px,calc(var(--cw)*.09))">'+esc(dl.t)+'</span></span><span class="nm" style="text-align:center">'+shy(n)+'</span><span class="foot" style="justify-content:center">'+(isJoker(c)?tr('unranked'):esc(tr('looks')+v))+'</span></span>'+
+    '<span class="face tf"><span class="anum">'+a.num+'</span><span class="tic">'+a.svg+'</span><span class="tban">'+esc(a.name)+'</span><span class="tpost">'+shy(n)+'</span>'+rk(v)+'</span>'+
+    '<span class="face back tf"><span class="top">'+rk(r)+'<span class="delta" style="color:'+dl.col+';font-size:max(9px,calc(var(--cw)*.09))">'+esc(dl.t)+'</span></span><span class="tic rev">'+a.svg+'</span><span class="tpost">'+shy(n)+'</span><span class="foot" style="justify-content:center">'+(jk?esc(a.name):esc(tr('looks')+v))+'</span></span>'+
   '</span></button>';
 }
 function miniHTML(c){
@@ -564,11 +610,14 @@ const openSecs = new Set(['L']);
 function fillCard(id){
   const c = ALL[id]; if (!c) return;
   const col = colorOf(c.s), joker = isJoker(c), n = f(c,'n');
+  const a = st.tarot ? arcOf(c) : null;
   if (st.tarot) big.innerHTML = '<span class="flip">'+
-    '<span class="face tf" style="justify-content:space-between">'+'<span class="trk" style="color:'+col+'">'+esc(rankLabel(c.v))+'</span><span class="tic" style="color:'+col+'">'+suitSVG(c.s)+'</span><span style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%"><span class="tban" id="mName">'+esc(n)+'</span><span class="cap">'+tr(joker?'capJ':'capV')+'</span></span></span>'+
-    '<span class="face back" style="gap:14px;justify-content:flex-start"><span style="display:flex;justify-content:space-between;align-items:baseline"><span class="trk" style="color:'+col+'">'+esc(rankLabel(c.r))+'</span><span class="cap">'+tr(joker?'capRJ':'capR')+'</span></span>'+
-      '<p class="head">'+esc(f(c,'h'))+'</p><span class="cap" style="color:'+col+'">'+esc(SUITN[c.s][st.lang])+'</span>'+
-      '<span class="tags">'+f(c,'tags').map((t) => '<span>'+esc(t)+'</span>').join('')+'</span></span>'+
+    '<span class="face tf" style="justify-content:space-between"><span class="anum">'+a.num+'</span><span class="tic">'+a.svg+'</span>'+
+      '<span style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%"><span class="tban">'+esc(a.name)+'</span><span class="tpost" id="mName">'+esc(n)+'</span><span class="cap" style="text-transform:none;letter-spacing:0;font-style:italic">'+tr('capUp')+esc(a.up)+'</span></span></span>'+
+    '<span class="face back tf" style="gap:12px;justify-content:flex-start"><span style="display:flex;justify-content:space-between;align-items:baseline;width:100%"><span class="trk" style="color:'+col+'">'+esc(rankLabel(c.r))+'</span><span class="cap">'+tr(joker?'capRJ':'capR')+'</span></span>'+
+      '<span class="tic rev sm">'+a.svg+'</span><p class="head" style="text-align:center">'+esc(f(c,'h'))+'</p>'+
+      '<span class="cap" style="text-transform:none;letter-spacing:0;font-style:italic;text-align:center">'+esc(a.name)+' · '+esc(a.rev)+'</span>'+
+      '<span class="tags" style="justify-content:center">'+f(c,'tags').map((x) => '<span>'+esc(x)+'</span>').join('')+'</span></span>'+
   '</span>';
   else big.innerHTML = '<span class="flip">'+
     '<span class="face" style="color:'+col+'">'+cornerHTML(c,'v')+

@@ -20,7 +20,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;800&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --felt:#10231C;--felt-2:#17302A;--felt-3:#1E3A30;--line:#35554A;--line-2:#4A6A5E;
@@ -166,6 +166,31 @@ footer{margin:40px 0 0;padding-top:20px;border-top:1px solid var(--line);display
 .acc p{margin:0;padding:0 20px 16px;font-size:15px;color:#D9D4C8}
 .acc[hidden]{display:none}
 
+.foot-r{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mode-switch{cursor:pointer;min-height:36px;padding:0 12px;border-radius:999px;border:1px dashed var(--line-2);background:transparent;color:var(--muted);font-size:13px;font-weight:600}
+.mode-switch:hover{color:var(--gold);border-color:var(--gold)}
+.pile svg,.lg .s svg{width:70%;height:70%}
+/* таро */
+body.tarot{--felt:#15122A;--felt-2:#1E1A38;--felt-3:#29234A;--line:#3B3463;--line-2:#554C86;--paper:#F3EAD3;--paper-2:#E6DABB;--ink:#2B2340;--ink-2:#463C5E;--ink-3:#685D78;--gold:#D9B86C;--gold-2:#ECD49A;--red:#8E2F3C;--joker:#8E2F3C;--text:#EFE8D8;--text-2:#D2C8B6;--muted:#ADA3BE;--up:#2B5DA8;--down:#9A4B12;--serif:"Cormorant Garamond",Georgia,serif}
+body.tarot h1,body.tarot .sub{letter-spacing:0}
+body.tarot .sub{font-weight:700}
+.tarot .mini{height:calc(var(--cw)*1.72)}
+.tarot .mini .face{border-radius:calc(var(--cw)*.06);box-shadow:0 8px 20px rgba(0,0,0,.45),inset 0 0 0 calc(var(--cw)*.035) var(--paper),inset 0 0 0 calc(var(--cw)*.05) var(--gold);padding:calc(var(--cw)*.11) calc(var(--cw)*.09)}
+.tf{align-items:center}
+.trk{font-family:var(--serif);font-weight:700;font-size:calc(var(--cw)*.17);line-height:1;letter-spacing:.06em;text-transform:uppercase}
+.tic{display:grid;place-items:center;width:calc(var(--cw)*.52);height:calc(var(--cw)*.52)}
+.tic svg{width:100%;height:100%}
+.tban{display:block;width:100%;padding:calc(var(--cw)*.045) 2px;border-top:1px solid var(--gold);border-bottom:1px solid var(--gold);font-family:var(--serif);font-weight:700;font-size:max(10px,calc(var(--cw)*.115));line-height:1.12;color:var(--ink);text-align:center;text-wrap:balance;overflow-wrap:anywhere}
+.tarot .mini .nm{font-family:var(--serif);font-weight:700;font-size:max(10px,calc(var(--cw)*.12));line-height:1.12}
+.tarot .mini .top{width:100%}
+.tarot .big{height:calc(var(--bw)*1.72)}
+.tarot .big .face{border-radius:14px;padding:26px 22px;box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 0 0 8px var(--paper),inset 0 0 0 10px var(--gold)}
+.tarot .big .face.back{border:0!important}
+.big .trk{font-size:30px}
+.big .tic{width:150px;height:150px}
+.big .tban{font-size:26px;padding:10px 4px}
+.tarot .big .head{font-family:var(--serif);font-weight:700;font-size:27px;line-height:1.15}
+.tarot .big .cap{color:var(--ink-3)}
 @media (max-width:640px){
   .crumbs{flex-wrap:wrap}
   .crumbs a[href="#method"]{display:none}
@@ -219,9 +244,9 @@ footer{margin:40px 0 0;padding-top:20px;border-top:1px solid var(--line);display
 
   <div class="controls">
     <div class="tabs" role="group" aria-label="Колода" data-i18n-aria="deckAria">
-      <button class="tab" data-mode="s" aria-pressed="true"><span class="pile" aria-hidden="true">♠</span><span><span class="t1" data-i18n="deckS">Държава</span><span class="t2" id="cnt-s"></span></span></button>
-      <button class="tab" data-mode="c" aria-pressed="false"><span class="pile" aria-hidden="true">♥</span><span><span class="t1" data-i18n="deckC">София</span><span class="t2" id="cnt-c"></span></span></button>
-      <button class="tab" data-mode="case" aria-pressed="false"><span class="pile" aria-hidden="true">♦</span><span><span class="t1" data-i18n="caseTab">Казус: парното</span><span class="t2" data-i18n="caseTab2">карти от двете колоди</span></span></button>
+      <button class="tab" data-mode="s" aria-pressed="true"><span class="pile" aria-hidden="true" data-suit="♠">♠</span><span><span class="t1" data-i18n="deckS">Държава</span><span class="t2" id="cnt-s"></span></span></button>
+      <button class="tab" data-mode="c" aria-pressed="false"><span class="pile" aria-hidden="true" data-suit="♥">♥</span><span><span class="t1" data-i18n="deckC">София</span><span class="t2" id="cnt-c"></span></span></button>
+      <button class="tab" data-mode="case" aria-pressed="false"><span class="pile" aria-hidden="true" data-suit="♦">♦</span><span><span class="t1" data-i18n="caseTab">Казус: парното</span><span class="t2" data-i18n="caseTab2">карти от двете колоди</span></span></button>
     </div>
     <div class="seg" role="group" aria-label="Подреждане" data-i18n-aria="sortAria">
       <button data-real="0" aria-pressed="true" data-i18n="perceived">Видима сила</button>
@@ -232,11 +257,11 @@ footer{margin:40px 0 0;padding-top:20px;border-top:1px solid var(--line);display
   <details class="legend-wrap" id="legendWrap">
     <summary><span data-i18n="legend">Какво значат боите</span> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
     <div class="legend">
-      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--ink)" aria-hidden="true">♠</span><b data-i18n="sp">Изпълнителна</b></span><span class="d" data-i18n="spd">Премиер, министри, кметове, администрация</span></div>
-      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--red)" aria-hidden="true">♥</span><b data-i18n="he">Представителна</b></span><span class="d" data-i18n="hed">Парламент, общински съвет, депутати, съветници</span></div>
-      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--ink)" aria-hidden="true">♣</span><b data-i18n="cl">Съдебна и контрол</b></span><span class="d" data-i18n="cld">Прокуратура, съдилища, ВСС, КС, КПК, омбудсман</span></div>
-      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--red)" aria-hidden="true">♦</span><b data-i18n="di">Пари, регулатори, дружества</b></span><span class="d" data-i18n="did">КЕВР, БНБ, Сметна палата, държавни и общински дружества</span></div>
-      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--joker)" aria-hidden="true">★</span><b data-i18n="jo">Жокер — неформална власт</b></span><span class="d" data-i18n="jod">Влияние без пост и без отговорност. Без стойност — стои извън класацията.</span></div>
+      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--ink)" aria-hidden="true" data-suit="♠">♠</span><b data-i18n="sp">Изпълнителна</b></span><span class="d" data-i18n="spd">Премиер, министри, кметове, администрация</span></div>
+      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--red)" aria-hidden="true" data-suit="♥">♥</span><b data-i18n="he">Представителна</b></span><span class="d" data-i18n="hed">Парламент, общински съвет, депутати, съветници</span></div>
+      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--ink)" aria-hidden="true" data-suit="♣">♣</span><b data-i18n="cl">Съдебна и контрол</b></span><span class="d" data-i18n="cld">Прокуратура, съдилища, ВСС, КС, КПК, омбудсман</span></div>
+      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--red)" aria-hidden="true" data-suit="♦">♦</span><b data-i18n="di">Пари, регулатори, дружества</b></span><span class="d" data-i18n="did">КЕВР, БНБ, Сметна палата, държавни и общински дружества</span></div>
+      <div class="lg"><span class="lg-h"><span class="s" style="color:var(--joker)" aria-hidden="true" data-suit="★">★</span><b data-i18n="jo">Жокер — неформална власт</b></span><span class="d" data-i18n="jod">Влияние без пост и без отговорност. Без стойност — стои извън класацията.</span></div>
     </div>
     <p class="note" data-i18n="note">Стойностите от 2 до A показват колко власт има постът. Видимата е тази, която хората му приписват, а реалната — тази, която му дават законът и практиката. Стойностите са оценка за обсъждане; връзките и правомощията са с източници.</p>
   </details>
@@ -262,7 +287,7 @@ footer{margin:40px 0 0;padding-top:20px;border-top:1px solid var(--line);display
 
   <footer>
     <span data-i18n-html="credit">Проект на Жельо Иванов · <a href="https://www.kiwee.one/">kiwee.one</a></span>
-    <span data-i18n="asof">Данните са към декември 2026 г.</span>
+    <span class="foot-r"><span data-i18n="asof">Данните са към декември 2026 г.</span><button class="mode-switch" id="tarotBtn" data-i18n="tarotOn">Таро версия</button></span>
   </footer>
 </div>
 
@@ -312,6 +337,7 @@ const T = {
   shEnd:{bg:'Изненада ли те някоя карта? Сподели тестето.',en:'Did a card surprise you? Share the deck.'},
   copied:{bg:'Линкът е копиран',en:'Link copied'}, igDl:{bg:'Картинката е изтеглена — качи я в Instagram',en:'Image downloaded — post it on Instagram'},
   shText:{bg:'Кой наистина държи властта в България? Обърни картите:',en:'Who really holds power in Bulgaria? Flip the cards:'},
+  tarotOn:{bg:'Таро версия',en:'Tarot version'},
   close:{bg:'Затвори',en:'Close'}, flip:{bg:'Обърни картата',en:'Flip the card'}, flipBack:{bg:'Обърни обратно',en:'Flip back'},
   capV:{bg:'Колко власт му приписват',en:'Power people assume'}, capJ:{bg:'Рядко се вижда',en:'Rarely seen'},
   capR:{bg:'Реална сила',en:'Real power'}, capRJ:{bg:'Извън класацията',en:'Outside the ranking'},
@@ -329,7 +355,42 @@ const urlLang = new URLSearchParams(location.search).get('lang');
 const st = { mode:'s', real:false, sel:null, bigOn:false,
   lang: (urlLang === 'en' || urlLang === 'bg') ? urlLang : (load('dem-lang') || ((navigator.language||'').toLowerCase().indexOf('bg') === 0 ? 'bg' : 'en')) };
 if (st.lang !== 'bg' && st.lang !== 'en') st.lang = 'en';
-const tr = (k) => T[k][st.lang];
+st.tarot = new URLSearchParams(location.search).get('deck') === 'tarot';
+const TT = {
+  eyebrow:{bg:'Таро на властта · България и София',en:'The Tarot of Power · Bulgaria and Sofia'},
+  sub:{bg:'Изтегли картите на властта',en:'Draw the cards of power'},
+  lede:{bg:'Картите са подредени според това колко силни изглеждат постовете. Обърни ги за тълкуване и виж кой пада и кой се издига. Натисни карта, за да прочетеш значението ѝ.',en:'The cards are ordered by how powerful each post looks. Turn them for the reading and watch who falls and who rises. Tap a card to read its meaning.'},
+  perceived:{bg:'Както изглежда',en:'As it appears'}, realP:{bg:'Тълкуване',en:'The reading'},
+  legend:{bg:'Какво значат мастите',en:'What the suits mean'},
+  sp:{bg:'Жезли — изпълнителна',en:'Wands — executive'}, he:{bg:'Чаши — представителна',en:'Cups — representative'},
+  cl:{bg:'Мечове — съдебна и контрол',en:'Swords — judiciary and oversight'}, di:{bg:'Пентакли — пари, регулатори',en:'Pentacles — money, regulators'},
+  jo:{bg:'0 · Глупакът — неформална власт',en:'0 · The Fool — informal power'},
+  jod:{bg:'Влияние без пост и без отговорност. Нулева карта — стои извън класацията.',en:'Influence with no office and no accountability. Card zero — it sits outside the ranking.'},
+  note:{bg:'Рангът от II до Асо показва колко власт има постът. „Както изглежда“ е властта, която хората му приписват, а „Тълкуване“ — тази, която му дават законът и практиката. Рангът е оценка за обсъждане; връзките и правомощията са с източници.',en:'Rank from II to Ace shows how much power a post has. “As it appears” is what people assume; “The reading” is what the law and practice actually give it. Ranks are an estimate for discussion; the links and powers come with sources.'},
+  caseTab:{bg:'Разклад: парното',en:'Spread: Sofia’s heating'},
+  caseH:{bg:'Разклад: кризата с парното',en:'Spread: Sofia’s heating crisis'},
+  redeal:{bg:'Разбъркай и изтегли отново',en:'Shuffle and draw again'}, boxFoot:{bg:'Таро на властта',en:'The Tarot of Power'},
+  capR:{bg:'Тълкуване',en:'The reading'}, capJ:{bg:'Нулевата карта',en:'Card zero'}, capRJ:{bg:'Без ранг',en:'Unranked'},
+  noval:{bg:'без ранг',en:'unranked'}, unranked:{bg:'без ранг',en:'unranked'},
+  vis:{bg:'изглежда',en:'appears'}, real:{bg:'тълкуване',en:'reading'}, jokerMeta:{bg:'Глупакът, без ранг',en:'The Fool, unranked'},
+  shEnd:{bg:'Коя карта те изненада? Сподели разклада.',en:'Which card surprised you? Share the spread.'},
+  title:{bg:'House of Cards — таро на властта',en:'House of Cards — the tarot of power'},
+  tarotOn:{bg:'Обратно към картите за игра',en:'Back to playing cards'}
+};
+const tr = (k) => ((st.tarot && TT[k]) ? TT[k] : T[k])[st.lang];
+const ROM = {2:'II',3:'III',4:'IV',5:'V',6:'VI',7:'VII',8:'VIII',9:'IX',10:'X'};
+const COURT = {J:{bg:'Паж',en:'Page'},Q:{bg:'Дама',en:'Queen'},K:{bg:'Крал',en:'King'},A:{bg:'Асо',en:'Ace'}};
+const SUITN = {'♠':{bg:'Жезли',en:'Wands'},'♥':{bg:'Чаши',en:'Cups'},'♣':{bg:'Мечове',en:'Swords'},'♦':{bg:'Пентакли',en:'Pentacles'},'★':{bg:'0 · Глупакът',en:'0 · The Fool'}};
+const rankLabel = (x) => x === null ? '0' : (COURT[x] ? COURT[x][st.lang] : (ROM[x] || x));
+const RL = (x) => st.tarot ? rankLabel(x) : x;
+const SUITSVG = {
+  '♠':'<path d="M5 21 18 4"/><path d="M17 3.5l2.5 2"/><path d="M9.6 15c-2.4.2-4-1-4.6-3 2.2-.4 3.9.7 4.6 3Z"/><path d="M13.4 10c.3-2.4 1.8-3.8 3.9-4-.2 2.3-1.6 3.7-3.9 4Z"/>',
+  '♥':'<path d="M6 3.5h12V7a6 6 0 0 1-12 0V3.5Z"/><path d="M12 13v5.5"/><path d="M8 20.5h8"/><path d="M6 6h12"/>',
+  '♣':'<path d="M12 2.5 13.6 5v10h-3.2V5L12 2.5Z"/><path d="M7.5 15h9"/><path d="M12 15v4.5"/><circle cx="12" cy="20.5" r="1.2"/>',
+  '♦':'<circle cx="12" cy="12" r="9"/><path d="M12 5.2 15.9 17.3 5.6 9.9h12.8L8.1 17.3Z"/>',
+  '★':'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
+};
+const suitSVG = (s) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SUITSVG[s]+'</svg>';
 const f = (c, k) => (st.lang === 'en' && c.en && c.en[k] !== undefined) ? c.en[k] : c[k];
 const RANK = {J:11,Q:12,K:13,A:14};
 const rank = (x) => x === null ? -1 : (RANK[x] || parseInt(x, 10));
@@ -344,7 +405,9 @@ function applyStatic(){
   document.documentElement.lang = st.lang;
   document.title = tr('title');
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = tr(el.dataset.i18n); });
-  document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = T[el.dataset.i18nHtml][st.lang]; });
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = tr(el.dataset.i18nHtml); });
+  document.body.classList.toggle('tarot', st.tarot);
+  document.querySelectorAll('[data-suit]').forEach((el) => { el.innerHTML = st.tarot ? suitSVG(el.dataset.suit) : el.dataset.suit; });
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', tr(el.dataset.i18nAria)); });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === st.lang)));
   document.getElementById('cnt-s').textContent = D.s.length + tr('cards');
@@ -363,9 +426,17 @@ function deltaOf(c){
   const d = rank(c.r) - rank(c.v);
   return d > 0 ? { t:'▲ '+d, col:'var(--up)' } : d < 0 ? { t:'▼ '+(-d), col:'var(--down)' } : { t:'=', col:'var(--ink-3)' };
 }
+function miniTarot(c, lab){
+  const dl = deltaOf(c), n = f(c,'n'), col = colorOf(c.s), v = rankLabel(c.v), r = rankLabel(c.r);
+  return '<button class="mini" data-id="'+c.id+'" aria-label="'+esc(lab)+'"><span class="flip">'+
+    '<span class="face tf"><span class="trk" style="color:'+col+'">'+esc(v)+'</span><span class="tic" style="color:'+col+'">'+suitSVG(c.s)+'</span><span class="tban">'+esc(n)+'</span></span>'+
+    '<span class="face back tf"><span class="top"><span class="trk" style="color:'+col+'">'+esc(r)+'</span><span class="delta" style="color:'+dl.col+';font-size:max(9px,calc(var(--cw)*.09))">'+esc(dl.t)+'</span></span><span class="nm" style="text-align:center">'+esc(n)+'</span><span class="foot" style="justify-content:center">'+(isJoker(c)?tr('unranked'):esc(tr('looks')+v))+'</span></span>'+
+  '</span></button>';
+}
 function miniHTML(c){
   const dl = deltaOf(c); const n = f(c,'n');
-  const lab = isJoker(c) ? n+', '+tr('jokerMeta')+'. '+tr('open') : n+', '+tr('vis')+' '+c.v+', '+tr('real')+' '+c.r+'. '+tr('open');
+  const lab = isJoker(c) ? n+', '+tr('jokerMeta')+'. '+tr('open') : n+', '+tr('vis')+' '+RL(c.v)+', '+tr('real')+' '+RL(c.r)+'. '+tr('open');
+  if (st.tarot) return miniTarot(c, lab);
   return '<button class="mini" data-id="'+c.id+'" aria-label="'+esc(lab)+'"><span class="flip">'+
     '<span class="face">'+cornerHTML(c,'v')+'<span class="nm">'+esc(n)+'</span><span class="foot"><span></span><span class="su-end" style="color:'+colorOf(c.s)+'" aria-hidden="true">'+c.s+'</span></span></span>'+
     '<span class="face back"><span class="top">'+cornerHTML(c,'r')+'<span class="delta" style="color:'+dl.col+';font-size:max(9px,calc(var(--cw)*.09))">'+esc(dl.t)+'</span></span><span class="nm">'+esc(n)+'</span><span class="foot" style="justify-content:center">'+(isJoker(c)?tr('unranked'):esc(tr('looks')+c.v))+'</span></span>'+
@@ -376,7 +447,7 @@ function geometry(){
   let cols, gap, cw;
   if (w < 560){ cols = 4; gap = 8; cw = Math.floor((w - gap*(cols-1)) / cols); }
   else { gap = 16; cols = Math.max(4, Math.min(8, Math.floor((w + gap) / (112 + gap)))); cw = 112; }
-  const ch = Math.round(cw * 1.43);
+  const ch = Math.round(cw * (st.tarot ? 1.72 : 1.43));
   const rowGap = Math.round(gap * 1.25);
   const used = cols * cw + (cols - 1) * gap;
   return { cols, gap, cw, ch, rowGap, offX: Math.floor((w - used) / 2), w };
@@ -458,7 +529,13 @@ const openSecs = new Set(['L']);
 function fillCard(id){
   const c = ALL[id]; if (!c) return;
   const col = colorOf(c.s), joker = isJoker(c), n = f(c,'n');
-  big.innerHTML = '<span class="flip">'+
+  if (st.tarot) big.innerHTML = '<span class="flip">'+
+    '<span class="face tf" style="justify-content:space-between">'+'<span class="trk" style="color:'+col+'">'+esc(rankLabel(c.v))+'</span><span class="tic" style="color:'+col+'">'+suitSVG(c.s)+'</span><span style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%"><span class="tban" id="mName">'+esc(n)+'</span><span class="cap">'+tr(joker?'capJ':'capV')+'</span></span></span>'+
+    '<span class="face back" style="gap:14px;justify-content:flex-start"><span style="display:flex;justify-content:space-between;align-items:baseline"><span class="trk" style="color:'+col+'">'+esc(rankLabel(c.r))+'</span><span class="cap">'+tr(joker?'capRJ':'capR')+'</span></span>'+
+      '<p class="head">'+esc(f(c,'h'))+'</p><span class="cap" style="color:'+col+'">'+esc(SUITN[c.s][st.lang])+'</span>'+
+      '<span class="tags">'+f(c,'tags').map((t) => '<span>'+esc(t)+'</span>').join('')+'</span></span>'+
+  '</span>';
+  else big.innerHTML = '<span class="flip">'+
     '<span class="face" style="color:'+col+'">'+cornerHTML(c,'v')+
       '<span class="mid"><span class="glyph" aria-hidden="true">'+c.s+'</span><span class="nm" id="mName">'+esc(n)+'</span><span class="cap">'+tr(joker?'capJ':'capV')+'</span></span>'+
       '<span class="corner" style="align-self:flex-end;transform:rotate(180deg);color:'+col+'">'+(joker?'<span class="su">★</span>':'<span class="r">'+esc(c.v)+'</span><span class="su">'+c.s+'</span>')+'</span></span>'+
@@ -469,7 +546,7 @@ function fillCard(id){
   '</span>';
   big.setAttribute('aria-label', tr('flipAria')+n);
   const deckName = tr(c.deck === 's' ? 'deckNameS' : 'deckNameC');
-  const meta = joker ? deckName+' · '+tr('jokerMeta') : deckName+' · '+tr('vis')+' '+c.v+' → '+tr('real')+' '+c.r;
+  const meta = joker ? deckName+' · '+tr('jokerMeta') : deckName+' · '+(st.tarot ? SUITN[c.s][st.lang]+' · ' : '')+tr('vis')+' '+RL(c.v)+' → '+tr('real')+' '+RL(c.r);
   let html = '<p class="eyebrow" style="margin-bottom:4px">'+esc(meta)+'</p>';
   SECTIONS.forEach((k) => {
     const items = f(c,k) || [];
@@ -518,6 +595,16 @@ document.getElementById('rels').addEventListener('click', (e) => { const b = e.t
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setReal(b.dataset.real === '1')));
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
+function setTarot(on){
+  st.tarot = on;
+  const u = new URL(location.href); if (on) u.searchParams.set('deck','tarot'); else u.searchParams.delete('deck'); history.replaceState(null, '', u);
+  if (modal.classList.contains('open')) closeCard();
+  applyStatic();
+  if (st.mode === 'case') renderRels();
+  deal();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.getElementById('tarotBtn').addEventListener('click', () => setTarot(!st.tarot));
 document.getElementById('box').addEventListener('click', () => { table.scrollIntoView({behavior:'smooth', block:'center'}); deal(); });
 if (window.matchMedia('(min-width: 900px)').matches) document.getElementById('legendWrap').open = true;
 const SHARE_URL = 'https://www.kiwee.one/house-of-cards';

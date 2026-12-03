@@ -20,21 +20,20 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:ital,wght@0,400..800;1,400..700&family=Sofia+Sans+Condensed:ital,wght@0,500..900;1,500..800&family=Sofia+Sans+Extra+Condensed:wght@600..900&family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;800&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --felt:#10231C;--felt-2:#17302A;--felt-3:#1E3A30;--line:#35554A;--line-2:#4A6A5E;
   --paper:#FBF9F4;--paper-2:#EDE8DC;--ink:#17191E;--ink-2:#3A3832;--ink-3:#5D5A53;
   --text:#ECE8DF;--text-2:#CFC9BC;--muted:#B9B3A5;--gold:#E8C66A;--gold-2:#F3DB98;
   --red:#B3122E;--joker:#5B3F99;--up:#1F5FAD;--down:#A4500F;
-  --serif:"Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;
-  --display:"Sofia Sans Extra Condensed","Sofia Sans Condensed","Arial Narrow",sans-serif;
-  --sans:"Sofia Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:"Playfair Display",Georgia,"Times New Roman",serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--felt);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.5;font-kerning:normal;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--felt);color:var(--text);font-family:var(--sans);line-height:1.5}
 a{color:var(--gold)}a:hover{color:var(--gold-2)}
 button{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
@@ -70,7 +69,7 @@ header.hero .box{grid-column:2;grid-row:1 / span 2}
 .flap::after{content:"";position:absolute;left:50%;bottom:-1px;width:30%;height:70%;transform:translateX(-50%);background:var(--felt);border-radius:999px 999px 0 0}
 .box-face{position:absolute;left:0;right:0;top:8%;bottom:0;display:flex;flex-direction:column;background:var(--paper);border-radius:4px;box-shadow:0 18px 36px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.06);padding:7%;overflow:hidden}
 .box-band{display:grid;place-items:center;padding:9% 4%;background:var(--felt);border:2px solid var(--gold);outline:1px solid var(--felt);outline-offset:2px}
-.wm{font-family:var(--display);font-weight:850;font-size:calc(var(--bw)*.15);letter-spacing:.06em;color:var(--gold);line-height:1}
+.wm{font-family:var(--serif);font-weight:800;font-size:calc(var(--bw)*.118);letter-spacing:.03em;color:var(--gold);line-height:1}
 .box-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:4%;margin-top:7%;padding:7% 6%;border:1px solid var(--gold);text-align:center}
 .box-tag{font-family:var(--serif);font-style:italic;font-weight:600;font-size:calc(var(--bw)*.082);color:var(--felt);line-height:1.1}
 .arms{width:78%;height:auto;flex:0 0 auto}
@@ -89,10 +88,10 @@ header.hero .box{grid-column:2;grid-row:1 / span 2}
 .tbox-rays{position:absolute;left:50%;top:52%;width:150%;height:auto;transform:translate(-50%,-50%);opacity:.55}
 .tbox-arms{position:relative;width:76%;height:auto}
 .tbox-foot{position:relative;font-family:var(--sans);font-weight:700;font-size:calc(var(--bw)*.046);letter-spacing:.16em;text-transform:uppercase;color:#D9B86C;line-height:1.3}
-.eyebrow{margin:0;font-size:13px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
-h1{margin:0;font-family:var(--display);font-weight:850;font-size:clamp(58px,12vw,124px);line-height:.86;letter-spacing:-.005em;text-transform:uppercase}
-.sub{margin:0;font-family:var(--serif);font-style:italic;font-weight:600;font-size:clamp(22px,3.8vw,30px);line-height:1.15;color:var(--gold)}
-.lede{margin:6px 0 0;max-width:620px;font-size:19px;line-height:1.5;color:var(--text-2);text-wrap:pretty}
+.eyebrow{margin:0;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+h1{margin:0;font-family:var(--serif);font-weight:800;font-size:clamp(42px,9vw,84px);line-height:.98;letter-spacing:-.01em}
+.sub{margin:0;font-family:var(--serif);font-weight:600;font-size:clamp(20px,3.6vw,28px);color:var(--gold)}
+.lede{margin:6px 0 0;max-width:640px;font-size:17px;color:var(--text-2);text-wrap:pretty}
 
 .controls{display:flex;flex-direction:column;gap:14px;margin-bottom:18px}
 .tabs{display:flex;flex-wrap:wrap;gap:14px}
@@ -100,10 +99,10 @@ h1{margin:0;font-family:var(--display);font-weight:850;font-size:clamp(58px,12vw
 .tab[aria-pressed="true"]{border-color:var(--gold);background:var(--felt-3)}
 .tab:hover{border-color:var(--gold)}
 .pile{width:26px;height:36px;border-radius:5px;background:var(--paper);box-shadow:3px 3px 0 #C9C2B2,6px 6px 0 #8F8A7E;flex:0 0 auto;display:grid;place-items:center;color:var(--ink);font-family:var(--serif);font-size:15px}
-.tab .t1{display:block;font-family:var(--serif);font-size:17px;font-weight:700;line-height:1.15}
+.tab .t1{display:block;font-size:16px;font-weight:600;line-height:1.2}
 .tab .t2{display:block;margin-top:3px;font-size:13.5px;color:var(--muted)}
 .seg{display:inline-flex;align-self:flex-start;gap:4px;padding:4px;border-radius:999px;background:var(--felt-2)}
-.seg button{cursor:pointer;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:transparent;font-family:var(--serif);font-weight:700;font-size:16px}
+.seg button{cursor:pointer;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:transparent;font-weight:600;font-size:15px}
 .seg button[aria-pressed="true"]{background:var(--gold);color:var(--felt)}
 
 .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px;margin:0 0 8px}
@@ -127,10 +126,10 @@ details.legend-wrap[open]>summary svg{transform:rotate(180deg)}
 .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--paper);border-radius:calc(var(--cw)*.1);box-shadow:0 8px 20px rgba(0,0,0,.4);padding:calc(var(--cw)*.08);display:flex;flex-direction:column;justify-content:space-between;text-align:center}
 .back{transform:rotateY(180deg)}
 .corner{display:flex;flex-direction:column;align-items:center;width:calc(var(--cw)*.24);font-family:var(--serif);line-height:1}
-.corner .r{font-family:var(--display);font-size:calc(var(--cw)*.24);font-weight:850}
+.corner .r{font-size:calc(var(--cw)*.2);font-weight:800}
 .corner .su{font-size:calc(var(--cw)*.15)}
 .corner .jk{font-family:var(--sans);font-weight:700;font-size:calc(var(--cw)*.08);letter-spacing:.02em;line-height:1.05;display:flex;flex-direction:column}
-.mini .nm{font-family:var(--serif);font-size:max(13px,calc(var(--cw)*.15));font-weight:700;line-height:1.08;color:var(--ink);text-wrap:balance;hyphens:auto;-webkit-hyphens:auto;hyphenate-limit-chars:13 6 5}
+.mini .nm{font-size:max(12px,calc(var(--cw)*.12));font-weight:600;line-height:1.18;color:var(--ink);text-wrap:balance;hyphens:auto;-webkit-hyphens:auto;hyphenate-limit-chars:13 6 5}
 .mini .foot{display:flex;justify-content:space-between;align-items:flex-end;font-size:max(10.5px,calc(var(--cw)*.1));color:var(--ink-3)}
 .mini .delta{font-weight:700}
 .mini .top{display:flex;justify-content:space-between;align-items:flex-start}
@@ -186,10 +185,8 @@ footer{margin:40px 0 0;padding-top:20px;border-top:1px solid var(--line);display
 .mode-switch:hover{color:var(--gold);border-color:var(--gold)}
 .pile svg,.lg .s svg{width:70%;height:70%}
 /* таро */
-body.tarot{--felt:#15122A;--felt-2:#1E1A38;--felt-3:#29234A;--line:#3B3463;--line-2:#554C86;--paper:#F3EAD3;--paper-2:#E6DABB;--ink:#2B2340;--ink-2:#463C5E;--ink-3:#685D78;--gold:#D9B86C;--gold-2:#ECD49A;--red:#8E2F3C;--joker:#8E2F3C;--text:#EFE8D8;--text-2:#D2C8B6;--muted:#ADA3BE;--up:#2B5DA8;--down:#9A4B12;--serif:"Cormorant Garamond",Georgia,serif;--display:"Cormorant Garamond",Georgia,serif}
+body.tarot{--felt:#15122A;--felt-2:#1E1A38;--felt-3:#29234A;--line:#3B3463;--line-2:#554C86;--paper:#F3EAD3;--paper-2:#E6DABB;--ink:#2B2340;--ink-2:#463C5E;--ink-3:#685D78;--gold:#D9B86C;--gold-2:#ECD49A;--red:#8E2F3C;--joker:#8E2F3C;--text:#EFE8D8;--text-2:#D2C8B6;--muted:#ADA3BE;--up:#2B5DA8;--down:#9A4B12;--serif:"Cormorant Garamond",Georgia,serif}
 body.tarot h1,body.tarot .sub{letter-spacing:0}
-body.tarot h1{font-weight:700;text-transform:none;line-height:.95;font-size:clamp(50px,10vw,100px)}
-body.tarot .sub{font-style:normal}
 body.tarot .sub{font-weight:700}
 .tarot .mini{height:calc(var(--cw)*1.72)}
 .tarot .mini .face{border-radius:calc(var(--cw)*.06);box-shadow:0 8px 20px rgba(0,0,0,.45),inset 0 0 0 calc(var(--cw)*.035) var(--paper),inset 0 0 0 calc(var(--cw)*.05) var(--gold);padding:calc(var(--cw)*.11) calc(var(--cw)*.09)}
@@ -208,7 +205,9 @@ body.tarot .sub{font-weight:700}
 .big .tban{font-size:26px;padding:10px 4px}
 .tarot .big .head{font-family:var(--serif);font-weight:700;font-size:27px;line-height:1.15}
 .tarot .big .cap{color:var(--ink-3)}
+html[lang="bg"] .mini .nm,html[lang="bg"] .tban{hyphens:manual;-webkit-hyphens:manual}
 @media (max-width:640px){
+  .mini .nm{font-size:11px;letter-spacing:-.01em;hyphenate-limit-chars:9 4 4;overflow-wrap:break-word}
   .tabs{gap:10px}.tab{gap:12px;min-height:60px;padding:10px 16px 10px 12px}
   .crumbs{flex-wrap:wrap}
   .crumbs a[href="#method"]{display:none}
@@ -460,11 +459,13 @@ function deltaOf(c){
   const d = rank(c.r) - rank(c.v);
   return d > 0 ? { t:'▲ '+d, col:'var(--up)' } : d < 0 ? { t:'▼ '+(-d), col:'var(--down)' } : { t:'=', col:'var(--ink-3)' };
 }
+const SHY = {председател:'пред-се-да-тел',представител:'пред-ста-ви-тел',енергетиката:'енер-ге-ти-ка-та',вътрешните:'вът-реш-ни-те',финансите:'фи-нан-си-те',конституционен:'кон-сти-ту-ци-о-нен',административен:'ад-ми-ни-стра-ти-вен',прокуратура:'про-ку-ра-ту-ра',комисия:'ко-ми-сия',управител:'уп-ра-ви-тел',европейска:'ев-ро-пей-ска'};
+const shy = (s) => esc(s).replace(/[А-Яа-я]{7,}/g, (w) => { const h = SHY[w.toLowerCase()]; if (!h) return w; let k = 0; return h.split('-').map((p) => { const o = w.slice(k, k + p.length); k += p.length; return o; }).join('&shy;'); });
 function miniTarot(c, lab){
   const dl = deltaOf(c), n = f(c,'n'), col = colorOf(c.s), v = rankLabel(c.v), r = rankLabel(c.r);
   return '<button class="mini" data-id="'+c.id+'" aria-label="'+esc(lab)+'"><span class="flip">'+
-    '<span class="face tf"><span class="trk" style="color:'+col+'">'+esc(v)+'</span><span class="tic" style="color:'+col+'">'+suitSVG(c.s)+'</span><span class="tban">'+esc(n)+'</span></span>'+
-    '<span class="face back tf"><span class="top"><span class="trk" style="color:'+col+'">'+esc(r)+'</span><span class="delta" style="color:'+dl.col+';font-size:max(9px,calc(var(--cw)*.09))">'+esc(dl.t)+'</span></span><span class="nm" style="text-align:center">'+esc(n)+'</span><span class="foot" style="justify-content:center">'+(isJoker(c)?tr('unranked'):esc(tr('looks')+v))+'</span></span>'+
+    '<span class="face tf"><span class="trk" style="color:'+col+'">'+esc(v)+'</span><span class="tic" style="color:'+col+'">'+suitSVG(c.s)+'</span><span class="tban">'+shy(n)+'</span></span>'+
+    '<span class="face back tf"><span class="top"><span class="trk" style="color:'+col+'">'+esc(r)+'</span><span class="delta" style="color:'+dl.col+';font-size:max(9px,calc(var(--cw)*.09))">'+esc(dl.t)+'</span></span><span class="nm" style="text-align:center">'+shy(n)+'</span><span class="foot" style="justify-content:center">'+(isJoker(c)?tr('unranked'):esc(tr('looks')+v))+'</span></span>'+
   '</span></button>';
 }
 function miniHTML(c){
@@ -472,8 +473,8 @@ function miniHTML(c){
   const lab = isJoker(c) ? n+', '+tr('jokerMeta')+'. '+tr('open') : n+', '+tr('vis')+' '+RL(c.v)+', '+tr('real')+' '+RL(c.r)+'. '+tr('open');
   if (st.tarot) return miniTarot(c, lab);
   return '<button class="mini" data-id="'+c.id+'" aria-label="'+esc(lab)+'"><span class="flip">'+
-    '<span class="face">'+cornerHTML(c,'v')+'<span class="nm">'+esc(n)+'</span><span class="foot"><span></span><span class="su-end" style="color:'+colorOf(c.s)+'" aria-hidden="true">'+c.s+'</span></span></span>'+
-    '<span class="face back"><span class="top">'+cornerHTML(c,'r')+'<span class="delta" style="color:'+dl.col+';font-size:max(9px,calc(var(--cw)*.09))">'+esc(dl.t)+'</span></span><span class="nm">'+esc(n)+'</span><span class="foot" style="justify-content:center">'+(isJoker(c)?tr('unranked'):esc(tr('looks')+c.v))+'</span></span>'+
+    '<span class="face">'+cornerHTML(c,'v')+'<span class="nm">'+shy(n)+'</span><span class="foot"><span></span><span class="su-end" style="color:'+colorOf(c.s)+'" aria-hidden="true">'+c.s+'</span></span></span>'+
+    '<span class="face back"><span class="top">'+cornerHTML(c,'r')+'<span class="delta" style="color:'+dl.col+';font-size:max(9px,calc(var(--cw)*.09))">'+esc(dl.t)+'</span></span><span class="nm">'+shy(n)+'</span><span class="foot" style="justify-content:center">'+(isJoker(c)?tr('unranked'):esc(tr('looks')+c.v))+'</span></span>'+
   '</span></button>';
 }
 function geometry(){

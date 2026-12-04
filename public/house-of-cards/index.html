@@ -182,6 +182,7 @@ footer{margin:40px 0 0;padding-top:20px;border-top:1px solid var(--line);display
 
 .foot-r{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap}
 .mode-switch{cursor:pointer;min-height:36px;padding:0 12px;border-radius:999px;border:1px dashed var(--line-2);background:transparent;color:var(--muted);font-size:13px;font-weight:600}
+a.mode-switch{display:inline-flex;align-items:center;text-decoration:none}
 .mode-switch:hover{color:var(--gold);border-color:var(--gold)}
 .pile svg,.lg .s svg{width:70%;height:70%}
 /* таро */
@@ -337,7 +338,7 @@ html[lang="bg"] .mini .nm,html[lang="bg"] .tban{hyphens:manual;-webkit-hyphens:m
 
   <footer>
     <span data-i18n-html="credit">Проект на Жельо Иванов · <a href="https://www.kiwee.one/">kiwee.one</a></span>
-    <span class="foot-r"><span data-i18n="asof">Данните са към декември 2026 г.</span><button class="mode-switch" id="tarotBtn" data-i18n="tarotOn">Таро версия</button></span>
+    <span class="foot-r"><span data-i18n="asof">Данните са към декември 2026 г.</span><button class="mode-switch" id="tarotBtn" data-i18n="tarotOn">Таро версия</button><a class="mode-switch" id="illusBtn" href="/house-of-cards/illustrated" data-i18n="illus">Илюстрована версия</a></span>
   </footer>
 </div>
 
@@ -387,7 +388,7 @@ const T = {
   shEnd:{bg:'Изненада ли те някоя карта? Сподели тестето.',en:'Did a card surprise you? Share the deck.'},
   copied:{bg:'Линкът е копиран',en:'Link copied'}, igDl:{bg:'Картинката е изтеглена — качи я в Instagram',en:'Image downloaded — post it on Instagram'},
   shText:{bg:'Кой наистина държи властта в България? Обърни картите:',en:'Who really holds power in Bulgaria? Flip the cards:'},
-  tarotOn:{bg:'Таро версия',en:'Tarot version'}, tboxTitle:{bg:'Таро',en:'Tarot'}, tboxSub:{bg:'на властта',en:'of power'}, tboxCount:{bg:'40 карти',en:'40 cards'},
+  tarotOn:{bg:'Таро версия',en:'Tarot version'}, illus:{bg:'Илюстрована версия',en:'Illustrated version'}, tboxTitle:{bg:'Таро',en:'Tarot'}, tboxSub:{bg:'на властта',en:'of power'}, tboxCount:{bg:'40 карти',en:'40 cards'},
   close:{bg:'Затвори',en:'Close'}, flip:{bg:'Обърни картата',en:'Flip the card'}, flipBack:{bg:'Обърни обратно',en:'Flip back'},
   capV:{bg:'Колко власт му приписват',en:'Power people assume'}, capJ:{bg:'Рядко се вижда',en:'Rarely seen'},
   capR:{bg:'Реална сила',en:'Real power'}, capRJ:{bg:'Извън класацията',en:'Outside the ranking'},

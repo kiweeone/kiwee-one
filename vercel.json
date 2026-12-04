@@ -46,6 +46,10 @@
       "destination": "/four-bulgarias/index.html"
     },
     {
+      "source": "/house-of-cards/illustrated",
+      "destination": "/house-of-cards/illustrated/index.html"
+    },
+    {
       "source": "/house-of-cards",
       "destination": "/house-of-cards/index.html"
     },

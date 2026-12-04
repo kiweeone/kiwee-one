@@ -326,6 +326,7 @@ dialog[open] .sheet{animation:pop .35s cubic-bezier(.3,.7,.2,1)}
 
 :root{--ui:"cofo-gothic-variable","Inter",system-ui,sans-serif}
 .top a.home{color:var(--muted)}
+@media (hover:none){#grid .card.flipped .inner{transform:rotateY(180deg)}#grid .card.flipped .front>*{opacity:0;transition:opacity 0s .15s}#grid .card.flipped:active .inner{transform:rotateY(180deg) scale(.97)}}
 .side .card:not(.flipped):hover .inner{transform:none}
 .side .card:not(.flipped):hover .front>*{opacity:1}
 @media (max-width:760px){.sheet{grid-template-columns:minmax(0,1fr)}.nav button{min-width:0}.nav span{white-space:nowrap;flex:none}}
@@ -460,7 +461,8 @@ const WHO = {
   'Омбудсман':['Велислава Делчева','Velislava Delcheva'],
   'Кмет на София':['Васил Терзиев','Vassil Terziev'],
   'Директор на „Топлофикация“':['Петър Петров','Petar Petrov'],
-  'Председател на СОС':['Цветомир Петров','Tsvetomir Petrov']
+  'Председател на СОС':['Цветомир Петров','Tsvetomir Petrov'],
+  'Главен архитект':['Татяна Герганова · вр.и.д.','Tatyana Gerganova · acting']
 };
 const T = {
   how:{bg:'Как четем картите',en:'How to read the cards'}, share:{bg:'Сподели',en:'Share'},
@@ -479,7 +481,7 @@ const T = {
   sc:{bg:'Съдебна и контрол',en:'Judiciary and oversight'}, sd:{bg:'Пари, регулатори, дружества',en:'Money, regulators, companies'}, sj:{bg:'Жокер',en:'Joker'},
   sjLong:{bg:'Неформална власт',en:'Informal power'},
   hintD:{bg:'Посочи карта, за да я обърнеш · натисни, за да видиш как работи',en:'Hover a card to flip it · click to see how it works'},
-  hintT:{bg:'Докосни карта, за да видиш как работи',en:'Tap a card to see how it works'},
+  hintT:{bg:'Докосни карта, за да я обърнеш · докосни я отново, за да видиш как работи',en:'Tap a card to flip it · tap again to see how it works'},
   cards:{bg:'карти',en:'cards'}, of:{bg:'от',en:'of'}, byVis:{bg:'по видима сила',en:'by visible power'}, byReal:{bg:'по реална сила',en:'by real power'},
   empty:{bg:'В тази колода няма карти от тази боя.',en:'This deck has no cards of this suit.'},
   jokerSub:{bg:'Жокер · извън класацията',en:'Joker · unranked'}, noVal:{bg:'БЕЗ СТОЙНОСТ',en:'NO VALUE'},
@@ -632,7 +634,15 @@ document.fonts?.ready.then(placeThumb);
 
 /* dialog */
 const dlg = document.getElementById('dlg');
-grid.addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) openCard(c.dataset.i); });
+const touch = matchMedia('(hover:none)');
+grid.addEventListener('click', (e) => {
+  const c = e.target.closest('.card'); if (!c) return;
+  if (touch.matches && !c.classList.contains('flipped')){
+    grid.querySelectorAll('.card.flipped').forEach((x) => x.classList.remove('flipped'));
+    c.classList.add('flipped'); return;
+  }
+  c.classList.remove('flipped'); openCard(c.dataset.i);
+});
 function blk(cls, ic, title, body, open = true){ return `<details class="blk ${cls}" ${open?'open':''}><summary><span class="ic">${ic}</span>${title}<span class="chev">⌄</span></summary><div class="bd">${body}</div></details>`; }
 const ul = (a) => `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
 let curId = null;

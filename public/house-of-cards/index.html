@@ -223,6 +223,9 @@ html[lang="bg"] .tpost{hyphens:manual;-webkit-hyphens:manual}
 .tarot .big .head{font-family:var(--serif);font-weight:700;font-size:27px;line-height:1.15}
 .tarot .big .cap{color:var(--ink-3)}
 html[lang="bg"] .mini .nm,html[lang="bg"] .tban{hyphens:manual;-webkit-hyphens:manual}
+.corner.jkc.jkc{width:auto;align-items:flex-start;gap:2px}
+.corner.jkc .jk.jk{flex-direction:row;letter-spacing:.12em;font-size:max(9px,calc(var(--cw)*.085))}
+.big .corner.jkc .jk.jk{font-size:13px}
 @media (max-width:640px){
   .tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tab{min-width:0}
   .tpost{font-size:10.5px}
@@ -478,7 +481,7 @@ function listFor(mode){
   return D[mode];
 }
 function cornerHTML(c, which){
-  if (isJoker(c)) return '<span class="corner" style="color:'+colorOf(c.s)+'"><span class="jk" aria-hidden="true"><span>J</span><span>O</span><span>K</span><span>E</span><span>R</span></span><span class="su">★</span></span>';
+  if (isJoker(c)) return '<span class="corner jkc" style="color:'+colorOf(c.s)+'"><span class="jk" aria-hidden="true">JOKER</span><span class="su">★</span></span>';
   return '<span class="corner" style="color:'+colorOf(c.s)+'"><span class="r">'+esc(which === 'r' ? c.r : c.v)+'</span><span class="su">'+c.s+'</span></span>';
 }
 function deltaOf(c){

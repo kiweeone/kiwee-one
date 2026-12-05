@@ -326,6 +326,25 @@ dialog[open] .sheet{animation:pop .35s cubic-bezier(.3,.7,.2,1)}
 
 :root{--ui:"Inter",system-ui,sans-serif;--card:"cofo-gothic-variable","Piazzolla",Georgia,serif}
 .top a.home{color:var(--muted)}
+.seg.wide{display:flex;width:100%;margin:0 0 20px}
+.seg.wide button{flex:1;text-align:center}
+.filters{margin:0 0 26px}
+.filters summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg2);font-size:14px;color:var(--muted)}
+.filters summary::-webkit-details-marker{display:none}
+.filters summary b{color:var(--cream);font-weight:600}
+.filters summary .chev{transition:transform .2s}
+.filters[open] summary .chev{transform:rotate(180deg)}
+.filters .legend{margin:12px 0 0}
+@media (max-width:760px){
+  .filters summary{display:flex;width:100%;box-sizing:border-box}
+  .filters summary .chev{margin-left:auto}
+  .filters .legend{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .filters .legend button{width:100%;min-width:0;box-sizing:border-box;justify-content:flex-start}
+  .filters .legend button{border-radius:14px;text-align:left;line-height:1.25}
+  .filters .legend button span{min-width:0}
+  .filters .legend button em{margin-left:auto;padding-left:6px}
+  .nav button{flex:1;max-width:none;justify-content:center}
+}
 @media (max-width:760px){.decks{display:grid;grid-template-columns:1fr 1fr;overflow:visible;padding-bottom:0}.deck{min-width:0}.deck b{font-size:14px}.legend{flex-wrap:wrap;overflow:visible;gap:6px}.legend button{flex:none}}
 .art.phw{align-items:center}
 .art .ph{display:grid;place-items:center;width:78%;aspect-ratio:1;border-radius:50%;border:1px solid rgba(201,162,75,.55);background:radial-gradient(circle,#f6edd6 0%,#ecdfbf 100%);font-size:34cqw;line-height:1;color:var(--ink)}
@@ -395,13 +414,12 @@ footer .r{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
       <button class="deck" data-deck="heat" aria-pressed="false"><i style="color:var(--red)">♦</i><span><b data-i18n="dHeat"></b><small data-i18n="dHeatN"></small></span></button>
       <button class="deck" data-deck="trash" aria-pressed="false"><i>♣</i><span><b data-i18n="dTrash"></b><small data-i18n="dHeatN"></small></span></button>
     </div>
-    <div class="seg" id="seg"><span class="thumb"></span>
-      <button data-mode="vis" aria-pressed="true" data-i18n="vis"></button>
-      <button data-mode="real" aria-pressed="false" data-i18n="real"></button>
-    </div>
+
   </div>
 
-  <div class="legend" id="legend" role="group">
+  <details class="filters" id="filters">
+    <summary><span data-i18n="filt"></span> <b id="filtCur"></b><span class="chev">⌄</span></summary>
+    <div class="legend" id="legend" role="group">
     <button data-suit="all" aria-pressed="true"><i>✦</i><span data-i18n="all"></span><em></em></button>
     <button data-suit="s" aria-pressed="false"><i>♠</i><span data-i18n="ss"></span><em></em></button>
     <button data-suit="h" class="h" aria-pressed="false"><i>♥</i><span data-i18n="sh"></span><em></em></button>
@@ -409,10 +427,15 @@ footer .r{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
     <button data-suit="d" class="d" aria-pressed="false"><i>♦</i><span data-i18n="sd"></span><em></em></button>
     <button data-suit="j" aria-pressed="false"><i style="color:#5a3a8c">★</i><span data-i18n="sj"></span><em></em></button>
   </div>
+  </details>
 
   <div class="sechead"><h2 id="deckTitle"></h2><span class="ln"></span><small id="sortlbl"></small></div>
   <p class="hint"><span class="d" data-i18n="hintD"></span><span class="t" data-i18n="hintT"></span></p>
 
+  <div class="seg wide" id="seg"><span class="thumb"></span>
+      <button data-mode="vis" aria-pressed="true" data-i18n="vis"></button>
+      <button data-mode="real" aria-pressed="false" data-i18n="real"></button>
+    </div>
   <main class="grid mode-vis" id="grid"></main>
   <section class="flow" id="flow" hidden></section>
 
@@ -484,7 +507,7 @@ const T = {
   dTrash:{bg:'Казус: боклукът',en:'Case: Sofia’s rubbish'}, dHeatN:{bg:'карти от двете колоди',en:'cards from both decks'},
   coverState:{bg:'БЪЛГАРИЯ',en:'BULGARIA'}, coverSofia:{bg:'СОФИЯ',en:'SOFIA'}, coverHeat:{bg:'ПАРНОТО',en:'HEATING'}, coverTrash:{bg:'БОКЛУКЪТ',en:'RUBBISH'},
   vis:{bg:'Видима сила',en:'Visible power'}, real:{bg:'Реална сила',en:'Real power'},
-  all:{bg:'Всички',en:'All'}, ss:{bg:'Изпълнителна',en:'Executive'}, sh:{bg:'Представителна',en:'Representative'},
+  all:{bg:'Всички',en:'All'}, filt:{bg:'Филтър по бои:',en:'Filter by suit:'}, ss:{bg:'Изпълнителна',en:'Executive'}, sh:{bg:'Представителна',en:'Representative'},
   sc:{bg:'Съдебна и контрол',en:'Judiciary and oversight'}, sd:{bg:'Пари, регулатори, дружества',en:'Money, regulators, companies'}, sj:{bg:'Жокер',en:'Joker'},
   sjLong:{bg:'Неформална власт',en:'Informal power'},
   hintD:{bg:'Посочи карта, за да я обърнеш · натисни, за да видиш как работи',en:'Hover a card to flip it · click to see how it works'},
@@ -580,6 +603,7 @@ function applyStatic(){
 }
 function updateLegend(){
   const all = allOf();
+  document.getElementById('filtCur').textContent = suit === 'all' ? `${tr('all')} · ${all.length}` : `${SUIT[suit]} ${tr(SNAME[suit])} · ${all.filter((c) => c.s === suit).length}`;
   document.querySelectorAll('#legend button').forEach((b) => {
     const k = b.dataset.suit, n = k === 'all' ? all.length : all.filter((c) => c.s === k).length;
     b.querySelector('em').textContent = n; b.disabled = !n && k !== 'all'; b.setAttribute('aria-pressed', k === suit);
@@ -787,7 +811,9 @@ sharePop.addEventListener('click', (e) => { const b = e.target.closest('[data-sh
 document.addEventListener('click', (e) => { if (!sharePop.hidden && !e.target.closest('.sharewrap')){ sharePop.hidden = true; shareBtn.setAttribute('aria-expanded', false); } });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sharePop.hidden){ sharePop.hidden = true; shareBtn.setAttribute('aria-expanded', false); } });
 
+if (matchMedia('(min-width:761px)').matches) document.getElementById('filters').open = true;
 buildData(); applyStatic(); render(false); renderCover(); placeThumb();
+document.getElementById('filters').addEventListener('toggle', placeThumb);
 </script>
 </body>
 </html>

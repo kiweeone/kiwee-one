@@ -326,6 +326,12 @@ dialog[open] .sheet{animation:pop .35s cubic-bezier(.3,.7,.2,1)}
 
 :root{--ui:"Inter",system-ui,sans-serif;--card:"cofo-gothic-variable","Piazzolla",Georgia,serif}
 .top a.home{color:var(--muted)}
+.variants{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.vlab{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-right:4px}
+.var{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--line);color:var(--cream);font-size:14px;font-weight:600;text-decoration:none}
+.var:hover{border-color:var(--gold);color:var(--gold)}
+.var[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:var(--ink);pointer-events:none}
+@media (max-width:760px){.variants{display:grid;grid-template-columns:repeat(3,1fr)}.vlab{grid-column:1/-1}.var{padding:0 6px;min-width:0}}
 .seg.wide{display:flex;width:100%;margin:0 0 20px}
 .seg.wide button{flex:1;text-align:center}
 .filters{margin:0 0 26px}
@@ -407,6 +413,12 @@ footer .r{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
     </button>
   </header>
 
+  <div class="variants" role="group" id="variants">
+    <span class="vlab" data-i18n="verLab"></span>
+    <a class="var" id="vCards" href="/house-of-cards" data-i18n="vCards"></a>
+    <a class="var" id="vTarot" href="/house-of-cards?deck=tarot" data-i18n="vTarot"></a>
+    <a class="var" aria-current="page" aria-pressed="true" href="#" data-i18n="vIllus"></a>
+  </div>
   <div class="controls">
     <div class="decks">
       <button class="deck" data-deck="state" aria-pressed="true"><i>♠</i><span><b data-i18n="dState"></b><small id="nState"></small></span></button>
@@ -446,7 +458,7 @@ footer .r{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
   </section>
   <footer>
     <span data-i18n-html="credit"></span>
-    <span class="r"><span data-i18n="asof"></span><a href="/house-of-cards" id="classic" data-i18n="classic"></a></span>
+    <span class="r"><span data-i18n="asof"></span></span>
   </footer>
 </div>
 
@@ -539,7 +551,8 @@ const T = {
   n3:{bg:'Конституцията и законите, решения на ЕСПЧ, КС и ВКС, становища на Венецианската комисия и докладите на ЕК за върховенството на закона (2024–2026).',en:'The Constitution and laws, rulings of the ECtHR, the Constitutional Court and the Supreme Court of Cassation, Venice Commission opinions and the EC Rule of Law reports (2024–2026).'},
   credit:{bg:'Проект на Жельо Иванов · <a href="https://www.kiwee.one/">kiwee.one</a> · Дизайн на картите: Yohan Koseve',en:'A project by Zhelyo Ivanov · <a href="https://www.kiwee.one/">kiwee.one</a> · Card design by Yohan Koseve'},
   asof:{bg:'Данните са към декември 2026 г.',en:'Data as of December 2026'},
-  classic:{bg:'Класическа версия',en:'Classic version'}
+  classic:{bg:'Класическа версия',en:'Classic version'},
+  verLab:{bg:'Версия',en:'Version'}, vCards:{bg:'Карти',en:'Playing cards'}, vTarot:{bg:'Таро',en:'Tarot'}, vIllus:{bg:'Илюстрована',en:'Illustrated'}
 };
 const RANK = {2:2,3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:10,J:11,Q:12,K:13,A:14};
 const SUIT = {s:'♠',h:'♥',c:'♣',d:'♦',j:'★'};
@@ -595,7 +608,9 @@ function applyStatic(){
   document.getElementById('legend').setAttribute('aria-label', lang === 'en' ? 'Filter by suit' : 'Филтър по бои');
   document.getElementById('cover').setAttribute('aria-label', lang === 'en' ? 'To the cards' : 'Към картите');
   document.getElementById('close').setAttribute('aria-label', tr('close'));
-  document.getElementById('classic').href = '/house-of-cards' + (lang === 'en' ? '?lang=en' : '');
+  document.getElementById('vCards').href = '/house-of-cards' + (lang === 'en' ? '?lang=en' : '');
+  document.getElementById('vTarot').href = '/house-of-cards?deck=tarot' + (lang === 'en' ? '&lang=en' : '');
+  document.getElementById('variants').setAttribute('aria-label', tr('verLab'));
   document.querySelectorAll('#seg button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode));
   const cw = lang === 'en' ? ' cards' : ' карти';
   document.getElementById('nState').textContent = D.s.length + cw;

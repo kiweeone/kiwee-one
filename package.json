@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-server && node scripts/prerender.mjs",
     "preview": "vite preview",
-    "test": "node --test src/f1/*.test.js",
+    "test": "node --test src/f1/*.test.js api/*.test.js",
     "backtest": "node scripts/backtest.mjs"
   },
   "dependencies": {

@@ -58,6 +58,10 @@
       "destination": "/p/poligona-fxzd5g1iwikb/index.html"
     },
     {
+      "source": "/ten-percent",
+      "destination": "/ten-percent/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/app.html"
     }

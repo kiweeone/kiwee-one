@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ten Percent — your daily spending number, live from Apple Pay | Zhelyo Ivanov</title>
+<meta name="description" content="Work out how much you can spend a day from your income and habits, then let your iPhone tell you after every Apple Pay tap: what you've spent today and the 10% to put aside. An experiment by Zhelyo Ivanov.">
+<link rel="canonical" href="https://www.kiwee.one/ten-percent">
+<meta property="og:title" content="Ten Percent — your daily spending number">
+<meta property="og:description" content="Income and habits in, a daily number out. Then a nudge after every Apple Pay tap: spent today, and 10% to save.">
+<meta property="og:url" content="https://www.kiwee.one/ten-percent">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://www.kiwee.one/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Ten Percent","url":"https://www.kiwee.one/ten-percent","applicationCategory":"FinanceApplication","operatingSystem":"Web, iOS","creator":{"@id":"https://www.kiwee.one/#person"},"description":"Daily spending number from income and habits, with live Apple Pay spending nudges."}</script>
+<style>
+:root{--ink:#14201f;--sub:#5d6b69;--faint:#97a3a1;--line:#e3e8e6;--bg:#f7f8f6;--card:#fff;--band:#0E3B43;--lime:#C8F169;--warn:#c2410c;--good:#1d7a4f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,'Helvetica Neue',sans-serif;font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header{background:var(--band);color:#fff}
+header .wrap{padding-top:18px;padding-bottom:44px}
+.back{font-size:15px;font-weight:600;opacity:.7;text-decoration:none}
+h1{font-size:clamp(48px,9vw,104px);font-weight:900;letter-spacing:-.045em;line-height:.95;margin-top:32px;color:var(--lime)}
+.lede{font-size:clamp(19px,2.3vw,24px);font-weight:500;max-width:720px;margin-top:16px;color:#e6f0ee}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.tags span{font-size:13px;font-weight:700;letter-spacing:.04em;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.1);color:#d9ecea}
+section{padding:48px 0 8px}
+.step{font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:900;letter-spacing:-.025em;line-height:1.1;margin-top:8px}
+.intro{color:var(--sub);max-width:700px;margin-top:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:28px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px}
+label.f{display:block;font-size:14px;font-weight:700;color:var(--sub);margin-bottom:6px}
+.field{margin-bottom:18px}
+.in{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:17px}
+.in:focus{outline:2px solid var(--band);outline-offset:1px}
+.money{position:relative}.money .in{padding-left:58px}.money .cur{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--faint);font-size:15px}
+.row3{display:grid;grid-template-columns:1.4fr .9fr .6fr 1fr 40px;gap:8px;align-items:center;margin-bottom:8px}
+.row3 .in{min-height:44px;font-size:16px;padding:8px 10px}
+.habit-h{display:grid;grid-template-columns:1.4fr .9fr .6fr 1fr 40px;gap:8px;font-size:12px;font-weight:700;color:var(--faint);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 6px}
+@media (max-width:560px){
+  .habit-h{display:none}
+  .row3{grid-template-columns:.9fr .6fr 1.4fr 40px;gap:8px;padding:10px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+  .row3 input[data-k=name]{grid-column:1/-1}
+  .row3 select{padding-left:8px;padding-right:4px}
+  .inline{flex-wrap:wrap}.inline #mNote{flex:1 1 100%;order:-1}.inline #mAmount{flex:1;max-width:none!important}
+}
+.x{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--faint);font-size:20px;line-height:1}
+.btn{min-height:48px;padding:12px 22px;border-radius:999px;border:0;background:var(--band);color:#fff;font-weight:800;cursor:pointer;font-size:16px}
+.btn.lime{background:var(--lime);color:var(--band)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.big{font-size:clamp(48px,7vw,72px);font-weight:900;letter-spacing:-.04em;line-height:1}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.kpi .v{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.kpi .l{font-size:14px;color:var(--sub)}
+.bars{margin-top:22px}
+.bar{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-bottom:12px;font-size:15px}
+.bar .track{grid-column:1/-1;height:10px;border-radius:5px;background:#eef2f0;overflow:hidden}
+.bar .fill{height:100%;border-radius:5px;background:var(--band)}
+.note{margin-top:18px;padding:14px 16px;border-radius:12px;background:#f2f7e4;color:#2f4a12;font-size:15.5px}
+.note.warn{background:#fdeee6;color:var(--warn)}
+.dark{background:var(--band);color:#fff;border:0}
+.dark .l,.dark .sub{color:#b9d0cc}
+.prog{height:12px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:18px}
+.prog div{height:100%;background:var(--lime);border-radius:6px;transition:width .5s}
+.prog.over div{background:#ff9b6b}
+ol.steps{counter-reset:s;list-style:none;margin-top:8px}
+ol.steps li{counter-increment:s;position:relative;padding:12px 0 12px 46px;border-top:1px solid var(--line);font-size:16px}
+ol.steps li:first-child{border-top:0}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:30px;height:30px;border-radius:15px;background:var(--band);color:var(--lime);font-weight:800;display:grid;place-items:center;font-size:15px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;background:#eef2f0;font-weight:700;font-size:14.5px}
+.link{display:flex;gap:8px;margin-top:12px}
+.link input{flex:1;min-width:0}
+.list{margin-top:14px}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.item .m{flex:1;min-width:0}.item .m b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .m small{color:var(--faint);font-size:13.5px}
+.item .a{font-weight:800;font-variant-numeric:tabular-nums}
+.week{display:flex;gap:6px;align-items:flex-end;height:84px;margin-top:16px}
+.week div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--faint)}
+.week i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:rgba(255,255,255,.32);min-height:3px}
+.week div{color:#b9d0cc}
+.week i.today{background:var(--lime)}
+.inline{display:flex;gap:8px;margin-top:14px}.inline .in{min-height:46px}
+.small{font-size:14px;color:var(--sub)}
+.hide{display:none!important}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px}
+@media (max-width:860px){.how{grid-template-columns:1fr}}
+.how .card h3{font-size:18px;font-weight:800;margin-bottom:6px}
+.how .card p{color:var(--sub);font-size:15.5px}
+footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;color:var(--sub);font-size:15px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="back" href="/">← kiwee.one</a>
+    <h1>Ten Percent</h1>
+    <p class="lede">Know how much you can spend each day. Then let your iPhone tell you, after every Apple Pay tap, what you've spent today — and the tenth to put aside.</p>
+    <div class="tags"><span>Spending rules</span><span>Live Apple Pay data</span><span>Savings automation</span><span>No bank login</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ─────────────── STEP 1: CALCULATOR ─────────────── -->
+  <section id="calc">
+    <div class="step">Step 1</div>
+    <h2>Your daily number</h2>
+    <p class="intro">Your income, your fixed bills, and up to six habits you pay for again and again. Everything stays in this browser.</p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="field">
+          <label class="f" for="cur">Currency</label>
+          <select id="cur" class="in"><option>EUR</option><option>CHF</option><option>BGN</option><option>GBP</option><option>USD</option></select>
+        </div>
+        <div class="field"><label class="f" for="income">Monthly income, after tax</label>
+          <div class="money"><span class="cur" data-cur>EUR</span><input id="income" class="in" inputmode="decimal" placeholder="2500"></div></div>
+        <div class="field"><label class="f" for="fixed">Fixed costs a month <span style="font-weight:500">— rent, bills, loans, subscriptions</span></label>
+          <div class="money"><span class="cur" data-cur>EUR</span><input id="fixed" class="in" inputmode="decimal" placeholder="1100"></div></div>
+        <div class="field"><label class="f" for="pct">Put aside</label>
+          <select id="pct" class="in"><option value="5">5% of everything I spend</option><option value="10" selected>10% of everything I spend</option><option value="15">15%</option><option value="20">20%</option></select></div>
+
+        <label class="f">Habits (up to 6)</label>
+        <div class="habit-h"><span>What</span><span>Costs</span><span>Times</span><span>Per</span><span></span></div>
+        <div id="habits"></div>
+        <button id="addHabit" class="btn ghost" type="button" style="margin-top:6px">+ Add a habit</button>
+      </div>
+
+      <div>
+        <div class="card dark">
+          <div class="l" style="font-weight:700">You can spend</div>
+          <div class="big" id="daily">—</div>
+          <div class="sub" style="margin-top:6px">a day, habits included</div>
+          <div class="kpis">
+            <div class="kpi"><div class="v" id="habitsMonth">—</div><div class="l">habits a month</div></div>
+            <div class="kpi"><div class="v" id="habitsYear">—</div><div class="l">habits a year</div></div>
+            <div class="kpi"><div class="v" id="saveMonth">—</div><div class="l">to savings a month</div></div>
+            <div class="kpi"><div class="v" id="freeMonth">—</div><div class="l">left after habits</div></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="l" style="font-weight:800">Where the habit money goes</div>
+          <div class="bars" id="bars"></div>
+          <div class="note hide" id="insight"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────────── STEP 2: LIVE ─────────────── -->
+  <section id="live">
+    <div class="step">Step 2 · iPhone</div>
+    <h2>A nudge after every tap</h2>
+    <p class="intro">Your iPhone's Shortcuts app can run something each time you pay with Apple Pay. Point it at your private link and you get a notification like <span class="chip" id="exampleMsg">€13.00 spent today. €7.00 left of €20.00. Put €1.30 into savings (10%).</span></p>
+
+    <div class="grid">
+      <div class="card" id="connectCard">
+        <div id="notConnected">
+          <p>Create a private link. It's tied to a random code kept in this browser — no name, no email, no bank login.</p>
+          <button class="btn lime" id="connect" style="margin-top:16px">Connect Apple Pay</button>
+          <p class="small" style="margin-top:12px">Uses your daily number from step 1. You can change it any time.</p>
+        </div>
+        <div id="connected" class="hide">
+          <label class="f">Your private link — keep it to yourself</label>
+          <div class="link"><input class="in mono" id="link" readonly><button class="btn" id="copy">Copy</button></div>
+          <ol class="steps" style="margin-top:16px">
+            <li>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → choose <b>Wallet</b> (called <b>Transaction</b> on iOS 17–18).</li>
+            <li>Pick your cards, then <b>Run Immediately</b>. Turn off <b>Notify When Run</b>.</li>
+            <li>Add the action <b>Get Contents of URL</b> and paste your link. It ends in <code>amount=</code>.</li>
+            <li>Tap right after <code>amount=</code>, then above the keyboard choose <b>Shortcut Input</b> → <b>Amount</b>.</li>
+            <li>Add the action <b>Show Notification</b> and set its text to <b>Contents of URL</b>. Done.</li>
+          </ol>
+          <p class="small" style="margin-top:10px">Optional: after the amount, type <code>&amp;merchant=</code> and add <b>Shortcut Input → Merchant</b> to see where you paid.</p>
+          <details style="margin-top:16px"><summary class="small" style="cursor:pointer;font-weight:700">Settings · another device · delete</summary>
+            <div class="field" style="margin-top:14px"><label class="f" for="limit">Daily number</label>
+              <div class="money"><span class="cur" data-cur>EUR</span><input id="limit" class="in" inputmode="decimal"></div></div>
+            <button class="btn ghost" id="save">Update</button>
+            <p class="small" style="margin-top:16px">To see your spending on another device, open this there:</p>
+            <div class="link"><input class="in mono" id="devLink" readonly><button class="btn ghost" id="copyDev">Copy</button></div>
+            <button class="btn ghost" id="forget" style="margin-top:16px;color:var(--warn)">Delete everything</button>
+          </details>
+        </div>
+      </div>
+
+      <div class="card dark" id="today">
+        <div class="l" style="font-weight:700">Spent today</div>
+        <div class="big" id="tTotal">—</div>
+        <div class="sub" id="tLeft" style="margin-top:6px">Connect Apple Pay to start.</div>
+        <div class="prog" id="tProg"><div style="width:0%"></div></div>
+        <div class="kpis">
+          <div class="kpi"><div class="v" id="tSave">—</div><div class="l">to savings today</div></div>
+          <div class="kpi"><div class="v" id="tCount">—</div><div class="l">payments</div></div>
+        </div>
+        <div class="week" id="tWeek"></div>
+      </div>
+    </div>
+
+    <div class="card" id="itemsCard" style="margin-top:16px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
+        <div class="l" style="font-weight:800">Today's payments</div>
+        <button class="btn ghost" id="refresh" style="min-height:38px;padding:6px 14px;font-size:14px">Refresh</button>
+      </div>
+      <div class="list" id="items"><p class="small" style="padding:12px 0">Nothing yet today.</p></div>
+      <form class="inline" id="manual" autocomplete="off">
+        <input class="in" id="mAmount" inputmode="decimal" placeholder="Amount" style="max-width:140px">
+        <input class="in" id="mNote" placeholder="Paid by card or cash? Add it here">
+        <button class="btn" type="submit">Add</button>
+      </form>
+      <p class="small" style="margin-top:8px">Apple Pay taps appear on their own. Add anything else by hand.</p>
+    </div>
+  </section>
+
+  <!-- ─────────────── HOW ─────────────── -->
+  <section>
+    <div class="step">How it works</div>
+    <h2>No bank connection needed</h2>
+    <div class="how">
+      <div class="card"><h3>The tap</h3><p>Since iOS 17, Shortcuts can run an automation whenever you pay with Apple Pay, and it passes on the amount and the merchant.</p></div>
+      <div class="card"><h3>The link</h3><p>The automation sends the amount to a small API on this site. It's filed under a random code — the database only keeps a scrambled version of it.</p></div>
+      <div class="card"><h3>The nudge</h3><p>The API answers with one sentence: today's total, what's left of your daily number, and your share for savings. Shortcuts shows it as a notification.</p></div>
+    </div>
+    <p class="small" style="margin-top:16px;max-width:760px">Limits: iPhone only, and only payments made with Apple Pay — a physical card or online checkout isn't seen. Apple's trigger occasionally fails to run; anything missed can be added by hand.</p>
+  </section>
+</main>
+
+<footer><div class="wrap">Ten Percent · an experiment by <a href="/">Zhelyo Ivanov</a> · Spending rules · Live Apple Pay data · Savings automation</div></footer>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+                  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+  const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); };
+  const num = (v) => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+
+  // ─── state ───
+  const DEFAULT = { cur: 'EUR', income: '', fixed: '', pct: 10,
+    habits: [{ name: 'Coffee out', cost: '3.50', times: '5', per: 'week' }, { name: 'Lunch out', cost: '12', times: '3', per: 'week' }] };
+  const S = store.get('tp.calc', DEFAULT);
+  const PER_MONTH = { day: 30.4, week: 52 / 12, month: 1 };
+  const fmt = (v, d = 2) => { try { return new Intl.NumberFormat('en-IE', { style: 'currency', currency: S.cur, minimumFractionDigits: d, maximumFractionDigits: d }).format(v); } catch { return v.toFixed(d) + ' ' + S.cur; } };
+
+  // ─── step 1: calculator ───
+  function renderHabits() {
+    const box = $('#habits'); box.innerHTML = '';
+    S.habits.forEach((h, i) => {
+      const row = document.createElement('div'); row.className = 'row3';
+      row.innerHTML = `<input class="in" placeholder="e.g. Taxi" value="${h.name.replace(/"/g, '&quot;')}" data-k="name">
+        <input class="in" inputmode="decimal" placeholder="Costs" aria-label="Costs" value="${h.cost}" data-k="cost">
+        <input class="in" inputmode="numeric" placeholder="Times" aria-label="Times" value="${h.times}" data-k="times">
+        <select class="in" data-k="per" aria-label="Per"><option value="day">a day</option><option value="week">a week</option><option value="month">a month</option></select>
+        <button class="x" type="button" aria-label="Remove">×</button>`;
+      row.querySelector('select').value = h.per;
+      row.querySelectorAll('[data-k]').forEach((el) => el.addEventListener('input', () => { h[el.dataset.k] = el.value; update(); }));
+      row.querySelector('.x').addEventListener('click', () => { S.habits.splice(i, 1); renderHabits(); update(); });
+      box.appendChild(row);
+    });
+    $('#addHabit').classList.toggle('hide', S.habits.length >= 6);
+  }
+  $('#addHabit').addEventListener('click', () => { if (S.habits.length < 6) { S.habits.push({ name: '', cost: '', times: '1', per: 'week' }); renderHabits(); update(); $('#habits .row3:last-child input').focus(); } });
+
+  function calc() {
+    const income = num(S.income), fixed = num(S.fixed), pct = num(S.pct);
+    const habits = S.habits.map((h) => ({ name: h.name || 'Habit', month: num(h.cost) * Math.max(0, num(h.times)) * PER_MONTH[h.per] })).filter((h) => h.month > 0);
+    const habitsMonth = habits.reduce((s, h) => s + h.month, 0);
+    // Spending money = income − fixed costs, then the savings share comes off every euro spent:
+    // spend + spend·pct = available  →  spend = available / (1 + pct)
+    const available = Math.max(0, income - fixed);
+    const spendMonth = available / (1 + pct / 100);
+    const saveMonth = available - spendMonth;
+    return { income, fixed, pct, habits, habitsMonth, spendMonth, saveMonth, daily: spendMonth / 30.4, freeMonth: spendMonth - habitsMonth };
+  }
+
+  function update() {
+    store.set('tp.calc', S);
+    document.querySelectorAll('[data-cur]').forEach((e) => (e.textContent = S.cur));
+    const r = calc();
+    const has = r.income > 0;
+    $('#daily').textContent = has ? fmt(r.daily, 0) : '—';
+    $('#habitsMonth').textContent = r.habitsMonth ? fmt(r.habitsMonth, 0) : '—';
+    $('#habitsYear').textContent = r.habitsMonth ? fmt(r.habitsMonth * 12, 0) : '—';
+    $('#saveMonth').textContent = has ? fmt(r.saveMonth, 0) : '—';
+    $('#freeMonth').textContent = has ? fmt(r.freeMonth, 0) : '—';
+    const max = Math.max(1, ...r.habits.map((h) => h.month));
+    $('#bars').innerHTML = r.habits.length ? r.habits.sort((a, b) => b.month - a.month).map((h) =>
+      `<div class="bar"><span>${h.name.replace(/</g, '&lt;')}</span><b>${fmt(h.month, 0)}/mo · ${fmt(h.month * 12, 0)}/yr</b><div class="track"><div class="fill" style="width:${(h.month / max) * 100}%"></div></div></div>`).join('')
+      : '<p class="small">Add a habit to see what it costs over a year.</p>';
+    const ins = $('#insight');
+    if (has && r.freeMonth < 0) { ins.className = 'note warn'; ins.textContent = `Your habits cost ${fmt(-r.freeMonth, 0)} a month more than you have to spend. Something has to give.`; }
+    else if (r.habits.length) {
+      const top = r.habits[0];
+      const share = has && r.spendMonth > 0 ? Math.round((r.habitsMonth / r.spendMonth) * 100) : null;
+      ins.className = 'note';
+      ins.textContent = `Halving “${top.name}” would free up ${fmt(top.month * 6, 0)} a year.` + (share != null ? ` Your habits take ${share}% of your spending money.` : '');
+    } else ins.className = 'note hide';
+    if (!$('#limit').matches(':focus') && !key) $('#limit').value = has ? Math.round(r.daily) : '';
+  }
+
+  ['cur', 'income', 'fixed', 'pct'].forEach((id) => {
+    const el = $('#' + id); el.value = S[id];
+    el.addEventListener('input', () => { S[id] = el.value; update(); if (key && (id === 'pct' || id === 'cur')) syncSettings(); });
+  });
+
+  // ─── step 2: live ───
+  const API = '/api/tp';
+  // A key in the URL hash (#k=…) lets you open the same data on another device.
+  const fromHash = new URLSearchParams(location.hash.slice(1)).get('k');
+  if (fromHash && /^[A-Za-z0-9_-]{32,128}$/.test(fromHash)) { store.set('tp.key', fromHash); history.replaceState(null, '', location.pathname); }
+  let key = store.get('tp.key', null);
+  let lastData = null;
+
+  const post = async (body) => {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: key, ...body }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || 'request failed'), { status: r.status });
+    return j;
+  };
+  const newKey = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return 'tp_' + Array.from(a, (b) => b.toString(36).padStart(2, '0')).join('') + Date.now().toString(36); };
+
+  function showConnected() {
+    const on = !!key;
+    $('#notConnected').classList.toggle('hide', on);
+    $('#connected').classList.toggle('hide', !on);
+    if (on) {
+      $('#link').value = `${location.origin}/api/tp?k=${key}&amount=`;
+      $('#devLink').value = `${location.origin}/ten-percent#k=${key}`;
+    }
+  }
+
+  function renderToday(d) {
+    lastData = d;
+    if (d.daily_limit != null && !$('#limit').matches(':focus')) $('#limit').value = Number(d.daily_limit);
+    const cur = d.currency || S.cur;
+    const f = (v) => { try { return new Intl.NumberFormat('en-IE', { style: 'currency', currency: cur }).format(v); } catch { return v + ' ' + cur; } };
+    const total = Number(d.total) || 0, limit = d.daily_limit == null ? null : Number(d.daily_limit), pct = Number(d.save_pct) || 0;
+    $('#tTotal').textContent = f(total);
+    $('#tLeft').textContent = limit ? (total <= limit ? `${f(limit - total)} left of ${f(limit)}` : `${f(total - limit)} over your ${f(limit)}`) : 'No daily number set';
+    const p = $('#tProg'); p.classList.toggle('over', !!limit && total > limit); p.firstElementChild.style.width = (limit ? Math.min(100, (total / limit) * 100) : 0) + '%';
+    $('#tSave').textContent = f(Math.round(total * pct) / 100);
+    $('#tCount').textContent = d.count;
+    if (d.message) $('#exampleMsg').textContent = d.message;
+    // last 7 days
+    const days = []; const tz = d.tz || undefined;
+    const fmtDay = new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+    for (let i = 6; i >= 0; i--) { const dt = new Date(Date.now() - i * 864e5); days.push(fmtDay.format(dt)); }
+    const byDay = Object.fromEntries((d.week || []).map((w) => [w.day, Number(w.total)]));
+    const max = Math.max(limit || 0, ...Object.values(byDay), 1);
+    $('#tWeek').innerHTML = days.map((day, i) => `<div><i class="${i === 6 ? 'today' : ''}" style="height:${Math.max(3, ((byDay[day] || 0) / max) * 64)}px" title="${f(byDay[day] || 0)}"></i>${new Date(day + 'T12:00').toLocaleDateString('en', { weekday: 'narrow' })}</div>`).join('');
+    // list
+    const items = d.items || [];
+    $('#items').innerHTML = items.length ? items.map((it) => `<div class="item"><div class="m"><b>${(it.merchant || (it.source === 'manual' ? 'Added by hand' : 'Apple Pay')).replace(/</g, '&lt;')}</b>
+      <small>${new Date(it.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${it.source === 'manual' ? 'by hand' : 'Apple Pay'}</small></div>
+      <span class="a">${f(Number(it.amount))}</span><button class="x" data-id="${it.id}" aria-label="Delete">×</button></div>`).join('')
+      : '<p class="small" style="padding:12px 0">Nothing yet today.</p>';
+    $('#items').querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', async () => { try { renderToday(await post({ action: 'delete', id: b.dataset.id })); } catch (e) { toast('Couldn’t delete: ' + e.message); } }));
+  }
+
+  async function refresh(quiet) {
+    if (!key) return;
+    try { renderToday(await post({ action: 'today' })); }
+    catch (e) {
+      if (e.status === 404) { // key unknown on the server (e.g. deleted elsewhere) — start over
+        store.set('tp.key', null); key = null; showConnected(); if (!quiet) toast('That link no longer exists. Connect again.');
+      } else if (!quiet) toast('Couldn’t load: ' + e.message);
+    }
+  }
+
+  async function syncSettings() {
+    const daily = num($('#limit').value) || Math.round(calc().daily) || null;
+    try { renderToday(await post({ action: 'register', daily_limit: daily, save_pct: num(S.pct), currency: S.cur, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })); }
+    catch (e) { toast('Couldn’t save: ' + e.message); }
+  }
+
+  $('#connect').addEventListener('click', async () => {
+    const btn = $('#connect'); btn.disabled = true;
+    key = newKey();
+    try { await syncSettings(); store.set('tp.key', key); showConnected(); toast('Connected — now set up the Shortcut'); $('#link').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    catch { key = null; }
+    btn.disabled = false;
+  });
+  const copy = async (id, msg) => { const v = $(id).value; try { await navigator.clipboard.writeText(v); } catch { $(id).select(); document.execCommand('copy'); } toast(msg); };
+  $('#copy').addEventListener('click', () => copy('#link', 'Link copied — paste it into the Shortcut'));
+  $('#copyDev').addEventListener('click', () => copy('#devLink', 'Copied — open it on your other device'));
+  $('#save').addEventListener('click', async () => { await syncSettings(); toast('Updated'); });
+  $('#forget').addEventListener('click', async () => {
+    if (!confirm('Delete your link and every payment logged with it? The Shortcut will stop working.')) return;
+    try { await post({ action: 'forget' }); } catch {}
+    store.set('tp.key', null); key = null; showConnected(); renderToday({ total: 0, count: 0, items: [], week: [], daily_limit: null, save_pct: S.pct, currency: S.cur });
+    toast('Deleted');
+  });
+  $('#refresh').addEventListener('click', () => refresh());
+  $('#manual').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!key) { toast('Connect first — step 2'); return; }
+    const amount = $('#mAmount').value.trim(); if (!amount) return;
+    try { renderToday(await post({ action: 'log', amount, merchant: $('#mNote').value.trim() || null })); $('#mAmount').value = ''; $('#mNote').value = ''; }
+    catch (err) { toast(err.message === 'invalid amount' ? 'That amount doesn’t look right' : 'Couldn’t add: ' + err.message); }
+  });
+
+  // ─── boot ───
+  renderHabits(); update(); showConnected();
+  if (key) { $('#limit').value = ''; refresh(true); }
+  // keep "today" fresh while the page is open
+  setInterval(() => { if (key && document.visibilityState === 'visible') refresh(true); }, 20000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
+})();
+</script>
+</body>
+</html>

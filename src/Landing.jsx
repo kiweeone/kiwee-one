@@ -14,6 +14,7 @@ const groups = [
   {
     label: "Experiments",
     bands: [
+      { title: "Ten Percent", role: "Spending rules · Live Apple Pay data", bg: "#0E3B43", color: "#C8F169", href: "/ten-percent", live: true },
       { title: "Dapper Butler", role: "Product design · Recommendation engine", bg: "#3447e8", color: "#e9fbb8", href: "https://dapperbutler.com", live: true },
       { title: "Democracy", role: "Data research · Visualisation", bg: "#249a66", color: "#fff", href: "/democracy", live: true },
       { title: "House of Cards", role: "Research · Interactive storytelling", bg: "#10231C", color: "#E8C66A", href: "/house-of-cards", live: true },

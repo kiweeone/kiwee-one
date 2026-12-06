@@ -14,12 +14,12 @@ const groups = [
   {
     label: "Experiments",
     bands: [
-      { title: "Dapper Butler", role: "Every Outfit Your Wardrobe Can Make", bg: "#3447e8", color: "#e9fbb8", href: "https://dapperbutler.com", live: true },
-      { title: "Democracy", role: "Why Bulgaria Never Got Past the Ballot Box", bg: "#249a66", color: "#fff", href: "/democracy", live: true },
-      { title: "House of Cards", role: "Who Really Holds Power in Bulgaria", bg: "#10231C", color: "#E8C66A", href: "/house-of-cards", live: true },
-      { title: "Law Trail", role: "Mapping Influence on Bulgarian Law", bg: "#9a80f2", color: "#101216", href: "https://www.lawtrail.eu", live: true },
-      { title: "Samardala", role: "Live WebGL Experience", bg: "#1C2431", color: "#fff", href: "https://samardala.com", live: true },
-      { title: "F1 Predictor", role: "AI-Powered Fantasy Tool", bg: "#e10600", color: "#fff", link: "/f1predictor", live: true },
+      { title: "Dapper Butler", role: "Product design · Recommendation engine", bg: "#3447e8", color: "#e9fbb8", href: "https://dapperbutler.com", live: true },
+      { title: "Democracy", role: "Data research · Visualisation", bg: "#249a66", color: "#fff", href: "/democracy", live: true },
+      { title: "House of Cards", role: "Research · Interactive storytelling", bg: "#10231C", color: "#E8C66A", href: "/house-of-cards", live: true },
+      { title: "Law Trail", role: "Data pipeline · Network mapping", bg: "#9a80f2", color: "#101216", href: "https://www.lawtrail.eu", live: true },
+      { title: "Samardala", role: "WebGL · Generative 3D · Sound", bg: "#1C2431", color: "#fff", href: "https://samardala.com", live: true },
+      { title: "F1 Predictor", role: "Predictive model · Optimisation", bg: "#e10600", color: "#fff", link: "/f1predictor", live: true },
     ],
   },
 

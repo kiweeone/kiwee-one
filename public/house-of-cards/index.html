@@ -583,6 +583,7 @@ function renderCards(){
 }
 function deal(){
   dealt = false; renderCards(); layout();
+  void table.offsetHeight; // commit the pile position so Safari animates from it
   requestAnimationFrame(() => requestAnimationFrame(() => { dealt = true; layout(); }));
 }
 function setMode(mode){
@@ -746,7 +747,12 @@ document.addEventListener('click', (e) => { if (!sharePop.hidden && !e.target.cl
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sharePop.hidden) { closePop(); shareBtn.focus(); } });
 let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
 applyStatic();
-deal();
+/* Deal the first time the table is actually on screen, so phones that land on the hero still see it */
+if ('IntersectionObserver' in window){
+  dealt = false; renderCards(); layout();
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)){ io.disconnect(); setTimeout(deal, 120); } }, { rootMargin: '0px 0px -35% 0px' });
+  io.observe(table);
+} else deal();
 </script>
 </body>
 </html>

@@ -14,7 +14,7 @@
 - [EdTech](https://www.kiwee.one/edtech): National Finansiada — DSK Bank's financial-literacy competition for families.
 - [About & CV](https://www.kiwee.one/about)
 
-## Experiments
+## Experiments and projects
 - [Ten Percent](https://www.kiwee.one/ten-percent): daily spending number from income and habits, plus a live nudge after every Apple Pay tap (spent today, 10% to save) via iPhone Shortcuts — no bank connection.
 - [Democracy](https://www.kiwee.one/democracy): bilingual (BG/EN) interactive explainer of the five layers of democracy and how Bulgaria scores on them since 1989, using V-Dem data.
 - [Four Bulgarias](https://www.kiwee.one/four-bulgarias): bilingual (BG/EN) interactive explainer that splits Bulgaria's divide into four quadrants (EU or Russia lean × trust in the system) and shows what they share on fears, belonging, beliefs, convictions and affiliation.

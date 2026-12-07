@@ -12,7 +12,7 @@ const groups = [
     ],
   },
   {
-    label: "Experiments",
+    label: "Experiments and Projects",
     bands: [
       { title: "Ten Percent", role: "Spending rules · Live Apple Pay data", bg: "#0E3B43", color: "#C8F169", href: "/ten-percent", live: true },
       { title: "Dapper Butler", role: "Product design · Recommendation engine", bg: "#3447e8", color: "#e9fbb8", href: "https://dapperbutler.com", live: true },

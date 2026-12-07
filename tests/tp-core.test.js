@@ -1,7 +1,7 @@
 // Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseAmount, notificationText } from "./tp-core.js";
+import { parseAmount, notificationText } from "../api/_tp/core.js";
 
 test("reads amounts the way iPhone Wallet formats them", () => {
   assert.equal(parseAmount("€13.00"), 13);

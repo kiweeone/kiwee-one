@@ -99,6 +99,18 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14p
 .how .card h3{font-size:18px;font-weight:800;margin-bottom:6px}
 .how .card p{color:var(--sub);font-size:15.5px}
 footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;color:var(--sub);font-size:15px}
+.agree{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:15.5px;cursor:pointer}
+.agree input{width:20px;height:20px;margin-top:2px;accent-color:var(--band);flex:none}
+.linkbtn{background:none;border:0;padding:0;font-weight:700;text-decoration:underline;cursor:pointer;color:var(--ink);font-size:inherit}
+.warnText{color:var(--warn)}
+.acct{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.menuBtn{min-height:40px;padding:8px 16px;font-size:15px;white-space:nowrap;flex:none}
+.menu{margin-top:12px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fbfcfb}
+.menu hr{border:0;border-top:1px solid var(--line);margin:16px 0 8px}
+.menuItem{display:block;width:100%;text-align:left;background:none;border:0;padding:12px 4px;font-weight:600;font-size:16px;cursor:pointer;text-decoration:none;border-bottom:1px solid var(--line)}
+.menuItem:last-child{border-bottom:0}
+.menuItem small{display:block;font-weight:500;color:var(--faint);font-size:13.5px}
+.menuItem.danger{color:var(--warn)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -164,18 +176,44 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;colo
   <section id="live">
     <div class="step">Step 2 · iPhone</div>
     <h2>A nudge after every tap</h2>
-    <p class="intro">Your iPhone's Shortcuts app can run something each time you pay with Apple Pay. Point it at your private link and you get a notification like <span class="chip" id="exampleMsg">€13.00 spent today. €7.00 left of €20.00. Put €1.30 into savings (10%).</span></p>
+    <p class="intro">Your iPhone's Shortcuts app can run something each time you pay with Apple Pay. Point it at your Shortcut link and you get a notification like <span class="chip" id="exampleMsg">€13.00 spent today. €7.00 left of €20.00. Put €1.30 into savings (10%).</span></p>
 
     <div class="grid">
       <div class="card" id="connectCard">
-        <div id="notConnected">
-          <p>Create a private link. It's tied to a random code kept in this browser — no name, no email, no bank login.</p>
-          <button class="btn lime" id="connect" style="margin-top:16px">Connect Apple Pay</button>
-          <p class="small" style="margin-top:12px">Uses your daily number from step 1. You can change it any time.</p>
+        <!-- signed out -->
+        <div id="signedOut">
+          <p><b>Make an account with a passkey</b> — it uses Face ID or Touch ID. No email, no password.</p>
+          <label class="agree"><input type="checkbox" id="agree"> <span>I've read and agree to the <a href="/ten-percent/terms" target="_blank">Terms of Use and Privacy Notice</a>.</span></label>
+          <button class="btn lime" id="signup" disabled style="margin-top:14px">Create account with a passkey</button>
+          <p class="small" style="margin-top:14px">Already have one? <button class="linkbtn" id="signin">Sign in with your passkey</button></p>
+          <p class="small hide" id="legacyNote" style="margin-top:10px">Your existing Shortcut link and its payments will move into the new account.</p>
+          <p class="small hide warnText" id="noPasskey" style="margin-top:10px">This browser can't use passkeys. Try Safari on iPhone or an up-to-date Chrome.</p>
         </div>
-        <div id="connected" class="hide">
-          <label class="f">Your private link — keep it to yourself</label>
-          <div class="link"><input class="in mono" id="link" readonly><button class="btn" id="copy">Copy</button></div>
+        <!-- signed in -->
+        <div id="signedIn" class="hide">
+          <div class="acct">
+            <span class="small"><b>Signed in</b> with your passkey</span>
+            <button class="btn ghost menuBtn" id="menuBtn" aria-expanded="false" aria-controls="menu">Account ▾</button>
+          </div>
+          <div class="menu hide" id="menu" role="menu">
+            <div class="field"><label class="f" for="limit">Daily number</label>
+              <div class="money"><span class="cur" data-cur>EUR</span><input id="limit" class="in" inputmode="decimal"></div></div>
+            <button class="btn ghost" id="save">Save</button>
+            <hr>
+            <button class="menuItem" id="newLink">Make a new Shortcut link <small>the old one stops working</small></button>
+            <button class="menuItem" id="signout">Sign out</button>
+            <button class="menuItem danger" id="deleteAcct">Delete my account and all data</button>
+            <a class="menuItem" href="/ten-percent/terms" target="_blank">Terms &amp; privacy</a>
+          </div>
+
+          <div id="linkBox">
+            <label class="f" style="margin-top:16px">Your Shortcut link — keep it to yourself</label>
+            <div class="link"><input class="in mono" id="link" readonly><button class="btn" id="copy">Copy</button></div>
+            <p class="small" style="margin-top:6px">It can only add payments and show today's total. It can't read your history.</p>
+          </div>
+          <div id="noLinkBox" class="hide">
+            <p class="small" style="margin-top:16px">For safety, your Shortcut link is only shown on the device where it was made. Need it here? <button class="linkbtn" id="newLink2">Make a new one</button> — the old one will stop working.</p>
+          </div>
           <ol class="steps" style="margin-top:16px">
             <li>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → choose <b>Wallet</b> (called <b>Transaction</b> on iOS 17–18).</li>
             <li>Pick your cards, then <b>Run Immediately</b>. Turn off <b>Notify When Run</b>.</li>
@@ -184,21 +222,13 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;colo
             <li>Add the action <b>Show Notification</b> and set its text to <b>Contents of URL</b>. Done.</li>
           </ol>
           <p class="small" style="margin-top:10px">Optional: after the amount, type <code>&amp;merchant=</code> and add <b>Shortcut Input → Merchant</b> to see where you paid.</p>
-          <details style="margin-top:16px"><summary class="small" style="cursor:pointer;font-weight:700">Settings · another device · delete</summary>
-            <div class="field" style="margin-top:14px"><label class="f" for="limit">Daily number</label>
-              <div class="money"><span class="cur" data-cur>EUR</span><input id="limit" class="in" inputmode="decimal"></div></div>
-            <button class="btn ghost" id="save">Update</button>
-            <p class="small" style="margin-top:16px">To see your spending on another device, open this there:</p>
-            <div class="link"><input class="in mono" id="devLink" readonly><button class="btn ghost" id="copyDev">Copy</button></div>
-            <button class="btn ghost" id="forget" style="margin-top:16px;color:var(--warn)">Delete everything</button>
-          </details>
         </div>
       </div>
 
       <div class="card dark" id="today">
         <div class="l" style="font-weight:700">Spent today</div>
         <div class="big" id="tTotal">—</div>
-        <div class="sub" id="tLeft" style="margin-top:6px">Connect Apple Pay to start.</div>
+        <div class="sub" id="tLeft" style="margin-top:6px">Create an account to start.</div>
         <div class="prog" id="tProg"><div style="width:0%"></div></div>
         <div class="kpis">
           <div class="kpi"><div class="v" id="tSave">—</div><div class="l">to savings today</div></div>
@@ -229,16 +259,16 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;colo
     <h2>No bank connection needed</h2>
     <div class="how">
       <div class="card"><h3>The tap</h3><p>Since iOS 17, Shortcuts can run an automation whenever you pay with Apple Pay, and it passes on the amount and the merchant.</p></div>
-      <div class="card"><h3>The link</h3><p>The automation sends the amount to a small API on this site. It's filed under a random code — the database only keeps a scrambled version of it.</p></div>
+      <div class="card"><h3>The link</h3><p>The automation sends the amount to a small API on this site, using an add-only link. Your history sits behind your passkey; the database keeps only a scrambled version of the link.</p></div>
       <div class="card"><h3>The nudge</h3><p>The API answers with one sentence: today's total, what's left of your daily number, and your share for savings. Shortcuts shows it as a notification.</p></div>
     </div>
     <p class="small" style="margin-top:16px;max-width:760px">Limits: iPhone only, and only payments made with Apple Pay — a physical card or online checkout isn't seen. Apple's trigger occasionally fails to run; anything missed can be added by hand.</p>
   </section>
 </main>
 
-<footer><div class="wrap">Ten Percent · an experiment by <a href="/">Zhelyo Ivanov</a> · Spending rules · Live Apple Pay data · Savings automation</div></footer>
+<footer><div class="wrap">Ten Percent · an experiment by <a href="/">Zhelyo Ivanov</a> · <a href="/ten-percent/terms">Terms &amp; privacy</a></div></footer>
 <div class="toast" id="toast"></div>
-
+<script src="/ten-percent/webauthn.min.js"></script>
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -307,42 +337,47 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;colo
       ins.className = 'note';
       ins.textContent = `Halving “${top.name}” would free up ${fmt(top.month * 6, 0)} a year.` + (share != null ? ` Your habits take ${share}% of your spending money.` : '');
     } else ins.className = 'note hide';
-    if (!$('#limit').matches(':focus') && !key) $('#limit').value = has ? Math.round(r.daily) : '';
+    if (!$('#limit').matches(':focus') && !signedIn) $('#limit').value = has ? Math.round(r.daily) : '';
   }
 
   ['cur', 'income', 'fixed', 'pct'].forEach((id) => {
     const el = $('#' + id); el.value = S[id];
-    el.addEventListener('input', () => { S[id] = el.value; update(); if (key && (id === 'pct' || id === 'cur')) syncSettings(); });
+    el.addEventListener('input', () => { S[id] = el.value; update(); });
   });
 
-  // ─── step 2: live ───
+  // ─── step 2: account + live ───
   const API = '/api/tp';
-  // A key in the URL hash (#k=…) lets you open the same data on another device.
-  const fromHash = new URLSearchParams(location.hash.slice(1)).get('k');
-  if (fromHash && /^[A-Za-z0-9_-]{32,128}$/.test(fromHash)) { store.set('tp.key', fromHash); history.replaceState(null, '', location.pathname); }
-  let key = store.get('tp.key', null);
-  let lastData = null;
+  const TERMS = '2026-12-07';
+  const W = window.SimpleWebAuthnBrowser;
+  let signedIn = false;
+  const legacyKey = store.get('tp.key', null);                 // link made before accounts existed
+  let shortcutKey = store.get('tp.shortcut', null);            // shown again only on this device
 
   const post = async (body) => {
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: key, ...body }) });
+    const r = await fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || 'request failed'), { status: r.status });
     return j;
   };
-  const newKey = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return 'tp_' + Array.from(a, (b) => b.toString(36).padStart(2, '0')).join('') + Date.now().toString(36); };
+  const settings = () => ({ daily_limit: num($('#limit').value) || Math.round(calc().daily) || null, save_pct: num(S.pct), currency: S.cur, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
 
-  function showConnected() {
-    const on = !!key;
-    $('#notConnected').classList.toggle('hide', on);
-    $('#connected').classList.toggle('hide', !on);
+  function setSignedIn(on) {
+    signedIn = on;
+    $('#signedOut').classList.toggle('hide', on);
+    $('#signedIn').classList.toggle('hide', !on);
+    $('#itemsCard').classList.toggle('hide', !on);
+    $('#legacyNote').classList.toggle('hide', !legacyKey);
     if (on) {
-      $('#link').value = `${location.origin}/api/tp?k=${key}&amount=`;
-      $('#devLink').value = `${location.origin}/ten-percent#k=${key}`;
+      $('#linkBox').classList.toggle('hide', !shortcutKey);
+      $('#noLinkBox').classList.toggle('hide', !!shortcutKey);
+      if (shortcutKey) $('#link').value = `${location.origin}/api/tp?k=${shortcutKey}&amount=`;
+    } else {
+      $('#tTotal').textContent = '—'; $('#tLeft').textContent = 'Create an account to start.'; $('#tSave').textContent = '—'; $('#tCount').textContent = '—';
+      $('#tWeek').innerHTML = ''; $('#tProg').firstElementChild.style.width = '0%';
     }
   }
 
   function renderToday(d) {
-    lastData = d;
     if (d.daily_limit != null && !$('#limit').matches(':focus')) $('#limit').value = Number(d.daily_limit);
     const cur = d.currency || S.cur;
     const f = (v) => { try { return new Intl.NumberFormat('en-IE', { style: 'currency', currency: cur }).format(v); } catch { return v + ' ' + cur; } };
@@ -353,70 +388,103 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;colo
     $('#tSave').textContent = f(Math.round(total * pct) / 100);
     $('#tCount').textContent = d.count;
     if (d.message) $('#exampleMsg').textContent = d.message;
-    // last 7 days
-    const days = []; const tz = d.tz || undefined;
-    const fmtDay = new Intl.DateTimeFormat('en-CA', { timeZone: tz });
-    for (let i = 6; i >= 0; i--) { const dt = new Date(Date.now() - i * 864e5); days.push(fmtDay.format(dt)); }
+    const days = []; const fmtDay = new Intl.DateTimeFormat('en-CA', { timeZone: d.tz || undefined });
+    for (let i = 6; i >= 0; i--) days.push(fmtDay.format(new Date(Date.now() - i * 864e5)));
     const byDay = Object.fromEntries((d.week || []).map((w) => [w.day, Number(w.total)]));
     const max = Math.max(limit || 0, ...Object.values(byDay), 1);
     $('#tWeek').innerHTML = days.map((day, i) => `<div><i class="${i === 6 ? 'today' : ''}" style="height:${Math.max(3, ((byDay[day] || 0) / max) * 64)}px" title="${f(byDay[day] || 0)}"></i>${new Date(day + 'T12:00').toLocaleDateString('en', { weekday: 'narrow' })}</div>`).join('');
-    // list
     const items = d.items || [];
     $('#items').innerHTML = items.length ? items.map((it) => `<div class="item"><div class="m"><b>${(it.merchant || (it.source === 'manual' ? 'Added by hand' : 'Apple Pay')).replace(/</g, '&lt;')}</b>
       <small>${new Date(it.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${it.source === 'manual' ? 'by hand' : 'Apple Pay'}</small></div>
       <span class="a">${f(Number(it.amount))}</span><button class="x" data-id="${it.id}" aria-label="Delete">×</button></div>`).join('')
       : '<p class="small" style="padding:12px 0">Nothing yet today.</p>';
-    $('#items').querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', async () => { try { renderToday(await post({ action: 'delete', id: b.dataset.id })); } catch (e) { toast('Couldn’t delete: ' + e.message); } }));
+    $('#items').querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', async () => { try { renderToday(await post({ action: 'delete-spend', id: b.dataset.id })); } catch (e) { handleErr(e, 'Couldn’t delete'); } }));
+  }
+
+  function handleErr(e, what) {
+    if (e.status === 401) { setSignedIn(false); toast('Please sign in again'); return; }
+    toast(`${what}: ${e.message}`);
   }
 
   async function refresh(quiet) {
-    if (!key) return;
-    try { renderToday(await post({ action: 'today' })); }
-    catch (e) {
-      if (e.status === 404) { // key unknown on the server (e.g. deleted elsewhere) — start over
-        store.set('tp.key', null); key = null; showConnected(); if (!quiet) toast('That link no longer exists. Connect again.');
-      } else if (!quiet) toast('Couldn’t load: ' + e.message);
+    try {
+      const d = await post({ action: 'me' });
+      if (d.signedIn === false) { setSignedIn(false); return; }
+      setSignedIn(true); renderToday(d);
+    } catch (e) { if (!quiet) handleErr(e, 'Couldn’t load'); }
+  }
+
+  // passkeys
+  const canPasskey = !!(W && W.browserSupportsWebAuthn && W.browserSupportsWebAuthn());
+  if (!canPasskey) { $('#noPasskey').classList.remove('hide'); }
+  $('#agree').addEventListener('change', () => { $('#signup').disabled = !$('#agree').checked || !canPasskey; });
+
+  $('#signup').addEventListener('click', async () => {
+    const btn = $('#signup'); btn.disabled = true;
+    try {
+      const { options, state } = await post({ action: 'register-options', terms: TERMS });
+      const response = await W.startRegistration({ optionsJSON: options });
+      const out = await post({ action: 'register-verify', state, response, claimKey: legacyKey, settings: settings() });
+      shortcutKey = out.shortcutKey; store.set('tp.shortcut', shortcutKey);
+      if (legacyKey) store.set('tp.key', null);
+      toast(out.claimed ? 'Account created — your existing link still works' : 'Account created — now set up the Shortcut');
+      await refresh(); $('#link').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) {
+      if (e.name === 'NotAllowedError' || e.name === 'AbortError') toast('Passkey cancelled');
+      else toast('Couldn’t create the account: ' + e.message);
     }
-  }
-
-  async function syncSettings() {
-    const daily = num($('#limit').value) || Math.round(calc().daily) || null;
-    try { renderToday(await post({ action: 'register', daily_limit: daily, save_pct: num(S.pct), currency: S.cur, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })); }
-    catch (e) { toast('Couldn’t save: ' + e.message); }
-  }
-
-  $('#connect').addEventListener('click', async () => {
-    const btn = $('#connect'); btn.disabled = true;
-    key = newKey();
-    try { await syncSettings(); store.set('tp.key', key); showConnected(); toast('Connected — now set up the Shortcut'); $('#link').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-    catch { key = null; }
-    btn.disabled = false;
+    btn.disabled = !$('#agree').checked;
   });
+
+  $('#signin').addEventListener('click', async () => {
+    if (!canPasskey) return;
+    try {
+      const { options, state } = await post({ action: 'login-options' });
+      const response = await W.startAuthentication({ optionsJSON: options });
+      await post({ action: 'login-verify', state, response });
+      await refresh(); toast('Signed in');
+    } catch (e) {
+      if (e.name === 'NotAllowedError' || e.name === 'AbortError') toast('Sign-in cancelled');
+      else toast('Couldn’t sign in: ' + e.message);
+    }
+  });
+
+  // account menu
+  $('#menuBtn').addEventListener('click', () => { const m = $('#menu'); const open = m.classList.toggle('hide') === false; $('#menuBtn').setAttribute('aria-expanded', open); });
+  $('#save').addEventListener('click', async () => { try { renderToday(await post({ action: 'settings', settings: settings() })); toast('Saved'); } catch (e) { handleErr(e, 'Couldn’t save'); } });
+  const newLink = async () => {
+    if (shortcutKey && !confirm('Make a new Shortcut link? The old one stops working, so you will need to paste the new one into the Shortcut.')) return;
+    try {
+      const out = await post({ action: 'new-shortcut-key' });
+      shortcutKey = out.shortcutKey; store.set('tp.shortcut', shortcutKey); setSignedIn(true);
+      toast('New link ready — paste it into the Shortcut'); $('#link').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) { handleErr(e, 'Couldn’t make a link'); }
+  };
+  $('#newLink').addEventListener('click', newLink);
+  $('#newLink2').addEventListener('click', newLink);
+  $('#signout').addEventListener('click', async () => { try { await post({ action: 'logout' }); } catch {} $('#menu').classList.add('hide'); setSignedIn(false); toast('Signed out'); });
+  $('#deleteAcct').addEventListener('click', async () => {
+    if (!confirm('Delete your account and every payment in it? This can’t be undone, and your Shortcut link stops working.')) return;
+    try {
+      await post({ action: 'delete-account' });
+      shortcutKey = null; store.set('tp.shortcut', null); $('#menu').classList.add('hide'); setSignedIn(false); toast('Your account and data are deleted');
+    } catch (e) { handleErr(e, 'Couldn’t delete'); }
+  });
+
   const copy = async (id, msg) => { const v = $(id).value; try { await navigator.clipboard.writeText(v); } catch { $(id).select(); document.execCommand('copy'); } toast(msg); };
   $('#copy').addEventListener('click', () => copy('#link', 'Link copied — paste it into the Shortcut'));
-  $('#copyDev').addEventListener('click', () => copy('#devLink', 'Copied — open it on your other device'));
-  $('#save').addEventListener('click', async () => { await syncSettings(); toast('Updated'); });
-  $('#forget').addEventListener('click', async () => {
-    if (!confirm('Delete your link and every payment logged with it? The Shortcut will stop working.')) return;
-    try { await post({ action: 'forget' }); } catch {}
-    store.set('tp.key', null); key = null; showConnected(); renderToday({ total: 0, count: 0, items: [], week: [], daily_limit: null, save_pct: S.pct, currency: S.cur });
-    toast('Deleted');
-  });
   $('#refresh').addEventListener('click', () => refresh());
   $('#manual').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!key) { toast('Connect first — step 2'); return; }
     const amount = $('#mAmount').value.trim(); if (!amount) return;
-    try { renderToday(await post({ action: 'log', amount, merchant: $('#mNote').value.trim() || null })); $('#mAmount').value = ''; $('#mNote').value = ''; }
-    catch (err) { toast(err.message === 'invalid amount' ? 'That amount doesn’t look right' : 'Couldn’t add: ' + err.message); }
+    try { renderToday(await post({ action: 'add', amount, merchant: $('#mNote').value.trim() || null })); $('#mAmount').value = ''; $('#mNote').value = ''; }
+    catch (err) { err.message === 'invalid amount' ? toast('That amount doesn’t look right') : handleErr(err, 'Couldn’t add'); }
   });
 
   // ─── boot ───
-  renderHabits(); update(); showConnected();
-  if (key) { $('#limit').value = ''; refresh(true); }
-  // keep "today" fresh while the page is open
-  setInterval(() => { if (key && document.visibilityState === 'visible') refresh(true); }, 20000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
+  renderHabits(); update(); setSignedIn(false); refresh(true);
+  setInterval(() => { if (signedIn && document.visibilityState === 'visible') refresh(true); }, 20000);
+  document.addEventListener('visibilitychange', () => { if (signedIn && document.visibilityState === 'visible') refresh(true); });
 })();
 </script>
 </body>

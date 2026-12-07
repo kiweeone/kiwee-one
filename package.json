@@ -7,10 +7,11 @@
     "dev": "vite",
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-server && node scripts/prerender.mjs",
     "preview": "vite preview",
-    "test": "node --test src/f1/*.test.js api/*.test.js",
+    "test": "node --test src/f1/*.test.js tests/*.test.js",
     "backtest": "node scripts/backtest.mjs"
   },
   "dependencies": {
+    "@simplewebauthn/server": "^14.1.0",
     "@vercel/analytics": "^1.2.2",
     "@vercel/speed-insights": "^2.1.0",
     "react": "^18.2.0",

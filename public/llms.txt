@@ -20,6 +20,7 @@
 - [Four Bulgarias](https://www.kiwee.one/four-bulgarias): bilingual (BG/EN) interactive explainer that splits Bulgaria's divide into four quadrants (EU or Russia lean × trust in the system) and shows what they share on fears, belonging, beliefs, convictions and affiliation.
 - [House of Cards](https://www.kiwee.one/house-of-cards): bilingual (BG/EN) interactive playing-card explainer of who really holds power in Bulgaria and Sofia — perceived vs real power of each post, its levers, limits, accountability and sources.
 - [Samardala](https://samardala.com): a live WebGL experience about the Bulgarian herb samardala.
+- [Kircheva Clinic](https://niakircheva.bg): rebuild of an OB-GYN clinic website in Stara Zagora — bilingual BG/EN, mobile-first, SEO, with a simple admin panel for editing.
 - [F1 Predictor](https://www.kiwee.one/f1predictor): AI-powered F1 Fantasy prediction tool.
 
 ## Links

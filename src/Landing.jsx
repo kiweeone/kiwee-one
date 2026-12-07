@@ -20,6 +20,7 @@ const groups = [
       { title: "House of Cards", role: "Research · Interactive storytelling", bg: "#10231C", color: "#E8C66A", href: "/house-of-cards", live: true },
       { title: "Law Trail", role: "Data pipeline · Network mapping", bg: "#9a80f2", color: "#101216", href: "https://www.lawtrail.eu", live: true },
       { title: "Samardala", role: "WebGL · Generative 3D · Sound", bg: "#1C2431", color: "#fff", href: "https://samardala.com", live: true },
+      { title: "Kircheva Clinic", role: "Site rebuild · Bilingual CMS · SEO", bg: "#49A2DE", color: "#0B1F2E", href: "https://niakircheva.bg", live: true },
       { title: "F1 Predictor", role: "Predictive model · Optimisation", bg: "#e10600", color: "#fff", link: "/f1predictor", live: true },
     ],
   },

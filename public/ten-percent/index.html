@@ -214,14 +214,25 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;colo
           <div id="noLinkBox" class="hide">
             <p class="small" style="margin-top:16px">For safety, your Shortcut link is only shown on the device where it was made. Need it here? <button class="linkbtn" id="newLink2">Make a new one</button> — the old one will stop working.</p>
           </div>
-          <ol class="steps" style="margin-top:16px">
-            <li>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → choose <b>Wallet</b> (called <b>Transaction</b> on iOS 17–18).</li>
-            <li>Pick your cards, then <b>Run Immediately</b>. Turn off <b>Notify When Run</b>.</li>
+          <p class="small" style="margin-top:16px"><b>iOS 27</b> — set it up once by hand (iPhone won't import a Wallet automation from a link):</p>
+          <ol class="steps">
+            <li>Open <b>Shortcuts</b>, tap <b>+</b> to start a new shortcut, then <b>Edit</b>.</li>
+            <li>Tap <b>Automation</b>, search <b>Wallet</b> and tap it. A <b>When Any Card is tapped</b> card appears at the top. Keep <b>Automation</b> on and <b>Notify</b> off.</li>
             <li>Add the action <b>Get Contents of URL</b> and paste your link. It ends in <code>amount=</code>.</li>
-            <li>Tap right after <code>amount=</code>, then above the keyboard choose <b>Shortcut Input</b> → <b>Amount</b>.</li>
-            <li>Add the action <b>Show Notification</b> and set its text to <b>Contents of URL</b>. Done.</li>
+            <li>Tap right after <code>amount=</code>, then above the keyboard choose <b>Transaction</b> → <b>Amount</b>.</li>
+            <li>Add the action <b>Show Notification</b> and set its text to <b>Contents of URL</b>.</li>
+            <li>Test it: tap <b>▶</b>. You should see a line like “€0.00 spent today…”. If you do, the link works.</li>
           </ol>
-          <p class="small" style="margin-top:10px">Optional: after the amount, type <code>&amp;merchant=</code> and add <b>Shortcut Input → Merchant</b> to see where you paid.</p>
+          <p class="small" style="margin-top:10px">Optional: after the amount, type <code>&amp;merchant=</code> and add <b>Transaction → Merchant</b> to see where you paid.</p>
+          <p class="small" style="margin-top:6px">Doesn't fire after a payment? Go to <b>Settings → Apps → Wallet</b> and turn on <b>Mobile Data</b>.</p>
+          <details style="margin-top:12px"><summary class="small" style="cursor:pointer"><b>iOS 17–26</b></summary>
+          <ol class="steps">
+            <li>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → choose <b>Wallet</b> (called <b>Transaction</b> before iOS 26).</li>
+            <li>Pick your cards, then <b>Run Immediately</b>. Turn off <b>Notify When Run</b>. Tap <b>Next</b> → <b>Create New Shortcut</b> (or <b>New Blank Automation</b>).</li>
+            <li>Add the action <b>Get Contents of URL</b> and paste your link.</li>
+            <li>Tap right after <code>amount=</code>, then choose <b>Shortcut Input</b> → <b>Amount</b>.</li>
+            <li>Add the action <b>Show Notification</b> and set its text to <b>Contents of URL</b>. Done.</li>
+          </ol></details>
         </div>
       </div>
 

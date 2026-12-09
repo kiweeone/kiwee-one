@@ -8,7 +8,7 @@ const groups = [
       { title: "FinTech", role: "Platform Architect", bg: "#1a1a1a", color: "#fff", link: "/fintech" },
       { title: "Creative", role: "Experiential & Interactive", bg: "#FF8000", color: "#fff", link: "/creative" },
       { title: "EdTech", role: "Interactive Learning Platform", bg: "#3671C6", color: "#fff", link: "/edtech" },
-      { title: "About", role: "Chief Product Officer | Technical Product Leader", bg: "#f5c518", color: "#1a1a1a", link: "/about" },
+      { title: "About", role: "Career · Competencies · CV", bg: "#f5c518", color: "#1a1a1a", link: "/about" },
     ],
   },
   {
@@ -73,7 +73,7 @@ export default function Landing() {
             Zhelyo Ivanov
           </h1>
           <span className="hero-title" style={{ fontSize: 14, fontWeight: 500, color: "#999", flexShrink: 0 }}>
-            Chief Product Officer
+            Digital Master Builder
           </span>
         </div>
       </section>

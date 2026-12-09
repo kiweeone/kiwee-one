@@ -4,8 +4,8 @@ export const NAME = "Zhelyo Ivanov";
 
 export const pages = {
   "/": {
-    title: "Zhelyo Ivanov — Chief Product Officer | kiwee.one",
-    description: "Zhelyo Ivanov — Chief Product Officer at Credissimo. Product leader across FinTech, EdTech and award-winning creative work; builder of Samardala and F1 Predictor.",
+    title: "Zhelyo Ivanov — Digital Master Builder | kiwee.one",
+    description: "Zhelyo Ivanov — Digital Master Builder. Leads product at Credissimo and builds across FinTech, EdTech and award-winning creative work, from Samardala to F1 Predictor.",
   },
   "/about": {
     title: "About Zhelyo Ivanov — Product Leader & CPO | kiwee.one",

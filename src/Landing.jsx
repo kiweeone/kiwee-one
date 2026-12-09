@@ -21,6 +21,7 @@ const groups = [
       { title: "Law Trail", role: "Data pipeline · Network mapping", bg: "#9a80f2", color: "#101216", href: "https://www.lawtrail.eu", live: true },
       { title: "Samardala", role: "WebGL · Generative 3D · Sound", bg: "#1C2431", color: "#fff", href: "https://samardala.com", live: true },
       { title: "Kircheva Clinic", role: "Site rebuild · Bilingual CMS · SEO", bg: "#49A2DE", color: "#0B1F2E", href: "https://niakircheva.bg", live: true },
+      { title: "Body Compass", role: "Service design · UX research · Patient intake", bg: "#1D5A49", color: "#DCEBE4", href: "https://compass.kiwee.one", live: true },
       { title: "F1 Predictor", role: "Predictive model · Optimisation", bg: "#e10600", color: "#fff", link: "/f1predictor", live: true },
     ],
   },

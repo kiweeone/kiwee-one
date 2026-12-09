@@ -6,7 +6,7 @@ const groups = [
     label: "Work",
     bands: [
       { title: "FinTech", role: "Platform Architect", bg: "#1a1a1a", color: "#fff", link: "/fintech" },
-      { title: "Creative", role: "Experiential & Interactive", bg: "#FF8000", color: "#fff", link: "/creative" },
+      { title: "Creative", role: "Experiential & Interactive", bg: "#FF8000", color: "#1a1a1a", link: "/creative" },
       { title: "EdTech", role: "Interactive Learning Platform", bg: "#3671C6", color: "#fff", link: "/edtech" },
       { title: "About", role: "Career · Competencies · CV", bg: "#f5c518", color: "#1a1a1a", link: "/about" },
     ],
@@ -16,7 +16,7 @@ const groups = [
     bands: [
       { title: "Ten Percent", role: "Spending rules · Live Apple Pay data", bg: "#0E3B43", color: "#C8F169", href: "/ten-percent", live: true },
       { title: "Dapper Butler", role: "Product design · Recommendation engine", bg: "#3447e8", color: "#e9fbb8", href: "https://dapperbutler.com", live: true },
-      { title: "Democracy", role: "Data research · Visualisation", bg: "#249a66", color: "#fff", href: "/democracy", live: true },
+      { title: "Democracy", role: "Data research · Visualisation", bg: "#1b7d52", color: "#fff", href: "/democracy", live: true },
       { title: "House of Cards", role: "Research · Interactive storytelling", bg: "#10231C", color: "#E8C66A", href: "/house-of-cards", live: true },
       { title: "Law Trail", role: "Data pipeline · Network mapping", bg: "#9a80f2", color: "#101216", href: "https://www.lawtrail.eu", live: true },
       { title: "Samardala", role: "WebGL · Generative 3D · Sound", bg: "#1C2431", color: "#fff", href: "https://samardala.com", live: true },
@@ -72,7 +72,7 @@ export default function Landing() {
           }}>
             Zhelyo Ivanov
           </h1>
-          <span className="hero-title" style={{ fontSize: 14, fontWeight: 500, color: "#999", flexShrink: 0 }}>
+          <span className="hero-title" style={{ fontSize: 16, fontWeight: 600, color: "#666", flexShrink: 0 }}>
             Digital Master Builder
           </span>
         </div>
@@ -123,7 +123,7 @@ export default function Landing() {
                     )}
                   </div>
                   {/* Role text — right-aligned, vertically centered, no arrow */}
-                  <span style={{ fontSize: 14, fontWeight: 500, opacity: 0.6 }}>{p.role}</span>
+                  <span style={{ fontSize: 16, fontWeight: 600 }}>{p.role}</span>
                 </Wrapper>
               );
             })}

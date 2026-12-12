@@ -66,6 +66,10 @@
       "destination": "/ten-percent/index.html"
     },
     {
+      "source": "/easy-rider",
+      "destination": "/easy-rider/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/app.html"
     }

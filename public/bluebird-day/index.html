@@ -116,7 +116,7 @@ document.getElementById('how').innerHTML = matchMedia('(pointer:coarse)').matche
   : '<kbd>←</kbd> <kbd>→</kbd> carve · <kbd>↓</kbd> brake · <kbd>↑</kbd> tuck · hold &amp; release <kbd>Space</kbd> to ollie';
 (() => {
   const H = '70918f9f4fe8842fa3f10af95e3798ac7487799f24b6a127f827e919f3fdb062', g = document.getElementById('gate');
-  const open = () => { g.remove(); setTimeout(() => { if (!window.__ok) document.getElementById('err').style.display = 'block'; }, 45000); import('./js/main.js').catch(e => { console.error(e); document.getElementById('err').style.display = 'block'; }); };
+  const open = () => { g.remove(); setTimeout(() => { if (!window.__ok) document.getElementById('err').style.display = 'block'; }, 45000); import('/bluebird-day/js/main.js').catch(e => { console.error(e); const el = document.getElementById('err'); el.textContent = 'Could not start: ' + (e && e.message || e); el.style.display = 'block'; }); };
   try { if (sessionStorage.getItem('bbd-ok') === H) return open(); } catch (e) {}
   document.getElementById('gform').addEventListener('submit', async e => {
     e.preventDefault(); const i = document.getElementById('gpw');

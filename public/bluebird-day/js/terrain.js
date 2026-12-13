@@ -1,0 +1,160 @@
+import * as THREE from 'three';
+
+// Height field + chunked LOD terrain with a snow shader.
+export async function loadTerrain(base, world) {
+  const G = world.grid;
+  const [hb, img] = await Promise.all([
+    fetch(base + 'data/height.bin').then(r => r.arrayBuffer()),
+    new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = base + 'data/maps.png'; }),
+  ]);
+  const q = new Uint16Array(hb), H = new Float32Array(q.length);
+  for (let i = 0; i < q.length; i++) H[i] = q[i] * G.yq;
+  const cv = document.createElement('canvas'); cv.width = G.cols; cv.height = G.rows;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+  const px = cx.getImageData(0, 0, G.cols, G.rows).data;
+  const groom = new Uint8Array(G.cols * G.rows), dens = new Uint8Array(G.cols * G.rows), runId = new Uint8Array(G.cols * G.rows);
+  for (let i = 0; i < groom.length; i++) { groom[i] = px[i * 4]; dens[i] = px[i * 4 + 1]; runId[i] = px[i * 4 + 2]; }
+  const mapTex = new THREE.CanvasTexture(cv); mapTex.flipY = false; mapTex.colorSpace = THREE.NoColorSpace;
+  mapTex.minFilter = THREE.LinearMipmapLinearFilter; mapTex.magFilter = THREE.LinearFilter; mapTex.anisotropy = 4;
+
+  const W = (G.cols - 1) * G.step, D = (G.rows - 1) * G.step;
+  const bumps = [];                       // analytic additions (kickers)
+  function rawH(x, z) {
+    let fj = (x - G.x0) / G.step, fi = (z - G.z0) / G.step;
+    fj = Math.min(Math.max(fj, 0), G.cols - 1.001); fi = Math.min(Math.max(fi, 0), G.rows - 1.001);
+    const j = fj | 0, i = fi | 0, tj = fj - j, ti = fi - i, k = i * G.cols + j;
+    return H[k] * (1 - tj) * (1 - ti) + H[k + 1] * tj * (1 - ti) + H[k + G.cols] * (1 - tj) * ti + H[k + G.cols + 1] * tj * ti;
+  }
+  function heightAt(x, z) {
+    let h = rawH(x, z);
+    for (const b of bumps) { const v = b.f(x, z); if (v) h += v; }
+    return h;
+  }
+  function sample(arr, x, z) {
+    const j = Math.round((x - G.x0) / G.step), i = Math.round((z - G.z0) / G.step);
+    if (i < 0 || j < 0 || i >= G.rows || j >= G.cols) return 0;
+    return arr[i * G.cols + j];
+  }
+  const nrm = new THREE.Vector3();
+  function normalAt(x, z, out = nrm, e = 1.5) {
+    const hx = heightAt(x + e, z) - heightAt(x - e, z), hz = heightAt(x, z + e) - heightAt(x, z - e);
+    return out.set(-hx, 2 * e, -hz).normalize();
+  }
+
+  // ---------- snow material ----------
+  const uniforms = { uMap: { value: mapTex }, uGrid: { value: new THREE.Vector4(G.x0, G.z0, W, D) }, uCam: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
+  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .78, metalness: 0 });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying vec3 vNw;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vNw=normalize(mat3(modelMatrix)*objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vW;varying vec3 vNw;uniform sampler2D uMap;uniform vec4 uGrid;uniform vec3 uCam;uniform vec3 uSun;
+float h21(vec2 p){p=fract(p*vec2(233.34,851.73));p+=dot(p,p+23.45);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+vec2 muv=(vW.xz-uGrid.xy)/uGrid.zw; vec4 M=texture2D(uMap,muv);
+float groom=M.r, dens=M.g;
+float slope=1.-clamp(vNw.y,0.,1.);
+vec2 fall=normalize(vNw.xz+1e-4);
+float cord=sin(dot(vW.xz,vec2(-fall.y,fall.x))*7.5);
+float n1=vn(vW.xz*.08)*.6+vn(vW.xz*.31)*.4;
+vec3 powder=mix(vec3(.93,.95,.985),vec3(1.),n1*.55);
+vec3 groomed=vec3(.965,.975,.99)*(0.975+.025*cord);
+vec3 col=mix(powder,groomed,groom);
+col=mix(col,col*vec3(.86,.89,.95),dens*.55);                    // forest floor: shade + needles
+float dist=length(vW-uCam);
+col=mix(col,vec3(.24,.32,.29),dens*smoothstep(520.,900.,dist)*.85); // far forest canopy tint
+float rock=smoothstep(.5,.72,slope+n1*.12)*(1.-groom);
+col=mix(col,mix(vec3(.42,.42,.44),vec3(.55,.53,.52),n1),rock*.85);
+diffuseColor.rgb*=col;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec2 p=vW.xz; float e=.35; float b0=vn(p*.9)+vn(p*2.7)*.35, bx=vn((p+vec2(e,0.))*.9)+vn((p+vec2(e,0.))*2.7)*.35, bz=vn((p+vec2(0.,e))*.9)+vn((p+vec2(0.,e))*2.7)*.35;
+  vec2 M2=texture2D(uMap,(vW.xz-uGrid.xy)/uGrid.zw).rg; float amp=mix(.38,.07,M2.r)*smoothstep(160.,35.,length(uCam-vW));
+  vec3 g=vec3(-(bx-b0)/e,0.,-(bz-b0)/e)*amp; normal=normalize(normal+mat3(viewMatrix)*g); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor=mix(.82,.6,groom);`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+{ vec3 V=normalize(uCam-vW); vec3 Hh=normalize(V+uSun);
+  float g=step(.9965,h21(floor(vW.xz*14.)+floor(vW.y*14.)))*pow(max(dot(normalize(vNw),Hh),0.),24.)*smoothstep(90.,5.,length(uCam-vW));
+  gl_FragColor.rgb+=vec3(1.,.98,.92)*g*2.2; }`);
+  };
+
+  // ---------- chunked LOD meshes ----------
+  const CH = 128, NX = Math.ceil(W / CH), NZ = Math.ceil(D / CH), LV = [4, 8, 16, 32];
+  const group = new THREE.Group();
+  const chunks = [];
+  function buildChunk(ci, cj, step) {
+    const x0 = G.x0 + cj * CH, z0 = G.z0 + ci * CH, n = CH / step + 1;
+    const pos = [], nor = [], idx = [];
+    const v = new THREE.Vector3();
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+      const x = Math.min(x0 + b * step, G.x0 + W), z = Math.min(z0 + a * step, G.z0 + D);
+      pos.push(x, rawH(x, z), z); normalAt(x, z, v, step * .75); nor.push(v.x, v.y, v.z);
+    }
+    for (let a = 0; a < n - 1; a++) for (let b = 0; b < n - 1; b++) { const k = a * n + b; idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); }
+    // skirts
+    const edge = [];
+    for (let b = 0; b < n; b++) edge.push(b); for (let a = 1; a < n; a++) edge.push(a * n + n - 1);
+    for (let b = n - 2; b >= 0; b--) edge.push((n - 1) * n + b); for (let a = n - 2; a > 0; a--) edge.push(a * n);
+    edge.push(0);
+    const base = pos.length / 3;
+    for (let e = 0; e < edge.length; e++) { const k = edge[e]; pos.push(pos[k * 3], pos[k * 3 + 1] - step * .6, pos[k * 3 + 2]); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); }
+    for (let e = 0; e < edge.length - 1; e++) { const a = edge[e], b = edge[e + 1], c = base + e, d = base + e + 1; idx.push(a, c, b, b, c, d, a, b, c, b, d, c); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    return g;
+  }
+  for (let ci = 0; ci < NZ; ci++) for (let cj = 0; cj < NX; cj++) {
+    const m = new THREE.Mesh(undefined, mat); m.receiveShadow = true; m.matrixAutoUpdate = false;
+    chunks.push({ ci, cj, cx: G.x0 + (cj + .5) * CH, cz: G.z0 + (ci + .5) * CH, geo: [], lv: -1, m }); group.add(m);
+  }
+  function update(cam) {
+    uniforms.uCam.value.copy(cam.position);
+    for (const c of chunks) {
+      const d = Math.hypot(c.cx - cam.position.x, c.cz - cam.position.z) - CH * .7;
+      const lv = d < 260 ? 0 : d < 700 ? 1 : d < 1500 ? 2 : 3;
+      if (lv !== c.lv) { c.geo[lv] ||= buildChunk(c.ci, c.cj, LV[lv]); c.m.geometry = c.geo[lv]; c.lv = lv; }
+    }
+  }
+  // prebuild coarse levels so the first frame has something everywhere
+  for (const c of chunks) { c.geo[3] = buildChunk(c.ci, c.cj, 32); c.m.geometry = c.geo[3]; c.lv = 3; }
+
+  // ---------- backdrop: wider mountains incl. Musala ----------
+  const B = world.backdrop, bpos = [], bidx = [];
+  for (let i = 0; i < B.rows; i++) for (let j = 0; j < B.cols; j++) {
+    const x = B.x0 + j * B.dx, z = B.z0 + i * B.dz; let y = B.y[i * B.cols + j];
+    const inside = x > G.x0 + 40 && x < G.x0 + W - 40 && z > G.z0 + 40 && z < G.z0 + D - 40;
+    if (inside) y = rawH(x, z) - 25;
+    bpos.push(x, y, z);
+  }
+  for (let i = 0; i < B.rows - 1; i++) for (let j = 0; j < B.cols - 1; j++) { const k = i * B.cols + j; bidx.push(k, k + B.cols, k + 1, k + 1, k + B.cols, k + B.cols + 1); }
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bpos, 3)); bg.setIndex(bidx); bg.computeVertexNormals();
+  const bmat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .9 });
+  bmat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vNw;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vNw=normalize(objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vNw;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float sl=1.-vNw.y; float tl=smoothstep(330.,380.,vW.y);
+vec3 c=mix(vec3(.26,.34,.3),vec3(.97,.98,1.),tl);
+c=mix(c,vec3(.5,.5,.52),smoothstep(.45,.65,sl)*tl);
+diffuseColor.rgb*=c;`);
+  };
+  const back = new THREE.Mesh(bg, bmat); back.receiveShadow = false;
+
+  // far ring of generic peaks to close the horizon
+  const ring = new THREE.Group();
+  {
+    const rg = new THREE.BufferGeometry(), rp = [], ri = [], N = 160, R0 = 5200, R1 = 7600;
+    const cx = G.x0 + W / 2, cz = G.z0 + D / 2;
+    for (let a = 0; a <= N; a++) {
+      const t = a / N * Math.PI * 2, n = Math.sin(t * 7) * .5 + Math.sin(t * 13 + 1) * .3 + Math.sin(t * 29 + 2) * .2;
+      rp.push(cx + Math.cos(t) * R0, -60, cz + Math.sin(t) * R0, cx + Math.cos(t) * R1, 380 + n * 260 + (Math.sin(t) > .3 ? 160 : 0), cz + Math.sin(t) * R1);
+    }
+    for (let a = 0; a < N; a++) { const k = a * 2; ri.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setIndex(ri); rg.computeVertexNormals();
+    ring.add(new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#c9d9ee', side: THREE.DoubleSide, fog: true })));
+  }
+  return { heightAt, rawH, normalAt, sample, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat };
+}

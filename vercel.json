@@ -70,6 +70,10 @@
       "destination": "/easy-rider/index.html"
     },
     {
+      "source": "/bluebird-day",
+      "destination": "/bluebird-day/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/app.html"
     }

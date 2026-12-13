@@ -97,6 +97,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <div><b id="jmp">0</b><span>jumps</span></div>
   </div>
   <div id="home" class="dlg"><svg id="harrow" width="18" height="18" viewBox="0 0 24 24"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="#ecd08f"/></svg><span id="hdist">Bar</span></div>
+  <div id="slal" class="dlg" style="display:none;margin-top:8px;padding:6px 12px;font-size:14px;font-weight:600;width:max-content;max-width:calc(100vw - 150px)"></div>
 </div>
 <div id="tools">
   <div id="wind" title="Wind: where it blows to, and its strength in knots"><svg id="arrow" width="24" height="24" viewBox="0 0 24 24"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="#f6e7c8"/></svg><span id="wlab">NE 20</span></div>
@@ -153,6 +154,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
       <li><b>Speed</b>: fastest across the wind or slightly downwind. Pointing within about 35° of the wind stalls you</li>
       <li><b>Going upwind</b>: zigzag about 45° off the wind, turning through it to switch sides</li>
       <li><b>Getting back</b>: follow the gold marker and the Bar chip. Sail out over 55 m, return, and she hops off for a drink</li>
+      <li><b>Slalom</b>: sail through the yellow START gate, round the orange buoys 1 to 6 in order (the cyan arrow marks the next one), then cross the FINISH gate. Your best time is saved on this device</li>
       <li><b>At the bar</b>: after the score card, tap × to roam the beach, or Sail again</li>
     </ul>
     <h3>The wind at Keros, Lemnos</h3>
@@ -896,6 +898,37 @@ const birds=[];{const wm=M('#f4f4f2',{side:THREE.DoubleSide}),tip=M('#2b2b2b',{s
   g.scale.setScalar(1.6);scene.add(g);birds.push({g,wings,r:14+rnd()*40,h:12+rnd()*18,sp:(.12+rnd()*.14)*(i%3?1:-1),ph:rnd()*6.3,ox:(rnd()-.5)*40,oz:-10-rnd()*40,fl:rnd()*6})}}
 function birdTick(T,fx,fz){for(const b of birds){const a=b.ph+T*b.sp,x=fx*.6+b.ox+Math.cos(a)*b.r,z=fz*.6+b.oz+Math.sin(a)*b.r;b.g.position.set(x,b.h+Math.sin(T*.4+b.ph)*2,z);b.g.rotation.set(0,-a+(b.sp>0?0:Math.PI),Math.sin(T*.5+b.ph)*.25*Math.sign(b.sp));
  const flap=Math.max(0,Math.sin(T*.35+b.fl))>.6,f=flap?Math.sin(T*9+b.ph)*.55:.08;b.wings[0].rotation.z=f;b.wings[1].rotation.z=-f}}
+/* ---------- slalom: start gate, six buoys rounded in order, finish gate ---------- */
+const SL={x:0,z0:-42,step:26,n:6,b:[],i:-1,t0:0,best:null,gates:[]};
+try{const v=parseFloat(localStorage.getItem('er-slalom'));if(v>0)SL.best=v}catch(e){}
+const fmt=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');
+function makeBuoy(col,num){const g=new THREE.Group(),m=M(col,{roughness:.5});
+ add(g,new THREE.CylinderGeometry(.55,.62,1.1,18),m,[0,.35,0]);add(g,new THREE.ConeGeometry(.55,.7,18),m,[0,1.25,0]);
+ add(g,new THREE.CylinderGeometry(.565,.6,.18,18),M('#ffffff'),[0,.5,0]);add(g,new THREE.CylinderGeometry(.03,.03,2.2,6),M('#333'),[0,2.4,0]);
+ const fl=add(g,new THREE.PlaneGeometry(.8,.5),M(col,{side:THREE.DoubleSide}),[-.4,3.2,0]);
+ let lab=null;if(num){lab=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),new THREE.MeshBasicMaterial({map:ctex(128,128,(c,W,H)=>{c.fillStyle='#1d130c';c.beginPath();c.arc(64,64,60,0,7);c.fill();c.strokeStyle='#ecd08f';c.lineWidth=8;c.stroke();c.fillStyle='#fff';c.font='bold 76px Rubik, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(num,64,70)}),transparent:true}));lab.position.y=4.1;g.add(lab)}
+ scene.add(g);return {g,fl,lab}}
+function gate(z,txt,col){const a=makeBuoy(col),b=makeBuoy(col),ban=new THREE.Mesh(new THREE.PlaneGeometry(10,1.1),new THREE.MeshBasicMaterial({map:ctex(512,56,(c,W,H)=>{c.fillStyle=col;c.fillRect(0,0,W,H);c.fillStyle='#1d130c';c.font='bold 40px Rubik, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,W/2,H/2+2)}),side:THREE.DoubleSide}));
+ scene.add(ban);const o={z,a,b,ban};SL.gates.push(o);return o}
+SL.start=gate(SL.z0,'SLALOM  START','#ffd23f');SL.fin=gate(SL.z0-SL.step*(SL.n+1),'FINISH','#2fd3c6');
+for(let i=1;i<=SL.n;i++){const k=makeBuoy('#ff5a1f',String(i));k.x=SL.x+(i%2?15:-15);k.z=SL.z0-SL.step*i;SL.b.push(k)}
+const slArrow=new THREE.Mesh(new THREE.ConeGeometry(.7,1.4,4),M('#2fd3c6',{emissive:'#2fd3c6',emissiveIntensity:.6}));slArrow.rotation.x=Math.PI;scene.add(slArrow);
+function slalomVis(T){
+ const bob=(o,x,z)=>{o.g.position.set(x,H(x,z,T)-.25,z);o.g.rotation.set(.06*Math.sin(T*1.3+x),0,.06*Math.cos(T*1.1+z));o.fl.rotation.y=WB+Math.PI;if(o.lab)o.lab.quaternion.copy(cam.quaternion)};
+ for(const g of SL.gates){bob(g.a,SL.x-8,g.z);bob(g.b,SL.x+8,g.z);g.ban.position.set(SL.x,7.5,g.z)}
+ SL.b.forEach(k=>bob(k,k.x,k.z));
+ const t=SL.i<0?null:SL.i<=SL.n?SL.b[SL.i-1]:{x:SL.x,z:SL.fin.z};slArrow.visible=!!t&&S.mode==='sail';
+ if(t){slArrow.position.set(t.x,6+Math.sin(T*3)*.4,t.z);slArrow.rotation.y=T*2}
+ const el=$('slal');if(S.mode!=='sail'){el.style.display='none';return}
+ const near=Math.hypot(pc.s.x-SL.x,pc.s.z-(SL.z0-80))<170;el.style.display=SL.i>0||near?'flex':'none';
+ el.textContent=SL.i>0?'Slalom '+Math.min(SL.i,SL.n)+'/'+SL.n+(SL.i>SL.n?' · finish!':'')+' · '+fmt(T-SL.t0):'Slalom: sail through the START gate'+(SL.best?' · best '+fmt(SL.best):'');
+}
+function slalomTick(px,pz,T){const s=pc.s,cross=(gz)=>pz>gz&&s.z<=gz&&Math.abs(s.x-SL.x)<8.5;
+ if(SL.i<0){if(cross(SL.start.z)){SL.i=1;SL.t0=T;toast('Go!','Round buoys 1 to 6 in order');}return}
+ if(T-SL.t0>240||Math.hypot(s.x-SL.x,s.z-(SL.z0-90))>220){SL.i=-1;hint('Slalom cancelled. Sail through the START gate to try again',4);return}
+ if(SL.i<=SL.n){const k=SL.b[SL.i-1];if(Math.hypot(s.x-k.x,s.z-k.z)<9){SL.i++;if(SL.i<=SL.n)toast(String(SL.i-1)+' / '+SL.n,fmt(T-SL.t0))}}
+ else if(cross(SL.fin.z)){const t=T-SL.t0,nb=!SL.best||t<SL.best;SL.i=-1;if(nb){SL.best=t;try{localStorage.setItem('er-slalom',t.toFixed(2))}catch(e){}}
+  toast(nb?'Perfect':'Finish',fmt(t)+(nb?' · new best':' · best '+fmt(SL.best)),nb)}}
 /* ---------- input ---------- */
 const keys={};let jumpReq=0,touch=null;
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space'){jumpReq=1;e.preventDefault()}if(e.code.startsWith('Arrow'))e.preventDefault()});
@@ -973,14 +1006,14 @@ function mountStep(dt,t){
   hint('Drag or ← → to steer · tap or Space to jump off a swell',7)}
 }
 function sailStep(dt,t){
- const landed=stepCraft(pc,dt,t,steer(),jumpReq);const s=pc.s;
+ const px0=pc.s.x,pz0=pc.s.z,landed=stepCraft(pc,dt,t,steer(),jumpReq);const s=pc.s;slalomTick(px0,pz0,t);
  if(landed){S.jumps++;S.best=Math.max(S.best,landed);{const gr=landed>1.1?'Perfect':landed>.75?'Great':'Nice';toast(gr,landed.toFixed(1)+' s · '+Math.max(0,s.my-s.ly).toFixed(1)+' m',gr==='Perfect')}}
  const dh=Math.hypot(s.x-HOME.x,s.z-HOME.z);
  if(dh>55)S.far=true;
  if(s.a<42&&s.v<1.5&&!s.air)hint('Too close to the wind — turn away from it a little',2);
  S.upHint-=dt;
  if(S.far&&(HOME.x-s.x)*Math.cos(WB)-(HOME.z-s.z)*Math.sin(WB)>40&&S.upHint<=0){S.upHint=30;hint('The bar is upwind — zigzag about 45° off the wind to get back',6)}
- if(S.far&&dh<14&&!s.air){S.mode='off';S.mt=0;$('jump').style.display='none';$('home').style.display='none';toast('Home','Time for a drink');hint('',.01)}
+ if(S.far&&dh<14&&!s.air){S.mode='off';S.mt=0;$('jump').style.display='none';$('home').style.display='none';SL.i=-1;toast('Home','Time for a drink');hint('',.01)}
 }
 function offStep(dt,t){
  S.mt+=dt;const s=pc.s;s.v*=Math.max(0,1-2.5*dt);
@@ -1028,7 +1061,7 @@ function frame(now){
  const bm=beacon.userData.beam;bm.scale.set(bs,beacon.position.y,bs);bm.position.set(HOME.x,beacon.position.y/2,HOME.z);
  beacon.visible=bm.visible=m==='sail'||m==='off';
  buoy.position.set(HOME.x-2.5,H(HOME.x-2.5,HOME.z-2,T)-.05,HOME.z-2);buoy.rotation.z=.1*Math.sin(T*1.4);
- birdTick(T,f.x,f.z);
+ birdTick(T,f.x,f.z);slalomVis(T);
  kites.forEach((k,i)=>{const u=k.userData;k.position.set(u.x+Math.sin(T*.4+i)*7,u.y+Math.sin(T*.7+i)*1.5,u.z);k.rotation.z=.24+.25*Math.sin(T*.4+i)});
  for(const fl of flags){fl.m.rotation.y=WB;const p=fl.g.attributes.position;for(let i=0;i<p.count;i++){const x=fl.b[i*3];p.setZ(i,Math.sin(x*4-T*9)*.13*(-x/1.4))}p.needsUpdate=true}
  // camera

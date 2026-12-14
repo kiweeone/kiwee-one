@@ -166,23 +166,27 @@ export function makeBear(T, world, scene) {
   let i0 = r.pts.findIndex(p => T.sample(T.dens, p[0], p[2]) > 120); if (i0 < 0) i0 = r.pts.length >> 2; const ic = Math.min(r.pts.length - 2, i0 + 18);
   const c = r.pts[ic], c2 = r.pts[ic + 1], dx = c2[0] - c[0], dz = c2[2] - c[2], L = Math.hypot(dx, dz) || 1, across = new THREE.Vector3(-dz / L, 0, dx / L);
   const center = new THREE.Vector3(c[0], 0, c[2]), bear = bearModel(); bear.visible = false; scene.add(bear);
-  const st = { phase: 'wait', t: 0, s: -16 };
+  const S0 = -(r.w + 9), S1 = r.w + 2.5;                       // from the forest on one side to a watching spot just off the other edge
+  const st = { phase: 'wait', t: 0, s: S0, bumped: false };
   return {
     center, bear,
-    reset() { st.phase = 'wait'; bear.visible = false; },
+    reset() { st.phase = 'wait'; st.bumped = false; bear.visible = false; },
     update(dt, t, S, onPathway) {
       const toC = Math.hypot(S.pos.x - center.x, S.pos.z - center.z);
-      if (st.phase === 'wait') { if (onPathway && toC < 150 && toC > 25) { st.phase = 'walk'; st.s = -16; st.t = 0; bear.visible = true; return 'spawn'; } return null; }
-      st.t += dt; const near = toC < 14, speed = near ? 0 : 1.55;   // stops and stares if Maya comes close
-      st.s += speed * dt;
+      if (st.phase === 'wait') { if (onPathway && toC < 150 && toC > 25) { st.phase = 'walk'; st.s = S0; st.t = 0; bear.visible = true; return 'spawn'; } return null; }
+      st.t += dt; const walking = st.phase === 'walk';
+      if (walking) { st.s += 1.7 * dt; if (st.s >= S1) { st.s = S1; st.phase = 'watch'; } }
       const p = center.clone().addScaledVector(across, st.s); p.y = T.heightAt(p.x, p.z);
-      bear.position.copy(p); bear.rotation.y = Math.atan2(across.x, across.z);
+      bear.position.copy(p);
+      const face = walking ? Math.atan2(across.x, across.z) : Math.atan2(-across.x, -across.z);      // once across, it turns round to watch the skiers
+      let dy = face - bear.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); bear.rotation.y += dy * Math.min(1, dt * 3);
       const { legs, body, head } = bear.userData, w = t * 4.2;
-      for (const l of legs) l.piv.rotation.x = speed ? Math.sin(w + l.ph) * .45 : 0;
-      body.position.y = .95 + (speed ? Math.abs(Math.sin(w)) * .04 : 0); body.rotation.z = speed ? Math.sin(w) * .04 : 0;
-      head.rotation.y = near ? Math.atan2(S.pos.x - p.x, S.pos.z - p.z) - bear.rotation.y : Math.sin(t * .7) * .25; head.rotation.x = .12 + Math.sin(t * 1.3) * .05;
-      if (st.s > 18 || toC > 400) { bear.visible = false; st.phase = 'done'; }
-      return toC < 2.4 ? 'bump' : null;
+      for (const l of legs) l.piv.rotation.x = walking || Math.abs(dy) > .1 ? Math.sin(w + l.ph) * .45 : l.piv.rotation.x * .9;
+      body.position.y = .95 + (walking ? Math.abs(Math.sin(w)) * .04 : Math.sin(t * 1.4) * .012); body.rotation.z = walking ? Math.sin(w) * .04 : 0;
+      const look = Math.atan2(S.pos.x - p.x, S.pos.z - p.z) - bear.rotation.y, ly = Math.atan2(Math.sin(look), Math.cos(look));
+      head.rotation.y = toC < 120 ? Math.max(-1, Math.min(1, ly)) : Math.sin(t * .7) * .3; head.rotation.x = .12 + Math.sin(t * 1.3) * .05;
+      if (walking && !st.bumped && toC < 2.4) { st.bumped = true; return 'bump'; }    // only while it is on the piste, and only once
+      return null;
     }
   };
 }

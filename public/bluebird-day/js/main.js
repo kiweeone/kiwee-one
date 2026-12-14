@@ -394,13 +394,20 @@ function updateView(dt) {
   cam.fov += (58 - cam.fov) * Math.min(1, dt * 2); cam.updateProjectionMatrix();
 }
 
+// ---------- the photo that pops up at the birthday heart ----------
+let photoOpen = false;
+function showPhoto() { if (mode !== 'ride') return; photoOpen = true; rider.S.vel.multiplyScalar(.3); $('photo').classList.add('on'); clearTimeout(showPhoto.h); showPhoto.h = setTimeout(hidePhoto, 12000); }
+function hidePhoto() { if (!photoOpen) return; photoOpen = false; $('photo').classList.remove('on'); for (const k in keys) keys[k] = 0; }
+$('photo').addEventListener('pointerdown', e => { e.preventDefault(); hidePhoto(); });
+addEventListener('keydown', e => { if (photoOpen && ['Space', 'Enter', 'Escape', 'KeyV'].includes(e.code)) { e.stopImmediatePropagation(); hidePhoto(); } }, true);
+
 // ---------- main loop ----------
 const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
 const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
 function frame() {
   const dt = Math.min(.05, clock.getDelta()); T0 += dt;
   lifts.update(dt); for (const s of huts.spin) s.rotation.y += dt * 7;
-  if (mode === 'ride' && (window.__pause || paused)) { rider.pose(dt, input); }
+  if (mode === 'ride' && (window.__pause || paused || photoOpen)) { rider.pose(dt, input); }
   else if (mode === 'ride' && view.on) { updateView(dt); updViewBtn(); trees.update(rider.S.pos.x, rider.S.pos.z); drawMini(); sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos); }
   else if (mode === 'ride') {
     readInput(dt); input.steer *= rider.S.wipe > 0 ? 0 : 1;
@@ -449,7 +456,7 @@ function frame() {
     const br = bear.update(dt, T0, S, rid >= 0 && runs[rid]?.id === 'musala_pathway');
     if (br === 'spawn') { toast('🐻 A big brown bear is crossing the path ahead – give it room!', 2800); blip(110, .5, 'sawtooth', .08); }
     else if (br === 'bump' && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
-    if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); toast('❤️ Love you! Happy Birthday!', 4000); chime(); setTimeout(chime, 220); setTimeout(chime, 440); trickPts += 1000; }
+    if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); trickPts += 1000; setTimeout(showPhoto, 900); }
     updViewBtn();
     // HUD
     $('pts').textContent = trickPts; $('spd').textContent = Math.round(sp * 3.6); $('tim').textContent = fmt(runT); $('flk').textContent = flakes;
@@ -530,5 +537,5 @@ function sim(sec, ids, shotEvery = 0) {
   sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos);
   return { t: +t.toFixed(1), log, wipes: rider.S.events.filter(e => e === 'wipe').length, end: [rider.S.pos.x, rider.S.pos.z].map(Math.round), finish: Math.round(Math.hypot(rider.S.pos.x - finish.x, rider.S.pos.z - finish.z)) };
 }
-window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners };
+window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto };
 requestAnimationFrame(frame);

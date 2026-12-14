@@ -4,7 +4,7 @@ import { loadTerrain } from './terrain.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, cabinGeo, chairBody } from './world.js';
 import { makePeakPin, makePatrol, makeBear, makeHeart } from './extras.js';
 import { makeRider } from './rider.js';
-import { makeNPCs, makeCrowd } from './npc.js';
+import { makeNPCs, makeCrowd, makeDiners } from './npc.js';
 
 const BASE = document.querySelector('meta[name="game-base"]')?.content || './';
 const $ = id => document.getElementById(id);
@@ -57,6 +57,7 @@ const trees = makeTrees(T, scene, MOBILE);
 const lifts = makeLifts(T, world, scene);
 const huts = makeBuildings(T, world, scene);
 const roads = makeRoads(T, world, scene);
+const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
 progress(.6, 'Maya is putting her boots on…');
 const rider = await makeRider(BASE, scene);
 const npcs = makeNPCs(T, world, scene, MOBILE ? 9 : 14);
@@ -491,7 +492,7 @@ function frame() {
     if (k >= 1) { G.lock = null; G.hideD = null; $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); if (gFromMid) { const s = startPos('yastrebets'); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride'; rider.board.visible = true; camSnap = true; lastRun = -1; } else resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
   }
   sky.position.copy(cam.position); T.update(cam); pin && pin.update(T0);
-  if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400);
+  if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt);
   for (const f of furniture.flakes) if (!f.got) { f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
   R.render(scene, cam);
@@ -529,5 +530,5 @@ function sim(sec, ids, shotEvery = 0) {
   sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos);
   return { t: +t.toFixed(1), log, wipes: rider.S.events.filter(e => e === 'wipe').length, end: [rider.S.pos.x, rider.S.pos.z].map(Math.round), finish: Math.round(Math.hypot(rider.S.pos.x - finish.x, rider.S.pos.z - finish.z)) };
 }
-window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees };
+window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners };
 requestAnimationFrame(frame);

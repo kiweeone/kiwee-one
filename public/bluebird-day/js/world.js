@@ -202,6 +202,76 @@ function hotel(w, d, floors, wall, win) {
 // Yastrebets top station, after the photos: a long cream box with ribbed cladding and olive stripe bands on steel stilts,
 // flat roof with railings and antennas, lattice-block wall + teahouse under it, open steel bay for the cabins, portal tower outside.
 function canvasTex(w, h, draw, rx = 1, ry = 1) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; }
+// PistenBully-style rescue snowcat ("Ambulanz"), after the photos at the gondola top: black rubber tracks with steel cleats
+// and road wheels, red hull, cab with a raked windscreen up front, the tall rescue box behind, yellow 12-way blade.
+function snowcat() {
+  const g = new THREE.Group(), red = MT({ color: '#c8231a', roughness: .38, metalness: .15 }), dark = MT({ color: '#161718', roughness: .85 }), steel = MT({ color: '#8d949b', metalness: .7, roughness: .35 }),
+    glass = MT({ color: '#13202c', roughness: .05, metalness: .75, side: THREE.DoubleSide }), white = MT({ color: '#f4f5f6', roughness: .5 }), yellow = MT({ color: '#f2b705', roughness: .45, metalness: .2 }), black = MT({ color: '#222426', roughness: .6 });
+  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, par = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; par.add(o); return o; };
+  const ext = (pts, depth, m, x, bev = .04) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) s.lineTo(q[0], q[1]); s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 2 }); geo.rotateY(-Math.PI / 2); geo.translate(depth / 2, 0, 0); return add(geo, m, x, 0, 0); };   // profile in (z, y), extruded across x
+  // tracks: stadium belt + cleats + road wheels + drive sprocket
+  const TL = 5.2, TH = 1.0, R = TH / 2;
+  for (const sx of [-1, 1]) {
+    const tr = new THREE.Group(); tr.position.x = sx * 1.38; g.add(tr);
+    const belt = new THREE.Shape(); belt.moveTo(-TL / 2 + R, 0); belt.lineTo(TL / 2 - R, 0); belt.absarc(TL / 2 - R, R, R, -Math.PI / 2, Math.PI / 2); belt.lineTo(-TL / 2 + R, TH); belt.absarc(-TL / 2 + R, R, R, Math.PI / 2, Math.PI * 1.5);
+    const bg = new THREE.ExtrudeGeometry(belt, { depth: 1.22, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 1, curveSegments: 14 }); bg.rotateY(-Math.PI / 2); bg.translate(.61, 0, 0); add(bg, dark, 0, 0, 0, 0, 0, 0, tr);
+    // steel cleats on the top and bottom runs
+    const cg = new THREE.BoxGeometry(1.28, .05, .07), n = 18, cl = new THREE.InstancedMesh(cg, steel, n * 2), m4 = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) { const z = -TL / 2 + R + (i + .5) * (TL - 2 * R) / n; cl.setMatrixAt(i, m4.makeTranslation(0, -.02, z)); cl.setMatrixAt(n + i, m4.makeTranslation(0, TH + .02, z)); }
+    cl.castShadow = true; tr.add(cl);
+    // road wheels + sprocket on the outer face
+    for (let i = 0; i < 5; i++) { const z = -1.9 + i * .95, wh = add(new THREE.CylinderGeometry(.33, .33, .08, 20), MT({ color: '#2c2f33', roughness: .5, metalness: .4 }), sx * .64, .38, z, 0, 0, Math.PI / 2, tr); add(new THREE.CylinderGeometry(.12, .12, .1, 12), steel, sx * .66, .38, z, 0, 0, Math.PI / 2, tr); }
+    const sp = add(new THREE.CylinderGeometry(.42, .42, .1, 10), steel, sx * .64, R, -TL / 2 + R, 0, 0, Math.PI / 2, tr);
+    for (let k = 0; k < 10; k++) { const th = k / 10 * Math.PI * 2; add(new THREE.BoxGeometry(.1, .14, .1), steel, sx * .64, R + Math.cos(th) * .45, -TL / 2 + R + Math.sin(th) * .45, th, 0, 0, tr); }
+    // red fender over the belt
+    const fd = ext([[-2.75, 1.08], [2.55, 1.08], [2.85, .95], [2.85, 1.16], [-2.75, 1.16]], 1.34, red, sx * 1.38, .02);
+  }
+  // hull between the tracks
+  ext([[-2.5, .35], [2.3, .35], [2.75, .7], [2.75, 1.15], [-2.6, 1.15]], 1.5, MT({ color: '#2a2d30', roughness: .7 }), 0, .05);
+  // cab up front: raked windscreen, side windows, white pillars
+  const cab = [[.75, 1.15], [2.55, 1.15], [2.6, 1.75], [2.15, 2.72], [.75, 2.8]];
+  ext(cab, 2.3, red, 0, .06);
+  const ws = add(new THREE.PlaneGeometry(2.05, 1.02), glass, 0, 2.24, 2.42, -.86);                          // windscreen
+  for (const sx of [-1, 1]) {
+    const sw = new THREE.Shape(); sw.moveTo(.9, 1.85); sw.lineTo(2.45, 1.85); sw.lineTo(2.08, 2.62); sw.lineTo(.9, 2.66);
+    const sg = new THREE.ShapeGeometry(sw); sg.rotateY(sx * -Math.PI / 2); const s = add(sg, glass, sx * 1.22, 0, 0); s.castShadow = false;
+    add(new THREE.BoxGeometry(.04, .85, .06), white, sx * 1.235, 2.24, 1.55);                               // door pillar
+    add(new THREE.BoxGeometry(.06, .04, 1.2), steel, sx * 1.24, 1.5, 1.6);                                 // step
+    const arm = add(new THREE.CylinderGeometry(.02, .02, .45, 6), black, sx * 1.4, 2.5, 2.25, 0, 0, Math.PI / 2); add(new THREE.BoxGeometry(.06, .3, .2), black, sx * 1.62, 2.45, 2.25);   // mirrors
+  }
+  add(new THREE.BoxGeometry(2.15, .07, .05), white, 0, 1.73, 2.6);                                          // wiper line
+  // light bar on the cab roof: blue beacons for the rescue cat + work lights
+  add(new THREE.BoxGeometry(1.9, .14, .32), black, 0, 2.9, 1.65);
+  for (const sx of [-.78, .78]) add(new THREE.CylinderGeometry(.12, .14, .22, 14), MT({ color: '#2a6bff', emissive: '#2a6bff', emissiveIntensity: .9, roughness: .2 }), sx, 3.07, 1.65);
+  for (const sx of [-.35, 0, .35]) add(new THREE.BoxGeometry(.24, .17, .1), MT({ color: '#fffbe6', emissive: '#fff3c0', emissiveIntensity: .4 }), sx, 2.92, 1.83);
+  // the tall rescue box behind the cab
+  const box = [[-2.85, 1.15], [.72, 1.15], [.72, 3.0], [-2.7, 3.0], [-2.85, 2.85]];
+  ext(box, 2.56, red, 0, .07);
+  add(new THREE.BoxGeometry(2.6, .07, 3.6), white, 0, 3.07, -1.05);                                         // roof
+  for (const sx of [-1, 1]) {
+    for (const z of [-.25, -1.25]) add(new THREE.PlaneGeometry(.85, .55), glass, sx * 1.36, 2.5, z, 0, sx * Math.PI / 2);
+    add(new THREE.PlaneGeometry(3.4, .14), white, sx * 1.355, 1.55, -1.05, 0, sx * Math.PI / 2);                       // white stripe
+    const t = canvasTex(512, 96, (c, w2, h2) => { c.clearRect(0, 0, w2, h2); c.fillStyle = '#fff'; c.font = 'italic 900 76px Inter, sans-serif'; c.textBaseline = 'middle'; c.fillText('Ambulanz', 6, h2 / 2 + 4); });
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 1);
+    add(new THREE.PlaneGeometry(2.3, .43), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5 }), sx * 1.36, 1.95, -1.05, 0, sx * Math.PI / 2);
+    const cr = canvasTex(64, 64, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.arc(32, 32, 30, 0, 7); c.fill(); c.fillStyle = '#d71920'; c.fillRect(24, 10, 16, 44); c.fillRect(10, 24, 44, 16); });
+    cr.wrapS = cr.wrapT = THREE.ClampToEdgeWrapping; cr.repeat.set(1, 1); add(new THREE.PlaneGeometry(.5, .5), new THREE.MeshStandardMaterial({ map: cr, transparent: true }), sx * 1.36, 2.5, -2.25, 0, sx * Math.PI / 2);
+  }
+  // rear door with window, ladder, orange beacon and roof rack
+  add(new THREE.PlaneGeometry(1.1, 1.5), MT({ color: '#b51f17', roughness: .4 }), 0, 2.05, -2.93, 0, Math.PI); add(new THREE.PlaneGeometry(.7, .45), glass, 0, 2.45, -2.94, 0, Math.PI);
+  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(.7, .04, .14), steel, 0, .55 + i * .28, -3.0);
+  add(new THREE.CylinderGeometry(.11, .13, .2, 12), MT({ color: '#ff8a00', emissive: '#ff6a00', emissiveIntensity: .7 }), .9, 3.2, -2.4);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(.04, .04, 3.2), steel, sx * 1.1, 3.25, -1.05); for (const z of [-2.5, -1.05, .4]) add(new THREE.BoxGeometry(2.2, .04, .04), steel, 0, 3.25, z);
+  add(new THREE.CylinderGeometry(.05, .05, .7, 8), black, -.95, 3.3, .55);                                   // exhaust stack
+  // 12-way blade: curved yellow mouldboard with side wings, push frame and tilt rams
+  const bl = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, 4.3, 24, 1, true, Math.PI * .15, Math.PI * .7), yellow); bl.material.side = THREE.DoubleSide; bl.rotation.z = Math.PI / 2; bl.position.set(0, .66, 3.55); bl.castShadow = true; g.add(bl);
+  add(new THREE.BoxGeometry(4.35, .08, .14), steel, 0, .08, 3.33);                                          // cutting edge
+  for (const sx of [-1, 1]) { const wg = add(new THREE.BoxGeometry(.06, 1.0, .75), yellow, sx * 2.17, .62, 3.25, 0, sx * .25, 0); }
+  for (const sx of [-.85, .85]) { add(new THREE.BoxGeometry(.14, .14, 1.1), black, sx, .55, 2.95); add(new THREE.CylinderGeometry(.06, .06, .9, 8), steel, sx * .6, 1.0, 2.9, .9, 0, 0); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
 function gondolaTop(T, p, yaw) {
   const g = new THREE.Group(); g.position.copy(p); g.rotation.y = yaw; g.updateMatrixWorld();
   const clad = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#e8e1c9'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { c.fillStyle = 'rgba(80,70,40,.14)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x + 3, 0, 1, h); }
@@ -251,16 +321,13 @@ function gondolaTop(T, p, yaw) {
   for (const x of [-3.2, -2.6, -2, 2, 2.6, 3.2]) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, .1, 14), MT({ color: '#d8dde2', metalness: .6 })); sh.rotation.z = Math.PI / 2; sh.position.set(x, top + .55, PZ); g.add(sh); }
   box(3.2, 2.4, 1.2, MT({ map: concTex(), roughness: .95 }), 0, PY + 3.5, PZ);
   // the red Ambulanz snowcat parked on the plateau
-  const cat = new THREE.Group(); cat.position.set(FX * (W / 2 + 9), toLocalY(FX * (W / 2 + 9), -18), -18); cat.rotation.y = .4; g.add(cat);
-  const red = MT({ color: '#c8251c', roughness: .45 }), C = (gw, gh, gd, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), m); o.position.set(x, y, z); o.castShadow = true; cat.add(o); return o; };
-  for (const s of [-1, 1]) C(.9, .9, 5.2, MT({ color: '#1b1b1b', roughness: .9 }), s * 1.25, .45, 0);
-  C(2.8, 1.1, 4.6, red, 0, 1.3, -.1); C(2.6, 1.3, 2.2, red, 0, 2.5, -1.1); C(2.4, 1.1, 1.6, red, 0, 2.4, 1.1);
-  const glass = MT({ color: '#1e2a36', roughness: .1, metalness: .5 }); C(2.62, .6, 1.6, glass, 0, 2.7, -1.1); C(2.42, .6, 1.1, glass, 0, 2.55, 1.2);
-  C(3.4, .7, .25, MT({ color: '#f2c200' }), 0, .6, 3.1);
-  const amb = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#c8251c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 40px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Ambulanz', w / 2, h / 2); });
-  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65), new THREE.MeshStandardMaterial({ map: amb })); pl.position.set(s * 1.32, 2.4, -1.1); pl.rotation.y = s * Math.PI / 2; cat.add(pl); }
-  C(.5, .15, .2, MT({ color: '#2a5bff', emissive: '#2a5bff', emissiveIntensity: .6 }), 0, 3.25, -1.1);
-  g.userData = { bw, L: 0 };
+  const cat = snowcat(); cat.position.set(FX * (W / 2 + 17), toLocalY(FX * (W / 2 + 17), -12), -12); cat.rotation.y = .55; g.add(cat);   // parked clear of the terrace
+  // terrace tables: hand the bench seats to the crowd code so people can sit and eat (world space)
+  const seats = [];
+  for (let i = 0; i < 6; i++) { const x = FX * (W / 2 + 2.4 + (i % 2) * 2.6), z = -19 - ((i / 2) | 0) * 3.4, gy0 = toLocalY(x, z);
+    for (const s of [-1, 1]) for (const dz of [-.5, .5]) { const v = new THREE.Vector3(x + s * .65, gy0 + .47, z + dz).applyMatrix4(g.matrixWorld); seats.push({ p: v, yaw: yaw + (s < 0 ? Math.PI / 2 : -Math.PI / 2), table: new THREE.Vector3(x, gy0 + .79, z + dz).applyMatrix4(g.matrixWorld) }); } }
+  const chat = [[FX * (W / 2 + 9), -31, 3], [FX * (W / 2 + 3), -34, 2]].map(([x, z, n]) => { const v = new THREE.Vector3(x, 0, z).applyMatrix4(g.matrixWorld); return [v.x, v.z, n]; });
+  g.userData = { bw, L: 0, seats, chat };
   return g;
 }
 // Yastrebets gondola bottom station (1315 m), after the photos: big yellow corrugated hall with olive stripe bands,

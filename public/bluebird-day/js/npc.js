@@ -171,3 +171,41 @@ export function makeCrowd(T, scene, spots) {
   }
   return { update, people };
 }
+
+// ---------- people sitting at the terrace tables, chatting, eating and drinking ----------
+export function makeDiners(T, scene, seats, frac = .62) {
+  const R = rnd(9090), diners = []; if (!seats) return { update() {}, diners };
+  const plateM = M('#f4f2ec', .4), foodM = [M('#c8742c', .7), M('#e2c15a', .7), M('#8a3b2a', .6), M('#5f8f3a', .7)], mugM = M('#d9472b', .5), beerM = M('#c98a12', .2), bottleM = M('#3e6b2a', .2);
+  for (const s of seats) {
+    if (R() > frac) continue;
+    const f = figure(R, false); const gear = f.fig.children[1]; f.fig.remove(gear); f.arms.forEach(a => a.pole && a.el.remove(a.pole));
+    f.fig.position.set(s.p.x, s.p.y - .47, s.p.z); f.fig.rotation.y = s.yaw; scene.add(f.fig);
+    // sitting pose: thighs forward on the bench, shins down
+    f.pelvis.position.y = .53; f.pelvis.rotation.set(0, 0, 0); f.chest.rotation.set(.12, 0, 0);
+    f.legs.forEach(({ hip, kn, s: sd }) => { hip.rotation.set(-1.5, 0, sd * .08); kn.rotation.set(1.45, 0, 0); });
+    // something on the table in front of each of them
+    const tdir = new THREE.Vector3(s.p.x - s.table.x, 0, s.p.z - s.table.z).normalize(), tp = s.table.clone().addScaledVector(tdir, .2);
+    const kind = R();
+    if (kind < .55) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(.13, .11, .025, 18), plateM); pl.position.copy(tp); scene.add(pl);
+      for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.035 + R() * .02, 8, 6), foodM[(R() * 4) | 0]); b.scale.y = .6; b.position.set(tp.x + (R() - .5) * .14, tp.y + .03, tp.z + (R() - .5) * .14); scene.add(b); } }
+    const side = new THREE.Vector3(-tdir.z, 0, tdir.x).multiplyScalar(.18);
+    if (R() < .6) { const mg = new THREE.Mesh(new THREE.CylinderGeometry(.045, .04, .1, 12), R() < .5 ? mugM : beerM); mg.position.copy(tp).add(side); mg.position.y += .05; scene.add(mg); }
+    else { const bt = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, .24, 10), bottleM); bt.position.copy(tp).add(side); bt.position.y += .12; scene.add(bt); }
+    diners.push({ f, ph: R() * 6.28, sp: .6 + R() * .5, talk: R() < .4, eat: kind < .55 });
+  }
+  function update(dt, t, near) {
+    if (!near) return;
+    for (const d of diners) {
+      const { f } = d, w = t * d.sp + d.ph;
+      if (Math.random() < dt * .15) d.talk = !d.talk;
+      f.chest.rotation.set(.12 + Math.sin(w * .5) * .04, Math.sin(w * .3) * .15, 0);
+      f.head.rotation.set(d.talk ? Math.sin(w * 3) * .07 - .02 : .15, Math.sin(w * .45) * .5, 0);
+      f.arms.forEach(({ sh, el, s }, k) => {
+        if (d.eat && k === 1) { const bite = Math.max(0, Math.sin(w * .9)) ** 6; sh.rotation.set(-.55 - bite * .5, 0, s * .15); el.rotation.set(-1.0 - bite * 1.0, 0, 0); return; }   // fork to mouth now and then
+        if (d.talk) { sh.rotation.set(-.6 - Math.sin(w * 2 + k) * .2, 0, s * (.25 + Math.sin(w * 1.6 + k) * .1)); el.rotation.set(-1.0 - Math.sin(w * 2.8 + k) * .35, 0, 0); }
+        else { sh.rotation.set(-.55, 0, s * .2); el.rotation.set(-1.1, 0, 0); }                                  // forearms resting on the table
+      });
+    }
+  }
+  return { update, diners };
+}

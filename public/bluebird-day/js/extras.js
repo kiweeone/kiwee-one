@@ -222,6 +222,7 @@ export function makeHeart(T, world, scene) {
       // trigger when she passes the heart anywhere across the piste (the run is ~50 m wide, the heart stands at one side)
       const ax = S.pos.x - pos.x, az = S.pos.z - pos.z, along = ax * tdir[0] + az * tdir[1], dist = Math.hypot(ax, az);
       const crossed = prevAlong !== null && prevAlong < 0 && along >= 0; prevAlong = dist < r.w + 30 ? along : null;
+      if (shown && dist > r.w + 45) shown = false;          // re-arm once she has ridden away, so it opens every time she comes back
       if (!shown && dist < r.w + 14 && (Math.abs(along) < 6 || crossed)) {
         shown = true;
         for (const p of bits) { p.t = 0; p.b.visible = true; p.b.position.copy(pos).add(new THREE.Vector3(0, 4, 0)); p.v.set((Math.random() - .5) * 7, 3 + Math.random() * 4, (Math.random() - .5) * 7); const sz = .35 + Math.random() * .4; p.b.scale.set(sz, sz, 1); }

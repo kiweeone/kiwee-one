@@ -433,7 +433,7 @@ function updateView(dt) {
 
 // ---------- the photo that pops up at the birthday heart ----------
 let photoOpen = false, heartFound = false;
-function showPhoto() { if (mode !== 'ride' || !HBD) return; photoOpen = true; rider.S.vel.multiplyScalar(.3); $('photo').classList.add('on'); clearTimeout(showPhoto.h); showPhoto.h = setTimeout(hidePhoto, 12000); }
+function showPhoto() { if (mode !== 'ride' || !HBD) return; photoOpen = true; rider.S.vel.multiplyScalar(.3); $('photo').classList.add('on'); clearTimeout(showPhoto.h); showPhoto.h = setTimeout(hidePhoto, 30000); }
 function hidePhoto() { if (!photoOpen) return; photoOpen = false; $('photo').classList.remove('on'); for (const k in keys) keys[k] = 0; }
 $('photo').addEventListener('pointerdown', e => { e.preventDefault(); hidePhoto(); });
 addEventListener('keydown', e => { if (photoOpen && ['Space', 'Enter', 'Escape', 'KeyV'].includes(e.code)) { e.stopImmediatePropagation(); hidePhoto(); } }, true);
@@ -511,7 +511,7 @@ function frame() {
     const br = bear.update(dt, T0, S, rid >= 0 && runs[rid]?.id === 'musala_pathway');
     if (br === 'spawn') { toast('🐻 A big brown bear is crossing the path ahead – give it room!', 2800); blip(110, .5, 'sawtooth', .08); }
     else if (br === 'bump' && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
-    if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); trickPts += 1000; setTimeout(showPhoto, 900); heartFound = true; $('hint').classList.remove('on'); }
+    if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); if (!heartFound) trickPts += 1000; setTimeout(showPhoto, 900); heartFound = true; $('hint').classList.remove('on'); }
     updViewBtn();
     // HUD
     $('pts').textContent = trickPts; $('spd').textContent = Math.round(sp * 3.6); $('tim').textContent = fmt(runT); $('flk').textContent = flakes;

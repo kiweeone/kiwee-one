@@ -291,7 +291,20 @@ export function makeLifts(T, world, scene) {
       const bar2 = bar.clone(); ring.remove(bar);
       bar2.position.set(0, 0, -2.4); ring.add(bar2);           // red "wait here" line just in front of the circle
       ring.position.set(lp.x, lp.y + .1, lp.z); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), T.normalAt(lp.x, lp.z, new THREE.Vector3(), 2)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z) + Math.PI)); scene.add(ring);
-      load = { p: lp, d: dl, ring };
+      // entry sign on the side the pistes arrive from, clear of the chairs' path
+      let rp = null, rd = 1e9; for (const r of world.runs) for (const q of r.pts) { const dd = (q[0] - lp.x) ** 2 + (q[2] - lp.z) ** 2; if (dd < rd) { rd = dd; rp = q; } }
+      const sg = Math.sign((rp[0] - lp.x) * side.x + (rp[2] - lp.z) * side.z) || 1, ex = lp.x + side.x * sg * 7.5 - dir.x * 3, ez = lp.z + side.z * sg * 7.5 - dir.z * 3, ey = T.heightAt(ex, ez);
+      const sign = new THREE.Group(), cv = document.createElement('canvas'), c2 = cv.getContext('2d'); c2.font = '900 64px Inter, sans-serif';
+      const label = l.name.toUpperCase(), tw = Math.ceil(c2.measureText(label).width); cv.width = tw + 200; cv.height = 128;
+      c2.fillStyle = '#1a1a1a'; c2.fillRect(0, 0, cv.width, 128); c2.fillStyle = '#E8C66A'; c2.fillRect(0, 0, 120, 128); c2.fillStyle = '#1a1a1a'; c2.font = '900 84px Inter, sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('↑', 60, 70);
+      c2.fillStyle = '#fff'; c2.font = '900 64px Inter, sans-serif'; c2.textAlign = 'left'; c2.fillText(label, 150, 68);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const bw = 1.1 * cv.width / 128;
+      for (const r of [0, Math.PI]) { const board = new THREE.Mesh(new THREE.PlaneGeometry(bw, 1.1), new THREE.MeshBasicMaterial({ map: tx })); board.position.set(0, 3.3, r ? -.02 : .02); board.rotation.y = r; sign.add(board); }
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 3.9, 8), M('#2a2d33', .5, .4)); pole.position.set(-bw / 2 - .05, 1.95, 0); pole.castShadow = true; sign.add(pole);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(.9, .55), new THREE.MeshBasicMaterial({ color: '#C8F169', side: THREE.DoubleSide })); flag.position.set(-bw / 2 + .4, 4.1, 0); sign.add(flag);
+      sign.position.set(ex, ey - .1, ez); sign.rotation.y = Math.atan2(side.x * sg, side.z * sg); scene.add(sign);
+      if (drag && sg > 0 && terms[0]) { const h = terms[0], hx = pts[0].x - side.x * 7, hz = pts[0].z - side.z * 7; h.position.set(hx, T.heightAt(hx, hz) - .3, hz); h.rotation.y = Math.atan2(side.x, side.z); }   // hut opposite the entry
+      load = { p: lp, d: dl, ring, entry: new THREE.Vector3(ex, ey, ez), sign, sg };
     }
     lifts[k] = { key: k, load, name: l.name, path, pts, top, U, LOOP, at, veh, side, dir, terms, drag, chair: vehicles && k !== 'gondola', t: Math.random() * 100, hideD: null };
   }

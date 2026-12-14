@@ -242,7 +242,7 @@ export async function makeRider(base, scene) {
     if (S.wipe > 0) { tilt.rotation.x = Math.sin(S.spin) * .8; tilt.rotation.z = Math.cos(S.spin * .7) * 1.2; tilt.position.y = .3 * Math.abs(Math.sin(S.spin)); }
     else tilt.position.y = 0;
   }
-  function setStart(T, p, h) { S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; sync(1, T); }
+  function setStart(T, p, h) { S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
   S.events = [];
   return { S, root, tilt, model: m, board: b, binds, mug, pose, step, sync, setStart, bones: B, deckTop };
 }

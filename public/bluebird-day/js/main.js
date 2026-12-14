@@ -260,7 +260,7 @@ const G0 = lifts.lifts.gondola, midN = world.nodes.gondola_mid, midSpot = (() =>
 const gondolaMid = { key: 'gondola_mid', name: 'Gondola', mid: true };
 function checkLifts(S) {
   let best = null, bd = 16;
-  if (!S.air && S.wipe <= 0) { for (const l of rideable) { const b = l.load ? l.load.p : l.U.c[0], d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z); if (d < bd) { bd = d; best = l; } } if (Math.hypot(S.pos.x - midSpot.p.x, S.pos.z - midSpot.p.z) < 20) best = gondolaMid; }
+  if (!S.air && S.wipe <= 0) { for (const l of rideable) { for (const b of l.load ? [l.load.p, l.load.entry] : [l.U.c[0]]) { const d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z); if (d < bd) { bd = d; best = l; } } } if (Math.hypot(S.pos.x - midSpot.p.x, S.pos.z - midSpot.p.z) < 20) best = gondolaMid; }
   if (best !== nearLift) { nearLift = best; const el = $('liftBtn'); el.style.display = best ? 'block' : 'none'; if (best) el.innerHTML = `Ride ${best.name} ↑<small>${MOBILE ? 'tap to get on' : 'press E to get on'}</small>`; }
 }
 $('liftBtn').onclick = () => { if (nearLift && mode === 'ride') rideLift(nearLift); };
@@ -268,28 +268,37 @@ function rideLift(l) {
   if (l.mid) { blip(660, .12, 'triangle', .12); rideUp(route, true); return; }
   const d0 = l.load ? l.load.d : 3;
   setMode('lift'); lr = { l, t: 0, wait: l.drag ? 0 : 3.4, dur: Math.max(12, Math.min(24, l.U.L / 18)), d0, d1: l.U.L - (l.drag ? 4 : 7) };
-  rider.S.vel.set(0, 0, 0); rider.S.edge = 0; rider.S.air = false; rider.S.mode = l.drag ? 'drag' : 'ride';
-  if (!l.drag) { const p = l.load.p, q = l.at(l.U, d0 + 3, new THREE.Vector3()); rider.setStart(T, new THREE.Vector3(p.x, 0, p.z), Math.atan2(q.x - p.x, q.z - p.z)); lr.F = q.clone().sub(p).setY(0).normalize(); lr.gy = T.heightAt(p.x, p.z); }
-  (l.drag ? myBar : myChair).visible = true; camSnap = true; toast(LIFT_TOAST[l.key] || l.name, 1800); blip(660, .12, 'triangle', .12);
+  const S = rider.S; S.vel.set(0, 0, 0); S.edge = 0; S.air = false; S.mode = 'ride'; S.switch = false;
+  // glide into the loading spot from wherever she stopped, then face up the line
+  const p = l.load ? l.load.p : l.U.c[0], q = l.at(l.U, d0 + 3, new THREE.Vector3());
+  lr.F = q.clone().sub(p).setY(0).normalize(); lr.gy = T.heightAt(p.x, p.z);
+  lr.glide = { t: 0, T: 1.4, from: S.pos.clone(), to: new THREE.Vector3(p.x, 0, p.z), h0: S.h, h1: Math.atan2(lr.F.x, lr.F.z) };
+  camSnap = true; toast(LIFT_TOAST[l.key] || l.name, 1800); blip(660, .12, 'triangle', .12);
 }
 function updateLift(dt) {
   const { l } = lr, S = rider.S;
-  if (lr.wait > 0) {   // standing in the circle; the chair swings round the bullwheel and scoops her up
-    lr.wait -= dt; const u = 1 - Math.max(0, lr.wait) / 3.4, dc = l.LOOP.L + lr.d0 - 34 * (1 - THREE.MathUtils.smoothstep(u, 0, 1));
+  if (lr.glide) {
+    const g = lr.glide; g.t += dt; const k = THREE.MathUtils.smoothstep(g.t / g.T, 0, 1); let dh = g.h1 - g.h0; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    S.pos.lerpVectors(g.from, g.to, k); S.pos.y = T.heightAt(S.pos.x, S.pos.z); S.h = g.h0 + dh * k; S.vel.set(Math.sin(S.h), 0, Math.cos(S.h)).multiplyScalar(2 * (1 - k));
+    if (g.t >= g.T) { lr.glide = null; S.vel.set(0, 0, 0); if (l.drag) S.mode = 'drag'; }
+    if (!l.drag) { const dc = l.LOOP.L + lr.d0 - 34, c = l.at(l.LOOP, dc, new THREE.Vector3()), c2 = l.at(l.LOOP, dc + 1, new THREE.Vector3()); placeChair(c, lr.gy + .44, c2.sub(c).setY(0).normalize()); myChair.visible = true; l.hideD = dc; }
+  }
+  if (lr.glide || lr.wait > 0) {   // standing in the circle; the chair swings round the bullwheel and scoops her up
+    if (!lr.glide) lr.wait -= dt; const u = 1 - Math.max(0, lr.wait) / 3.4, dc = l.LOOP.L + lr.d0 - 34 * (1 - THREE.MathUtils.smoothstep(u, 0, 1));
     const c = l.at(l.LOOP, dc, new THREE.Vector3()), c2 = l.at(l.LOOP, dc + 1, new THREE.Vector3()), Fc = c2.clone().sub(c).setY(0).normalize();
-    placeChair(c, lr.gy + .44, Fc); myChair.visible = true; l.hideD = dc;
+    if (!l.drag) { placeChair(c, lr.gy + .44, Fc); myChair.visible = true; l.hideD = dc; }
     rider.sync(dt, T); rider.pose(dt, input);
-    const P = S.pos, side = new THREE.Vector3(-lr.F.z, 0, lr.F.x), want = P.clone().addScaledVector(lr.F, 7.5).addScaledVector(side, 3.2).add(new THREE.Vector3(0, 2.3, 0));
+    const P = S.pos, side = new THREE.Vector3(-lr.F.z, 0, lr.F.x), es = l.load ? -Math.sign((l.load.entry.x - l.load.p.x) * side.x + (l.load.entry.z - l.load.p.z) * side.z) || 1 : 1, want = P.clone().addScaledVector(lr.F, 7.5).addScaledVector(side, 3.6 * es).add(new THREE.Vector3(0, 2.3, 0));
     want.y = Math.max(want.y, T.heightAt(want.x, want.z) + 1.6); if (camSnap) camPos.copy(want); camPos.lerp(want, Math.min(1, dt * 6)); camSnap = false;
     cam.position.copy(camPos); cam.lookAt(P.x - lr.F.x * 2, P.y + 1.1, P.z - lr.F.z * 2); cam.fov = 55; cam.updateProjectionMatrix();
     sun.position.copy(P).addScaledVector(sunDir, 200); sun.target.position.copy(P);
-    if (lr.wait <= 0) { S.mode = 'sit'; blip(520, .1, 'triangle', .1); }
+    if (!lr.glide && lr.wait <= 0 && !l.drag) { S.mode = 'sit'; blip(520, .1, 'triangle', .1); }
     return;
   }
   lr.t += dt; const k = Math.min(1, lr.t / lr.dur), d = lr.d0 + THREE.MathUtils.smootherstep(k, 0, 1) * (lr.d1 - lr.d0);
   const c = l.at(l.U, d, new THREE.Vector3()), c2 = l.at(l.U, d + 2, new THREE.Vector3()), F = c2.clone().sub(c).setY(0).normalize();
   l.hideD = d;
-  if (l.drag) {
+  if (l.drag) { myBar.visible = true;
     S.pos.set(c.x, T.heightAt(c.x, c.z), c.z); S.h = Math.atan2(F.x, F.z); S.vel.copy(F).multiplyScalar(4); S.crouch = .5; rider.sync(dt, T);
     const hip = S.pos.clone().addScaledVector(F, -.25).add(new THREE.Vector3(0, .62, 0)), top = c.clone(), len = top.distanceTo(hip);
     myBar.position.copy(top); myBar.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), hip.clone().sub(top).normalize()); myBar.userData.rod.scale.y = len; myBar.userData.tb.position.y = -len; myBar.userData.tb.rotation.y = 0;

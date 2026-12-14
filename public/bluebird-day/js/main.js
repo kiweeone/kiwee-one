@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
-import { makeTrees, makeLifts, makeBuildings, makePisteStuff, cabinGeo, chairGeo } from './world.js';
+import { makeTrees, makeLifts, makeBuildings, makePisteStuff, cabinGeo, chairBody } from './world.js';
 import { makePeakPin, makePatrol } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeNPCs } from './npc.js';
@@ -158,7 +158,7 @@ function updateGuide(dt, S) {
   guide.meshes.forEach((mesh, k) => {
     const j = Math.min(r.pts.length - 1, bi + 3 + k * 3), j2 = Math.min(r.pts.length - 1, j + 1), p = r.pts[j], q = r.pts[j2];
     const end = j >= r.pts.length - 2 && k > 0;
-    mesh.position.set(p[0], T.heightAt(p[0], p[2]) + .12, p[2]); mesh.rotation.set(0, Math.atan2(q[0] - p[0], q[2] - p[2]), 0); mesh.scale.setScalar(1.7);
+    mesh.position.set(p[0], T.heightAt(p[0], p[2]) + .12, p[2]); mesh.rotation.set(0, Math.atan2(q[0] - p[0], q[2] - p[2]) + Math.PI, 0); mesh.scale.setScalar(1.7);
     const pulse = .75 + .25 * Math.sin(T0 * 5 - k * .9);
     mesh.material.color.copy(col); mesh.material.opacity = end ? 0 : Math.min(.85, need * .85 + .14) * pulse;
   });
@@ -198,7 +198,7 @@ function updateCam(dt) {
   const back = camFront ? -(4.2 + sp * .05) : 5.0 + sp * .07, high = camFront ? 1.3 + sp * .015 : 1.9 + sp * .025;
   const want = S.pos.clone().addScaledVector(dir, -back); want.y = Math.max(S.pos.y + high, T.heightAt(want.x, want.z) + (camFront ? 1.0 : 1.6));
   const look = camFront ? S.pos.clone().addScaledVector(dir, -2) : S.pos.clone().addScaledVector(dir, 3.5); look.y += camFront ? .95 : 1.1;
-  const k = camSnap ? 1 : Math.min(1, dt * 4.2), kl = camSnap ? 1 : Math.min(1, dt * 7);
+  const k = camSnap ? 1 : Math.min(1, dt * (camFront ? 16 : 4.2)), kl = camSnap ? 1 : Math.min(1, dt * (camFront ? 16 : 7));
   camPos.lerp(want, k); camLook.lerp(look, kl); camSnap = false;
   cam.position.copy(camPos); if (sp > 16) cam.position.addScaledVector(new THREE.Vector3(Math.random() - .5, Math.random() - .5, 0), (sp - 16) * .004);
   cam.lookAt(camLook); cam.fov += ((62 + Math.min(16, sp * .55)) - cam.fov) * Math.min(1, dt * 2); cam.updateProjectionMatrix();
@@ -245,23 +245,39 @@ function rideUp(which) { cam.clearViewOffset(); $('cocoa').classList.remove('on'
 // ---------- lifts: stop at the bottom of a chair or drag lift and get on ----------
 const L3 = (a, b, t) => a.clone().lerp(b, t);
 const rideable = Object.values(lifts.lifts).filter(l => l.chair || l.drag && l.key !== 'markudjik_carpet');
-const myChair = new THREE.Mesh(chairGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .15 })); myChair.castShadow = true; myChair.visible = false; scene.add(myChair);
+const myChair = new THREE.Group(); { const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .15 }); const body = new THREE.Mesh(chairBody(1.0), mat); const hang = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1, 8).translate(0, .5, 0), new THREE.MeshStandardMaterial({ color: '#8d939b', metalness: .4, roughness: .4 })); hang.position.set(0, 1.0, -.15); const grip = new THREE.Mesh(new THREE.BoxGeometry(.42, .24, .3), new THREE.MeshStandardMaterial({ color: '#5d6168' })); myChair.add(body, hang, grip); myChair.userData = { hang, grip }; myChair.traverse(o => { if (o.isMesh) o.castShadow = true; }); myChair.visible = false; scene.add(myChair); }
+function placeChair(c, seatY, F) { myChair.position.set(c.x, seatY, c.z); myChair.rotation.set(0, Math.atan2(F.x, F.z), 0); const h = Math.max(.1, c.y - seatY - 1.0); myChair.userData.hang.scale.y = h; myChair.userData.grip.position.set(0, c.y - seatY, -.15); }
 const myBar = new THREE.Group(); { const rod = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1, 5).translate(0, -.5, 0), new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: .5, roughness: .4 })); const tb = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .62, 6).rotateZ(Math.PI / 2).translate(.24, 0, 0), new THREE.MeshStandardMaterial({ color: '#2a2f37' })); myBar.add(rod, tb); myBar.userData = { rod, tb }; myBar.visible = false; scene.add(myBar); }
 const LIFT_TOAST = { yastrebets_express: 'Yastrebets Express · 4-seat chair', markudjik_1: 'Markudjik 1 · J-bar', markudjik_2: 'Markudjik 2 · 4-seat chair', markudjik_3: 'Markudjik 3 · J-bar', markudjik_0: 'Markudjik 0 · beginner drag' };
 function checkLifts(S) {
-  let best = null, bd = 18;
-  if (!S.air && S.wipe <= 0) for (const l of rideable) { const b = l.U.c[0], d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z); if (d < bd) { bd = d; best = l; } }
+  let best = null, bd = 16;
+  if (!S.air && S.wipe <= 0) for (const l of rideable) { const b = l.load ? l.load.p : l.U.c[0], d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z); if (d < bd) { bd = d; best = l; } }
   if (best !== nearLift) { nearLift = best; const el = $('liftBtn'); el.style.display = best ? 'block' : 'none'; if (best) el.innerHTML = `Ride ${best.name} ↑<small>${MOBILE ? 'tap to get on' : 'press E to get on'}</small>`; }
 }
 $('liftBtn').onclick = () => { if (nearLift && mode === 'ride') rideLift(nearLift); };
 function rideLift(l) {
-  setMode('lift'); lr = { l, t: 0, dur: Math.max(12, Math.min(24, l.U.L / 18)), d0: l.drag ? 3 : 7, d1: l.U.L - (l.drag ? 4 : 7) };
-  rider.S.vel.set(0, 0, 0); rider.S.edge = 0; rider.S.air = false; rider.S.mode = l.drag ? 'drag' : 'sit';
+  const d0 = l.load ? l.load.d : 3;
+  setMode('lift'); lr = { l, t: 0, wait: l.drag ? 0 : 3.4, dur: Math.max(12, Math.min(24, l.U.L / 18)), d0, d1: l.U.L - (l.drag ? 4 : 7) };
+  rider.S.vel.set(0, 0, 0); rider.S.edge = 0; rider.S.air = false; rider.S.mode = l.drag ? 'drag' : 'ride';
+  if (!l.drag) { const p = l.load.p, q = l.at(l.U, d0 + 3, new THREE.Vector3()); rider.setStart(T, new THREE.Vector3(p.x, 0, p.z), Math.atan2(q.x - p.x, q.z - p.z)); lr.F = q.clone().sub(p).setY(0).normalize(); lr.gy = T.heightAt(p.x, p.z); }
   (l.drag ? myBar : myChair).visible = true; camSnap = true; toast(LIFT_TOAST[l.key] || l.name, 1800); blip(660, .12, 'triangle', .12);
 }
 function updateLift(dt) {
-  const { l } = lr; lr.t += dt; const k = Math.min(1, lr.t / lr.dur), d = lr.d0 + THREE.MathUtils.smootherstep(k, 0, 1) * (lr.d1 - lr.d0);
-  const c = l.at(l.U, d, new THREE.Vector3()), c2 = l.at(l.U, d + 2, new THREE.Vector3()), F = c2.clone().sub(c).setY(0).normalize(), S = rider.S;
+  const { l } = lr, S = rider.S;
+  if (lr.wait > 0) {   // standing in the circle; the chair swings round the bullwheel and scoops her up
+    lr.wait -= dt; const u = 1 - Math.max(0, lr.wait) / 3.4, dc = l.LOOP.L + lr.d0 - 34 * (1 - THREE.MathUtils.smoothstep(u, 0, 1));
+    const c = l.at(l.LOOP, dc, new THREE.Vector3()), c2 = l.at(l.LOOP, dc + 1, new THREE.Vector3()), Fc = c2.clone().sub(c).setY(0).normalize();
+    placeChair(c, lr.gy + .44, Fc); myChair.visible = true; l.hideD = dc;
+    rider.sync(dt, T); rider.pose(dt, input);
+    const P = S.pos, side = new THREE.Vector3(-lr.F.z, 0, lr.F.x), want = P.clone().addScaledVector(lr.F, 7.5).addScaledVector(side, 3.2).add(new THREE.Vector3(0, 2.3, 0));
+    want.y = Math.max(want.y, T.heightAt(want.x, want.z) + 1.6); if (camSnap) camPos.copy(want); camPos.lerp(want, Math.min(1, dt * 6)); camSnap = false;
+    cam.position.copy(camPos); cam.lookAt(P.x - lr.F.x * 2, P.y + 1.1, P.z - lr.F.z * 2); cam.fov = 55; cam.updateProjectionMatrix();
+    sun.position.copy(P).addScaledVector(sunDir, 200); sun.target.position.copy(P);
+    if (lr.wait <= 0) { S.mode = 'sit'; blip(520, .1, 'triangle', .1); }
+    return;
+  }
+  lr.t += dt; const k = Math.min(1, lr.t / lr.dur), d = lr.d0 + THREE.MathUtils.smootherstep(k, 0, 1) * (lr.d1 - lr.d0);
+  const c = l.at(l.U, d, new THREE.Vector3()), c2 = l.at(l.U, d + 2, new THREE.Vector3()), F = c2.clone().sub(c).setY(0).normalize();
   l.hideD = d;
   if (l.drag) {
     S.pos.set(c.x, T.heightAt(c.x, c.z), c.z); S.h = Math.atan2(F.x, F.z); S.vel.copy(F).multiplyScalar(4); S.crouch = .5; rider.sync(dt, T);
@@ -269,14 +285,15 @@ function updateLift(dt) {
     myBar.position.copy(top); myBar.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), hip.clone().sub(top).normalize()); myBar.userData.rod.scale.y = len; myBar.userData.tb.position.y = -len; myBar.userData.tb.rotation.y = 0;
     S.barP = L3(top, hip, (len - .3) / len);
   } else {
-    const seat = c.clone().add(new THREE.Vector3(0, -2.75, 0)); myChair.position.copy(seat); myChair.rotation.set(0, Math.atan2(F.x, F.z), 0);
-    rider.root.position.copy(seat).addScaledVector(F, -.12).add(new THREE.Vector3(0, -.41, 0)); rider.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-F.z, F.x)); rider.tilt.rotation.set(0, 0, 0); rider.tilt.position.set(0, 0, 0);
+    const lift = THREE.MathUtils.smoothstep(d - lr.d0, 0, 25), seat = c.clone(); seat.y = THREE.MathUtils.lerp(lr.gy + .44, c.y - 3.3, lift); placeChair(c, seat.y, F);
+    rider.root.position.copy(seat).addScaledVector(F, .1).add(new THREE.Vector3(0, -.25, 0)); rider.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-F.z, F.x)); rider.tilt.rotation.set(0, 0, 0); rider.tilt.position.set(0, 0, 0);
     S.pos.copy(rider.root.position);
   }
   rider.pose(dt, input);
   const side = new THREE.Vector3(-F.z, 0, F.x), P = rider.root.position;
   const want = P.clone().addScaledVector(side, 6.5).addScaledVector(F, -5.5).add(new THREE.Vector3(0, l.drag ? 2.6 : 2.2, 0)); want.y = Math.max(want.y, T.heightAt(want.x, want.z) + 1.6);
-  if (camPos.distanceTo(want) > 30) camSnap = true; camPos.lerp(want, camSnap ? 1 : Math.min(1, dt * 12)); camSnap = false; cam.position.copy(camPos); cam.lookAt(P.x, P.y + 1, P.z); cam.fov += (55 - cam.fov) * Math.min(1, dt * 2); cam.updateProjectionMatrix();
+  if (!window.__camHold) {
+  if (camPos.distanceTo(want) > 30) camSnap = true; camPos.lerp(want, camSnap ? 1 : Math.min(1, dt * 12)); camSnap = false; cam.position.copy(camPos); cam.lookAt(P.x, P.y + 1, P.z); cam.fov += (55 - cam.fov) * Math.min(1, dt * 2); cam.updateProjectionMatrix(); }
   sun.position.copy(P).addScaledVector(sunDir, 200); sun.target.position.copy(P);
   trees.update(P.x, P.z); drawMini();
   if (k >= 1) {
@@ -327,7 +344,7 @@ function frame() {
     const spray = (Math.abs(S.edge) * .8 + S.brake * 1.6) * Math.min(1, sp / 10);
     if (!S.air && sp > 3 && Math.random() < spray) { const back = new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)).multiplyScalar(-.6), side = new THREE.Vector3(Math.cos(S.h), 0, -Math.sin(S.h)).multiplyScalar(-Math.sign(S.edge || -1) * .3); emit(S.pos.clone().add(back).add(side), S.vel.clone().multiplyScalar(.25).add(side.multiplyScalar(6)).setY(1.2), 3 + Math.round(spray * 4), 1.5); }
     // flakes
-    for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); } }
+    for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); S.vel.addScaledVector(v, 5 / 3.6); showTrick('+5 km/h', 'golden flake'); } }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
     if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg ? ' · ' + r.name_bg : ''); toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }

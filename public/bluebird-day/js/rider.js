@@ -82,13 +82,13 @@ export async function makeRider(base, scene) {
     const X = new V3(1, 0, 0).applyQuaternion(tq), Z = new V3(0, 0, 1).applyQuaternion(tq), Y = new V3(0, 1, 0).applyQuaternion(tq);
     // upper body: open toward the nose, lean into toe/heel side
     const sw = S.switch ? -1 : 1; rotW(B.Hips, Y, -.16 * sw); rotW(B.Spine01, Y, -.14 * sw); rotW(B.Spine02, Y, -.1 * sw);
-    if (K === 'sit' || K === 'wave') { rotW(B.Hips, Y, .16 * sw); rotW(B.Spine01, Y, .14 * sw); rotW(B.Spine02, Y, .1 * sw); rotW(B.Spine02, X, K === 'sit' ? -.08 : .02); }
+    if (K === 'sit' || K === 'wave') { rotW(B.Hips, Y, .16 * sw); rotW(B.Spine01, Y, .14 * sw); rotW(B.Spine02, Y, .1 * sw); if (K === 'sit') { rotW(B.Hips, Z, .38); rotW(B.Spine01, Z, -.22); rotW(B.Spine02, Z, -.12); } else rotW(B.Spine02, X, .02); }
     else { rotW(B.Spine01, Z, S.edge * .25); rotW(B.Spine02, X, .12 + S.tuck * .35 + S.charge * .2); }
     // legs to bindings
     for (const [side, k] of [['Right', 'front'], ['Left', 'rear']]) {
       const bp = bindPos(k).addScaledVector(Y, ankleH - .012).addScaledVector(X, -.02);
       const hip = wpos(B[side + 'UpLeg']);
-      ik2(B[side + 'UpLeg'], B[side + 'Leg'], B[side + 'Foot'], bp, K === 'sit' ? hip.clone().addScaledVector(X, 1).addScaledVector(Y, .6) : hip.clone().addScaledVector(X, 1).addScaledVector(Z, k === 'front' ? -.18 : .28).addScaledVector(Y, -.2));
+      ik2(B[side + 'UpLeg'], B[side + 'Leg'], B[side + 'Foot'], bp, K === 'sit' ? hip.clone().addScaledVector(X, 1).addScaledVector(Y, .6) : hip.clone().addScaledVector(X, 1).addScaledVector(Z, k === 'front' ? .34 : -.06).addScaledVector(Y, -.1));
       const want = tq.clone().multiply(new Q().setFromAxisAngle(new V3(0, 1, 0), Math.PI / 2 + ANG[k])).multiply(footRel[side]);
       setW(B[side + 'Foot'], want);
     }
@@ -149,9 +149,10 @@ export async function makeRider(base, scene) {
     if (!S.air) {
       // edge angle follows steering; lower max edge at low speed
       const maxE = .35 + .6 * ss(2, 12, speed);
-      S.edge += (input.steer * maxE - S.edge) * Math.min(1, dt * (input.steer ? 7 : 5));
+      const sgn = S.switch ? -1 : 1;   // riding switch: the other edge turns you the same way, so she leans into the turn
+      S.edge += (input.steer * maxE * sgn - S.edge) * Math.min(1, dt * (input.steer ? 7 : 5));
       // board yaw: carve radius ~ v² / (g tan edge); pivot when slow
-      const carveW = G * Math.tan(S.edge) / Math.max(speed, 3.5);
+      const carveW = sgn * G * Math.tan(S.edge) / Math.max(speed, 3.5);
       const pivot = input.steer * 1.6 * (1 - ss(2, 7, speed));
       S.h += (clamp(carveW, -2.3, 2.3) + pivot) * dt;
       // braking: swing the board across the fall line on the heel edge

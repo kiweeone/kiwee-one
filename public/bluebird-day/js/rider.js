@@ -92,9 +92,13 @@ export async function makeRider(base, scene) {
     const arm = (n, t, pole) => ik2(B[n + 'Arm'], B[n + 'ForeArm'], B[n + 'Hand'], t, pole);
     const sh = wpos(B.RightArm), sl = wpos(B.LeftArm), flap = S.air ? .25 : 0;
     if (K === 'wave') {   // hello! right hand up, forearm swinging
-      const w = Math.sin(S.waveT * 6.5);   // forearm swings about the elbow; the upper arm stays out to the side
-      arm('Right', sh.clone().addScaledVector(Z, .3 + w * .08).addScaledVector(Y, .32).addScaledVector(X, .1), sh.clone().addScaledVector(Z, 1).addScaledVector(Y, -.45).addScaledVector(X, -.1));
-      orientHand('Right', Y.clone().addScaledVector(Z, w * .35 + .1).normalize(), X);
+      // a natural wave: upper arm stays put, a bit out to the side and below shoulder height (no over-the-head
+      // shoulder twist), elbow bent ~90°, and only the forearm swings side to side about the elbow
+      const w = Math.sin(S.waveT * 5.5), l1 = wpos(B.RightArm).distanceTo(wpos(B.RightForeArm)), l2 = wpos(B.RightForeArm).distanceTo(wpos(B.RightHand));
+      const dE = Z.clone().multiplyScalar(.78).addScaledVector(Y, -.42).addScaledVector(X, .22).normalize(), E = sh.clone().addScaledVector(dE, l1);
+      const a = .12 + w * .38, dF = Y.clone().multiplyScalar(Math.cos(a)).addScaledVector(Z, Math.sin(a)).addScaledVector(X, .12).normalize();
+      arm('Right', E.clone().addScaledVector(dF, l2 * .995), sh.clone().addScaledVector(dE, l1 * 2.2));
+      orientHand('Right', dF, X);
       arm('Left', sl.clone().addScaledVector(Y, -.5).addScaledVector(X, .1).addScaledVector(Z, -.12), sl.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5));
     } else if (K === 'stand') {   // relaxed, a little swing
       const sway = Math.sin(S.waveT * 1.1) * .02;

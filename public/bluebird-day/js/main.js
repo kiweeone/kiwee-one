@@ -527,9 +527,11 @@ function frame() {
     const w = waveSpot(), P = rider.S.pos, wide = innerWidth > innerHeight, a = Math.sin(T0 * .2) * .22;
     rider.sync(dt, T); rider.pose(dt, input);
     const back = w.toM.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), a), side = new THREE.Vector3(-w.toM.z, 0, w.toM.x);
+    if (!window.__camHold) {
     cam.position.copy(P).addScaledVector(back, wide ? 5.6 : 6.4).add(new THREE.Vector3(0, 1.55, 0));
     const look = P.clone().add(new THREE.Vector3(0, wide ? -.15 : .35, 0)).addScaledVector(side, wide ? -1.5 : 0);
     cam.lookAt(look); cam.fov = wide ? 46 : 58; cam.updateProjectionMatrix();
+    }
     sun.position.copy(P).addScaledVector(sunDir, 200); sun.target.position.copy(P);
     if (T0 < .1) trees.update(P.x, P.z, true);
   } else if (mode === 'cocoa') {

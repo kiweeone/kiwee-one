@@ -211,14 +211,17 @@ export function makeHeart(T, world, scene) {
   pg.fillStyle = '#ff2d55'; h2(32, 4, 56);
   const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace; const bits = [];
   for (let i = 0; i < 26; i++) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: ptex, transparent: true, depthWrite: false })); b.visible = false; scene.add(b); bits.push({ b, v: new THREE.Vector3(), t: 9 }); }
-  let shown = false;
+  let shown = false, prevAlong = null; const tdir = [dx / L, dz / L];
   return {
     pos,
-    reset() { shown = false; },
+    reset() { shown = false; prevAlong = null; },
     update(dt, t, S) {
       s.position.copy(pos).add(new THREE.Vector3(0, 3 + Math.sin(t * 1.6) * .25, 0)); const k = 1 + Math.sin(t * 4) * .05; s.scale.set(4.2 * k, 4.2 * k, 1);
       for (const p of bits) if (p.t < 2.2) { p.t += dt; p.v.y -= 2.5 * dt; p.b.position.addScaledVector(p.v, dt); p.b.material.opacity = 1 - p.t / 2.2; } else p.b.visible = false;
-      if (!shown && Math.hypot(S.pos.x - pos.x, S.pos.z - pos.z) < 14) {
+      // trigger when she passes the heart anywhere across the piste (the run is ~50 m wide, the heart stands at one side)
+      const ax = S.pos.x - pos.x, az = S.pos.z - pos.z, along = ax * tdir[0] + az * tdir[1], dist = Math.hypot(ax, az);
+      const crossed = prevAlong !== null && prevAlong < 0 && along >= 0; prevAlong = dist < r.w + 30 ? along : null;
+      if (!shown && dist < r.w + 14 && (Math.abs(along) < 6 || crossed)) {
         shown = true;
         for (const p of bits) { p.t = 0; p.b.visible = true; p.b.position.copy(pos).add(new THREE.Vector3(0, 4, 0)); p.v.set((Math.random() - .5) * 7, 3 + Math.random() * 4, (Math.random() - .5) * 7); const sz = .35 + Math.random() * .4; p.b.scale.set(sz, sz, 1); }
         return true;

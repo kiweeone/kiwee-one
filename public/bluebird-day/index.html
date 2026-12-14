@@ -120,7 +120,11 @@ body.mapbig #viewBtn,body.mapbig #liftBtn,body.mapbig #season{visibility:hidden}
 body.touch #mini:not(.big){width:var(--pad);height:var(--pad);bottom:max(12px,env(safe-area-inset-bottom));right:10px}
 body.touch{--pad:88px}
 body.touch #season{bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--pad) + 8px);width:auto;max-width:60vw}
-body.touch #viewBtn,body.touch #liftBtn{bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--pad) + 34px)}
+body.touch #liftBtn{bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--pad) + 34px)}
+/* look-around sits right on top of BRAKE: brake to a stop, slide the thumb up, tap */
+body.touch #viewBtn{left:10px;transform:none;width:calc(var(--pad) * 2 + 10px);bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--pad) + 10px);padding:10px 8px;font-size:16px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.22)}
+body.touch #viewBtn small{font-size:9px;letter-spacing:.1em}
+body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-space:normal;max-width:92vw;text-align:center;font-size:15px}
 @media (max-width:560px){
  body.touch{--pad:78px}
  body.touch #topbar{display:grid;grid-template-columns:1fr auto auto;gap:8px}

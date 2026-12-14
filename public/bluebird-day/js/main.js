@@ -401,7 +401,7 @@ function updViewBtn(force) {
   if (mode === 'ride' && !view.on && !S.air && sp < 5 && !nearLift) { for (const v of VIEWS) if (Math.hypot(S.pos.x - v.p.x, S.pos.z - v.p.z) < 28) near = v; if (!near && (view.still > 1.2 || (input.brake && sp < 4))) near = LOOK; }
   if (near === view.near && !force) return; view.near = near;
   const el = $('viewBtn'); el.style.display = view.on || near ? 'block' : 'none';
-  el.innerHTML = view.on ? `Strap in & ride<small>${MOBILE ? 'tap' : 'press V'}</small>` : `Take in the view<small>${MOBILE ? 'tap to step off the board' : 'press V to step off the board'}</small>`;
+  el.innerHTML = view.on ? `Strap in & ride<small>${MOBILE ? 'tap' : 'press V'}</small>` : `${MOBILE ? '👀 Look around' : 'Take in the view'}<small>${MOBILE ? 'step off the board' : 'press V to step off the board'}</small>`;
 }
 $('viewBtn').onclick = () => { if (mode !== 'ride' || paused) return; view.on ? exitView() : tryView(); };
 function tryView() { const S = rider.S; if (nearLift || S.wipe > 0) return; if (S.air || S.vel.length() > 8) { toast('Slow down to step off and look around', 1400); return; } enterView(); }

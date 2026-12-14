@@ -175,7 +175,7 @@ button{font-family:var(--font);cursor:pointer}
    <li><b>Ski patrol</b>: the red-cross snowmobile goes up the piste in a hurry. Keep out of its way.</li>
    <li><b>Finding your way</b>: chevrons on the snow and the coloured poles show the run. The map in the corner shows where you are. The finish is the gondola base ☕.</li>
    <li><b>Goals</b>: beat your time, collect golden flakes, stack trick points.</li></ul>`;
-  const H = '70918f9f4fe8842fa3f10af95e3798ac7487799f24b6a127f827e919f3fdb062', g = document.getElementById('gate');
+  const H = 'aaf6bba77e60a603cc766c224062e7d3a4cd768a8293e5c4e02fb2866e3c377b', g = document.getElementById('gate');
   const open = () => { g.remove(); setTimeout(() => { if (!window.__ok) document.getElementById('err').style.display = 'block'; }, 60000); import('/bluebird-day/js/main.js').catch(e => { console.error(e); const el = document.getElementById('err'); el.textContent = 'Could not start: ' + (e && e.message || e); el.style.display = 'block'; }); };
   try { if (sessionStorage.getItem('bbd-ok') === H) return open(); } catch (e) {}
   document.getElementById('gform').addEventListener('submit', async e => {

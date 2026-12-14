@@ -88,9 +88,9 @@ function poseFig(f, lean, flex, t) {
 export function makeNPCs(T, world, scene, count = 14) {
   const R = rnd(77), byId = Object.fromEntries(world.runs.map(r => [r.id, r]));
   const ROUTES = [
-    ['haramia', 'yastrebets_1', 'yastrebets_1_to_gondola_base'],
-    ['haramia', 'popangelov', 'lower_traverse_to_express_base', 'express_base_to_yastrebets_1', 'yastrebets_1_to_gondola_base'],
-    ['haramia', 'yastrebets_3', 'lower_traverse_to_express_base', 'express_base_to_yastrebets_1', 'yastrebets_1_to_gondola_base'],
+    ['haramia', 'yastrebets_1', 'yastrebets_1_lower'],
+    ['haramia', 'popangelov', 'yastrebets_1_lower'],
+    ['haramia', 'yastrebets_3', 'yastrebets_1_lower'],
     ['popangelov'], ['yastrebets_3'], ['markudjik_3'], ['markudjik_2b'], ['markudjik_1'], ['suhar'], ['fonfon', 'yastrebets_1'],
   ].map(ids => { const pts = []; for (const id of ids) { const r = byId[id]; if (!r) continue; for (const p of r.pts) pts.push({ x: p[0], z: p[2], w: r.w }); } const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)); return { pts, s, L: s[s.length - 1] }; }).filter(r => r.L > 200);
   const npcs = [];

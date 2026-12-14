@@ -42,6 +42,13 @@ button{font-family:var(--font);cursor:pointer}
 #title{justify-content:space-between;background:linear-gradient(180deg,rgba(26,26,26,.25),rgba(26,26,26,0) 30%)}
 #title .head{padding:clamp(22px,5vw,56px);color:#fff;text-shadow:0 2px 24px rgba(0,30,80,.35)}
 #title .head .label{color:#fff;opacity:.9;margin-bottom:12px}
+/* short screens (iPad landscape with Safari toolbars, phones sideways): size by height too, never cut the bands off */
+.overlay{height:100dvh;bottom:auto}
+#title,#pause,#cocoa{overflow-y:auto;-webkit-overflow-scrolling:touch}
+#title .mega{font-size:clamp(44px,min(15vw,15vh),150px)}
+.band{padding-top:clamp(10px,min(2.6vw,2.2vh),26px);padding-bottom:clamp(10px,min(2.6vw,2.2vh),26px);font-size:clamp(22px,min(4.2vw,5vh),46px)}
+#title .head{padding:clamp(18px,min(5vw,5vh),56px)}
+.how{padding-top:clamp(10px,1.6vh,20px);padding-bottom:max(clamp(10px,1.6vh,20px),env(safe-area-inset-bottom))}
 .how{padding:clamp(14px,2vw,20px) clamp(18px,4vw,48px);background:var(--snow);font:600 15px/1.5 var(--font)}
 .how b{font-weight:800}
 .kbd{display:inline-block;min-width:26px;padding:2px 8px;border:2px solid var(--ink);font:800 13px var(--font);text-align:center}

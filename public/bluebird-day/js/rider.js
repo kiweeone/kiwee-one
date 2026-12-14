@@ -26,25 +26,15 @@ export async function makeRider(base, scene) {
   const root = new THREE.Group(); scene.add(root);
   const tilt = new THREE.Group(); root.add(tilt);           // edge roll + crouch-free stuff
   const BS = .76, deckTop = (.146 - .125) * BS + .01;
-  const STANCE = .27, ANG = { front: -.26, rear: .1 };
-  // split the Meshy board into deck + two Step On bindings so stance width and angles can be set
-  const src = board.scene.getObjectByProperty('isMesh', true);
-  const g0 = src.geometry.index ? src.geometry.toNonIndexed() : src.geometry, P = g0.attributes.position;
-  const parts = { deck: [], a: [], b: [] };
-  for (let t = 0; t < P.count; t += 3) {
-    const cx = (P.getX(t) + P.getX(t + 1) + P.getX(t + 2)) / 3, cy = (P.getY(t) + P.getY(t + 1) + P.getY(t + 2)) / 3;
-    const k = Math.abs(cx) > .19 && Math.abs(cx) < .67 && cy > -.118 ? (cx > 0 ? 'a' : 'b') : 'deck'; parts[k].push(t);
-  }
-  const sub = (tris, cx) => { const g = new THREE.BufferGeometry(); for (const [name, att] of Object.entries(g0.attributes)) { const n = att.itemSize, arr = new att.array.constructor(tris.length * 3 * n); tris.forEach((t, i) => { for (let v = 0; v < 3; v++) for (let c = 0; c < n; c++) arr[(i * 3 + v) * n + c] = att.array[(t + v) * n + c]; }); g.setAttribute(name, new THREE.BufferAttribute(arr, n, att.normalized)); } if (cx) g.translate(-cx, 0, .0); g.computeBoundingBox(); return g; };
+  const ANG = { front: 0, rear: 0 };
+  // the Meshy board comes as deck + two Step On bindings (kept whole: no cutting, no ghost base plates).
+  // Bindings sit at ±.415 (63 cm stance); bend the board lengthwise so they land at ±.33 (50 cm) while the tips stay put.
+  const BIND = .33, warp = x => { const a = Math.abs(x), d = a <= .19 ? .085 * a / .19 : a <= .67 ? .085 : a <= .85 ? .085 * (1 - (a - .67) / .18) : 0; return x - Math.sign(x) * d; };
   const b = new THREE.Group(); b.scale.setScalar(BS); b.rotation.y = Math.PI / 2; b.position.y = .146 * BS; tilt.add(b);
-  const deck = new THREE.Mesh(sub(parts.deck), src.material); b.add(deck);
+  board.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone(), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setX(i, warp(P.getX(i))); g.computeBoundingSphere(); b.add(new THREE.Mesh(g, o.material)); });
   const binds = {};
-  // model +x end becomes the tail after the +90° turn (heel cups end up on the -x / heel side)
-  for (const [k, key, cx] of [['rear', 'a', .415], ['front', 'b', -.415]]) {
-    const piv = new THREE.Group(); piv.position.set(Math.sign(cx) * STANCE / BS, 0, 0); b.add(piv);
-    const m = new THREE.Mesh(sub(parts[key], cx), src.material); piv.add(m); piv.rotation.y = (k === 'front' ? -ANG.front : -ANG.rear);
-    binds[k] = piv;
-  }
+  // model +x end becomes the tail after the +90° turn; foot anchors at the binding centres
+  for (const [k, x] of [['rear', BIND], ['front', -BIND]]) { const piv = new THREE.Group(); piv.position.set(x, 0, 0); b.add(piv); binds[k] = piv; }
   b.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const bindPos = k => binds[k].localToWorld(new V3(0, -.096, -.01));
   const m = maya.scene, B = {};
@@ -101,8 +91,9 @@ export async function makeRider(base, scene) {
     const arm = (n, t, pole) => ik2(B[n + 'Arm'], B[n + 'ForeArm'], B[n + 'Hand'], t, pole);
     const sh = wpos(B.RightArm), sl = wpos(B.LeftArm), flap = S.air ? .25 : 0;
     if (K === 'wave') {   // hello! right hand up, forearm swinging
-      const w = Math.sin(S.waveT * 7.5) * .13;
-      arm('Right', sh.clone().addScaledVector(Y, .5).addScaledVector(X, .22).addScaledVector(Z, .12 + w), sh.clone().addScaledVector(Y, -.5).addScaledVector(Z, .7));
+      const w = Math.sin(S.waveT * 6.5);   // forearm swings about the elbow; the upper arm stays out to the side
+      arm('Right', sh.clone().addScaledVector(Z, .3 + w * .08).addScaledVector(Y, .32).addScaledVector(X, .1), sh.clone().addScaledVector(Z, 1).addScaledVector(Y, -.45).addScaledVector(X, -.1));
+      orientHand('Right', Y.clone().addScaledVector(Z, w * .35 + .1).normalize(), X);
       arm('Left', sl.clone().addScaledVector(Y, -.5).addScaledVector(X, .1).addScaledVector(Z, -.12), sl.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5));
     } else if (K === 'sit') {   // hands resting on the thighs, near the knees
       const kr = wpos(B.RightLeg), kl = wpos(B.LeftLeg);
@@ -131,15 +122,15 @@ export async function makeRider(base, scene) {
     const Hd = wpos(B.Head), Ch = wpos(B.Spine02), sip = S.sip;
     rotW(B.Spine02, Lf, .06); rotW(B.Head, Lf, .08 - sip * .12);
     // mug in front of the chest; lifted to the lips on each sip
-    const rest = Ch.clone().addScaledVector(F, .27).addScaledVector(Up, -.04), lips = Hd.clone().addScaledVector(F, .14).addScaledVector(Up, -.075);
+    const rest = Ch.clone().addScaledVector(F, .29).addScaledVector(Up, .2), lips = Hd.clone().addScaledVector(F, .14).addScaledVector(Up, -.075);
     const M0 = rest.lerp(lips, sip);
     mug.position.copy(M0); mug.quaternion.setFromAxisAngle(Lf, -sip * .55);
     const side = Lf.clone();               // model left (her left hand side)
     // both hands cup the mug: palms on its sides, fingers forward and up around it
     for (const [s, sg] of [['Right', -1], ['Left', 1]]) {
-      const fW = F.clone().multiplyScalar(.75).addScaledVector(Up, .45).addScaledVector(side, -sg * .35).normalize(), nW = side.clone().multiplyScalar(-sg);
+      const fW = F.clone().multiplyScalar(.8).addScaledVector(Up, .12 + sip * .35).addScaledVector(side, -sg * .45).normalize(), nW = side.clone().multiplyScalar(-sg).addScaledVector(Up, .25 * (1 - sip)).normalize();
       const palm = M0.clone().addScaledVector(side, sg * .1).addScaledVector(Up, -.01), wrist = palm.addScaledVector(fW, -.075);
-      arm(s, wrist, wpos(B[s + 'Arm']).addScaledVector(Up, -.8).addScaledVector(side, sg * .55).addScaledVector(F, -.15));
+      arm(s, wrist, wpos(B[s + 'Arm']).addScaledVector(Up, -.9).addScaledVector(side, sg * .45).addScaledVector(F, -.05));
       orientHand(s, fW, nW);
     }
   }

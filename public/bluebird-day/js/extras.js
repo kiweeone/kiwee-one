@@ -103,7 +103,7 @@ export function makePatrol(T, world, scene, emit) {
     const P = pathOf(r); let bi = 0, bd = 1e9; P.r.pts.forEach((p, i) => { const d = (p[0] - S.pos.x) ** 2 + (p[2] - S.pos.z) ** 2; if (d < bd) { bd = d; bi = i; } });
     const dMe = P.s[bi], dDown = dMe + 170; if (dDown > P.L - 120) return false;
     st.path = P; st.dTarget = dDown; st.side = r.w * .45 * (Math.random() < .5 ? -1 : 1); st.d = Math.min(P.L - 1, dDown + 260); st.phase = 'up'; st.t = 0;
-    const h = at(P, dDown, v, st.side); down.position.copy(v); down.rotation.y = h + 2.2; down.visible = true; sm.visible = true; sm.userData.patient.visible = false;
+    const h = at(P, dDown, v, st.side); down.position.copy(v); down.rotation.y = h + 2.2; down.visible = true; sm.visible = true; sm.userData.patient.visible = false; sm.userData.q0 = false;
     return true;
   }
   function update(dt, t, S, riding) {
@@ -115,11 +115,15 @@ export function makePatrol(T, world, scene, emit) {
     else if (st.phase === 'down') { speed = 13; st.d += speed * dt; if (st.d > st.path.L - 2 || st.t > 40) { sm.visible = false; st.phase = 'idle'; st.wait = 70 + Math.random() * 50; return null; } }
     const weave = st.phase === 'up' ? Math.sin(st.t * 1.7) * 3.5 : st.phase === 'down' ? Math.sin(st.t * 1.2) * 2 : 0;
     h = at(st.path, st.d, v, st.side + weave); at(st.path, st.d + (speed < 0 ? -2 : 2), v2, st.side + weave);
-    sm.position.copy(v); sm.position.y += .02 + (speed ? Math.abs(Math.sin(t * 9)) * .06 : 0);
-    sm.rotation.set(0, Math.atan2(v2.x - v.x, v2.z - v.z), 0);
-    if (st.phase === 'help') sm.rotation.y = h + Math.PI;
+    // sit on the snow surface and lie flat on the slope (pitch + roll), instead of hovering level at the run's centre-line height
+    let yaw = st.phase === 'help' ? h + Math.PI : Math.atan2(v2.x - v.x, v2.z - v.z);
+    sm.position.set(v.x, T.heightAt(v.x, v.z) + .02 + (speed ? Math.abs(Math.sin(t * 9)) * .04 : 0), v.z);
+    const nrm = T.normalAt(v.x, v.z, new THREE.Vector3()).clone(), fw = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    fw.addScaledVector(nrm, -fw.dot(nrm)).normalize(); const rt = new THREE.Vector3().crossVectors(nrm, fw).normalize();
+    const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, nrm, fw));
+    if (!ud.q0) { ud.q0 = true; sm.quaternion.copy(want); } else sm.quaternion.slerp(want, Math.min(1, dt * 8));
     const on = Math.sin(t * 14) > 0; ud.blue.material.emissiveIntensity = on ? 1.8 : .1; ud.red.material.emissiveIntensity = on ? .1 : 1.8;
-    if (speed && Math.random() < .7) emit(sm.position.clone().add(new THREE.Vector3(Math.sin(sm.rotation.y), 0, Math.cos(sm.rotation.y)).multiplyScalar(-1.6)), new THREE.Vector3(0, 1.4, 0), 2, 1.6);
+    if (speed && Math.random() < .7) emit(sm.position.clone().add(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(-1.6)), new THREE.Vector3(0, 1.4, 0), 2, 1.6);
     return { pos: sm.position, phase: st.phase, dist: sm.position.distanceTo(S.pos), fresh: st.phase === 'up' && st.t < dt * 1.5 };
   }
   return { update, sm, down, st };
@@ -168,10 +172,23 @@ export function makeBear(T, world, scene) {
   const c = r.pts[ic], c2 = r.pts[ic + 1], dx = c2[0] - c[0], dz = c2[2] - c[2], L = Math.hypot(dx, dz) || 1, across = new THREE.Vector3(-dz / L, 0, dx / L);
   const center = new THREE.Vector3(c[0], 0, c[2]), bear = bearModel(); bear.visible = false; scene.add(bear);
   const S0 = -(r.w + 9), S1 = r.w + 2.5;                       // from the forest on one side to a watching spot just off the other edge
-  const st = { phase: 'wait', t: 0, s: S0, bumped: false };
+  const st = { phase: 'wait', t: 0, s: S0, bumped: false, gave: false, thanks: 0 };
+  // a jar of honey she holds in her mouth while she watches, and a speech bubble
+  const jar = new THREE.Group(), glass = new THREE.MeshStandardMaterial({ color: '#e0a21a', roughness: .15, metalness: .1, transparent: true, opacity: .92 });
+  jar.add(new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .17, 16), glass)); const lid = new THREE.Mesh(new THREE.CylinderGeometry(.105, .105, .04, 16), M('#c0392b', .5)); lid.position.y = .1; jar.add(lid);
+  const lab = new THREE.Mesh(new THREE.CylinderGeometry(.102, .102, .07, 16, 1, true), M('#f4ecd8', .8)); jar.add(lab);
+  jar.position.set(0, -.12, .5); jar.visible = false; bear.userData.head.add(jar);
+  const bubble = (txt) => { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 200; const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.strokeStyle = '#1a1a1a'; g.lineWidth = 6; g.beginPath(); g.roundRect(8, 8, 496, 140, 36); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(220, 145); g.lineTo(256, 194); g.lineTo(290, 145); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(222, 138, 66, 12);
+    g.fillStyle = '#1a1a1a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 40px Inter, sans-serif';
+    const ln = txt.split('|'); ln.forEach((l, i) => g.fillText(l, 256, 78 + (i - (ln.length - 1) / 2) * 46, 470));
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx; };
+  const texAsk = bubble('Come closer :)|I have a surprise!'), texThanks = bubble('Enjoy! 🍯');
+  const bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: texAsk, transparent: true, depthWrite: false, depthTest: false })); bub.renderOrder = 9; bub.scale.set(2.6, 1.02, 1); bub.center.set(.5, 0); bub.visible = false; scene.add(bub);
   return {
     center, bear,
-    reset() { st.phase = 'wait'; st.bumped = false; bear.visible = false; },
+    reset() { st.phase = 'wait'; st.bumped = false; st.gave = false; st.thanks = 0; bear.visible = false; bub.visible = false; jar.visible = false; },
     update(dt, t, S, onPathway) {
       const toC = Math.hypot(S.pos.x - center.x, S.pos.z - center.z);
       if (st.phase === 'wait') { if (onPathway && toC < 150 && toC > 25) { st.phase = 'walk'; st.s = S0; st.t = 0; bear.visible = true; return 'spawn'; } return null; }
@@ -186,6 +203,13 @@ export function makeBear(T, world, scene) {
       body.position.y = .95 + (walking ? Math.abs(Math.sin(w)) * .04 : Math.sin(t * 1.4) * .012); body.rotation.z = walking ? Math.sin(w) * .04 : 0;
       const look = Math.atan2(S.pos.x - p.x, S.pos.z - p.z) - bear.rotation.y, ly = Math.atan2(Math.sin(look), Math.cos(look));
       head.rotation.y = toC < 120 ? Math.max(-1, Math.min(1, ly)) : Math.sin(t * .7) * .3; head.rotation.x = .12 + Math.sin(t * 1.3) * .05;
+      // once she's across: hold up the honey, ask Maya to come closer, give it when she's right there
+      const toB = Math.hypot(S.pos.x - p.x, S.pos.z - p.z), watching = st.phase === 'watch';
+      jar.visible = watching && !st.gave;
+      if (st.thanks > 0) st.thanks -= dt;
+      bub.visible = watching && ((!st.gave && toB < 70) || st.thanks > 0);
+      if (bub.visible) { bub.material.map = st.gave ? texThanks : texAsk; bub.position.set(p.x, p.y + 2.1 + Math.sin(t * 2) * .05, p.z); }
+      if (watching && !st.gave && toB < 6) { st.gave = true; st.thanks = 4; return 'honey'; }
       if (walking && !st.bumped && toC < 2.4) { st.bumped = true; return 'bump'; }    // only while it is on the piste, and only once
       return null;
     }
@@ -251,12 +275,12 @@ function squirrelModel() {
 export function makeSquirrels(T, world, scene) {
   const R = rnd(4242), list = [];
   const spotsOn = (ids, n) => {
-    const r = world.runs.filter(q => ids.includes(q.id)); const pts = []; r.forEach(q => q.pts.forEach((p, i) => pts.push({ q, i })));
+    const r = world.runs.filter(q => ids.includes(q.id)); const pts = []; r.forEach(q => q.pts.forEach((p, i) => { if (i > 1 && i < q.pts.length - 2) pts.push({ q, i }); }));
     const forest = pts.filter(({ q, i }) => T.sample(T.dens, q.pts[i][0], q.pts[i][2]) > 60 && i > 2 && i < q.pts.length - 3);
     const pick = forest.length >= n ? forest : pts; const out = [];
     for (let k = 0; k < n; k++) out.push(pick[Math.floor((k + .5) / n * pick.length)]); return out;
   };
-  for (const s of [...spotsOn(['musala_pathway'], 3), ...spotsOn(['yastrebets_1', 'yastrebets_1_mid', 'yastrebets_1_lower'], 4)]) {
+  for (const s of [...spotsOn(['musala_pathway'], 8), ...spotsOn(['yastrebets_1', 'yastrebets_1_mid', 'yastrebets_1_lower'], 7), ...spotsOn(['yastrebets_3_lower', 'popangelov_lower', 'popangelov_path'], 3), ...spotsOn(['fonfon'], 2)]) {
     if (!s) continue; const { q, i } = s, a = q.pts[i - 1], b = q.pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1;
     const across = new THREE.Vector3(-dz / L, 0, dx / L).multiplyScalar(R() < .5 ? 1 : -1), c = new THREE.Vector3(q.pts[i][0], 0, q.pts[i][2]);
     const m = squirrelModel(); m.visible = false; scene.add(m);

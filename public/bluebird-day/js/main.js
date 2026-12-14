@@ -464,6 +464,9 @@ rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null) kmTotal = +t;
 setInterval(() => { flushKm(); rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null && !kmSending) { kmTotal = +t; showKm(); } }); }, 30000);
 addEventListener('pagehide', () => flushKm(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) flushKm(true); });
 
+function giveHoney() { showTrick('🍯 Honey!', 'a gift from the bear'); toast('🐻 The bear gave you a jar of honey!', 3200); chime(); setTimeout(chime, 180); trickPts += 300; honey++; }
+let honey = 0;
+
 // ---------- main loop ----------
 const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
 const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
@@ -471,7 +474,7 @@ function frame() {
   const dt = Math.min(.05, clock.getDelta()); T0 += dt;
   lifts.update(dt); for (const s of huts.spin) s.rotation.y += dt * 7;
   if (mode === 'ride' && (window.__pause || paused || photoOpen)) { rider.pose(dt, input); }
-  else if (mode === 'ride' && view.on) { updateView(dt); updViewBtn(); trees.update(rider.S.pos.x, rider.S.pos.z); drawMini(); sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos); }
+  else if (mode === 'ride' && view.on) { updateView(dt); squirrels.update(dt, T0, rider.S, null); if (bear.update(dt, T0, rider.S, false) === 'honey') giveHoney(); updViewBtn(); trees.update(rider.S.pos.x, rider.S.pos.z); drawMini(); sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos); }
   else if (mode === 'ride') {
     readInput(dt); input.steer *= rider.S.wipe > 0 ? 0 : 1;
     rider.S.tuck = input.tuck ? 1 : 0;
@@ -523,6 +526,7 @@ function frame() {
     const br = bear.update(dt, T0, S, rid >= 0 && runs[rid]?.id === 'musala_pathway');
     if (br === 'spawn') { toast('🐻 A big brown bear is crossing the path ahead – give it room!', 2800); blip(110, .5, 'sawtooth', .08); }
     else if (br === 'bump' && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
+    else if (br === 'honey') giveHoney();
     if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); if (!heartFound) trickPts += 1000; setTimeout(showPhoto, 900); heartFound = true; $('hint').classList.remove('on'); }
     updViewBtn();
     // HUD

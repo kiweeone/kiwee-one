@@ -54,7 +54,9 @@ function pineGeo() { // dwarf pine (klek) clump
   for (let i = 0; i < 4; i++) { const s = new THREE.IcosahedronGeometry(1 + i * .15, 0); s.scale(1.5, .7, 1.3); s.translate(Math.cos(i * 1.7) * 1.2, .5, Math.sin(i * 1.7) * 1.1); parts.push(tint(colorGeo(s, '#2b4a33'), .35)); }
   return mergeGeometries(parts.map(g => g.toNonIndexed()));
 }
-export function makeTrees(T, scene) {
+export function makeTrees(T, scene, mobile = false) {
+  // phones/tablets: same forest near Maya, a shorter and thinner far belt (draw distance 650 instead of 950)
+  const FAR = mobile ? 650 : 950, THIN = mobile ? 330 : 600, KEEP = mobile ? 3 : 2, FARCAP = mobile ? 16000 : 42000, DWR = mobile ? 380 : 520;
   const G = T.G, R = rnd(42), list = [];
   for (let i = 1; i < G.rows - 1; i++) for (let j = 1; j < G.cols - 1; j++) {
     const d = T.dens[i * G.cols + j] / 255; if (d < .04) continue;
@@ -64,7 +66,7 @@ export function makeTrees(T, scene) {
     list.push({ x, y, z, s: dwarf ? .7 + R() * .6 : .55 + R() * .75 + d * .25, r: R() * 6.28, dwarf });
   }
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: false });
-  const near = new THREE.InstancedMesh(spruceGeo(true), mat, 6000), far = new THREE.InstancedMesh(spruceGeo(false), mat, 42000), dw = new THREE.InstancedMesh(pineGeo(), mat, 7000);
+  const near = new THREE.InstancedMesh(spruceGeo(true), mat, 6000), far = new THREE.InstancedMesh(spruceGeo(false), mat, FARCAP), dw = new THREE.InstancedMesh(pineGeo(), mat, 7000);
   for (const m of [near, far, dw]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
   near.castShadow = true; dw.castShadow = true; near.receiveShadow = true;
   // spatial hash for collisions + fast rebuilds
@@ -77,12 +79,12 @@ export function makeTrees(T, scene) {
     let a = 0, b = 0, c = 0;
     for (const t of list) {
       const d2 = (t.x - px) ** 2 + (t.z - pz) ** 2;
-      if (d2 > 950 * 950) continue;
+      if (d2 > FAR * FAR) continue;
       q.setFromAxisAngle(up, t.r); v.set(t.x, t.y - .3, t.z);
-      if (t.dwarf) { if (d2 < 520 * 520 && c < 7000) { sc.set(t.s, t.s, t.s); dw.setMatrixAt(c++, m4.compose(v, q, sc)); } continue; }
+      if (t.dwarf) { if (d2 < DWR * DWR && c < 7000) { sc.set(t.s, t.s, t.s); dw.setMatrixAt(c++, m4.compose(v, q, sc)); } continue; }
       sc.set(t.s, t.s * (1 + (t.r % 1) * .2), t.s);
       if (d2 < 240 * 240) { if (a < 6000) near.setMatrixAt(a++, m4.compose(v, q, sc)); }
-      else if (b < 42000 && (d2 < 600 * 600 || (t.r * 997 | 0) % 2 === 0)) far.setMatrixAt(b++, m4.compose(v, q, sc));   // thin out the far belt so whole areas never drop off the cap
+      else if (b < FARCAP && (d2 < THIN * THIN || (t.r * 997 | 0) % KEEP === 0)) far.setMatrixAt(b++, m4.compose(v, q, sc));   // thin out the far belt so whole areas never drop off the cap
     }
     near.count = a; far.count = b; dw.count = c;
     for (const m of [near, far, dw]) m.instanceMatrix.needsUpdate = true;

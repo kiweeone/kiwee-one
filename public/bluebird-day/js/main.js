@@ -53,7 +53,7 @@ T.uniforms.uSun.value.copy(sunDir);
 progress(.35, 'Growing the forest…');
 await new Promise(r => setTimeout(r, 0));
 const furniture = makePisteStuff(T, world, scene);
-const trees = makeTrees(T, scene);
+const trees = makeTrees(T, scene, MOBILE);
 const lifts = makeLifts(T, world, scene);
 const huts = makeBuildings(T, world, scene);
 progress(.6, 'Maya is putting her boots on…');

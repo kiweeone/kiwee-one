@@ -261,6 +261,69 @@ function gondolaTop(T, p, yaw) {
   g.userData = { bw, L: 0 };
   return g;
 }
+// Yastrebets gondola bottom station (1315 m), after the photos: big yellow corrugated hall with olive stripe bands,
+// blue lettering, grey gabled entrance canopy with WC / ВХОД ENTER, blue plinth, roof billboard, lamps, railings, car park.
+function gondolaBase(T, p, yaw) {
+  const g = new THREE.Group(); g.position.copy(p); g.rotation.y = yaw; g.updateMatrixWorld();
+  const FX = 1, W = 22, Z0 = -21, Z1 = 5, EH = 9.5, cz = (Z0 + Z1) / 2, L = Z1 - Z0;
+  const gy = (x, z) => { const v = new THREE.Vector3(x, 0, z).applyMatrix4(g.matrixWorld); return T.heightAt(v.x, v.z) - p.y; };
+  let yb = 0; for (const x of [-W / 2, 0, W / 2]) for (const z of [Z0, cz, Z1]) yb = Math.min(yb, gy(x, z)); yb -= .6;
+  const clad = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#e9d98c'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { c.fillStyle = 'rgba(90,75,20,.16)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,255,230,.4)'; c.fillRect(x + 4, 0, 1, h); }
+    for (const x of [40, 230, 380]) { const gr = c.createLinearGradient(x, 0, x + 60, 0); gr.addColorStop(0, 'rgba(120,112,50,.15)'); gr.addColorStop(.5, 'rgba(110,104,45,.55)'); gr.addColorStop(1, 'rgba(120,112,50,.15)'); c.fillStyle = gr; c.fillRect(x, 0, 60, h); } }, 5, 1);
+  const cladM = MT({ map: clad, roughness: .65 }), blueM = MT({ color: '#6f84a6', roughness: .7 }), steel = MT({ color: '#9aa1a8', metalness: .5, roughness: .45 }), white = MT({ color: '#f4f6f8', roughness: .8 }), glass = MT({ color: '#203040', roughness: .08, metalness: .6 }), frame = MT({ color: '#2a56b8', roughness: .4 });
+  const box = (w, h, d, m, x, y, z, par = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; par.add(o); return o; };
+  const plane = (tex, w, h, x, y, z, ry, basic) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic ? new THREE.MeshBasicMaterial({ map: tex, transparent: true }) : new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: .7 })); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
+  const textTex = (w, h, draw) => { const t = canvasTex(w, h, draw); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 1); return t; };
+  // hall body + blue plinth on the facade side + low gable roof with snow
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W, EH - yb, L), cladM); body.position.set(0, (EH + yb) / 2, cz); body.castShadow = body.receiveShadow = true; g.add(body);
+  box(.3, 2.6 - yb, L - .2, blueM, FX * (W / 2 + .1), (2.6 + yb) / 2, cz);
+  const roofShape = new THREE.Shape(); roofShape.moveTo(-W / 2 - .6, 0); roofShape.lineTo(0, 1.8); roofShape.lineTo(W / 2 + .6, 0); roofShape.lineTo(-W / 2 - .6, 0);
+  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape, { depth: L + 1.2, bevelEnabled: false }), MT({ color: '#f6f8fb', roughness: .95 })); roof.position.set(0, EH, Z0 - .6); roof.castShadow = roof.receiveShadow = true; g.add(roof);
+  box(W + 1.3, .35, L + 1.3, MT({ color: '#c8ccd0' }), 0, EH - .1, cz);
+  for (const s of [-1, 1]) box(.18, .18, L, MT({ color: '#b9bec4', metalness: .4 }), s * (W / 2 + .5), EH - .35, cz);   // gutters
+  // the line end: dark open bay where cabins come in, platform inside, bullwheel
+  box(10, 6.6, .4, MT({ color: '#1d242c', roughness: .8 }), 0, 4.8, Z1 + .05);
+  box(11, .5, 1.4, steel, 0, 8.3, Z1 + .5); for (const s of [-1, 1]) box(.4, 8, .4, steel, s * 5.3, 4, Z1 + .5);
+  box(8, .3, 7, MT({ color: '#6b7178' }), 0, 1.4, Z1 - 3.2);
+  const bw = new THREE.Group(); bw.position.set(0, 5.6, 0); g.add(bw);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.6, .14, 8, 40), MT({ color: '#ffd23a', metalness: .35 })); rim.rotation.x = Math.PI / 2; bw.add(rim);
+  for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(5.2, .08, .12), steel); sp.rotation.y = i * Math.PI / 6; bw.add(sp); }
+  // facade lettering
+  const name = textTex(2048, 220, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#1f3f9e'; c.font = 'italic 900 150px Inter, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.save(); c.transform(1, 0, -.18, 1, 20, 0); c.fillText('YASTREBETZ GONDOLA – 1315 m', w / 2, h / 2, w - 80); c.restore(); });
+  plane(name, 20, 2.15, FX * (W / 2 + .03), 7.6, cz + 1, FX * Math.PI / 2);
+  const ticket = textTex(512, 180, (c, w, h) => { c.fillStyle = '#f3f5f8'; c.fillRect(0, 0, w, h); c.fillStyle = '#c8202a'; c.font = '900 56px Inter, sans-serif'; c.fillText('КАСА БИЛЕТИ', 34, 70); c.fillText('TICKET OFFICE', 34, 140); c.strokeStyle = '#2a56b8'; c.lineWidth = 12; c.beginPath(); c.moveTo(450, 40); c.lineTo(450, 150); c.lineTo(420, 120); c.moveTo(450, 150); c.lineTo(480, 120); c.stroke(); });
+  plane(ticket, 3.6, 1.27, FX * (W / 2 + .3), 1.6, Z1 - 3, FX * Math.PI / 2);
+  const poster = (top, sub, bg, x0) => { const t = textTex(512, 400, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fd0ff'); gr.addColorStop(1, '#e8f4ff'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.fillStyle = '#7a8fa8'; c.beginPath(); c.moveTo(0, 300); c.lineTo(140, 150); c.lineTo(230, 230); c.lineTo(360, 110); c.lineTo(512, 260); c.lineTo(512, 400); c.lineTo(0, 400); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(310, 160); c.lineTo(360, 110); c.lineTo(410, 160); c.fill(); c.fillStyle = bg; c.fillRect(0, 290, w, 110); c.fillStyle = '#fff'; c.font = '900 44px Inter, sans-serif'; c.fillText(top, 24, 340, w - 40); c.font = '700 28px Inter, sans-serif'; c.fillText(sub, 24, 380, w - 40); });
+    plane(t, 5, 3.9, FX * (W / 2 + .03), 5.5, x0, FX * Math.PI / 2); };
+  poster('OUTDOOR SPORTS', 'fun games & team building', '#1f3f9e', Z1 - 2.8); poster('SKI & BOARD RENTALS', 'gondola 1 · lessons', '#c8202a', Z1 - 8.2);
+  // entrance: grey striped gable canopy with a snowflake star, blue-framed glass doors, WC / ВХОД ENTER
+  const ez = Z0 + 6.5, ex = FX * (W / 2);
+  const gable = textTex(512, 256, (c, w, h) => { c.fillStyle = '#7d858e'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 14) { c.fillStyle = '#5e6670'; c.fillRect(0, y, w, 5); } c.save(); c.translate(w / 2, h * .58); for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 4); c.fillStyle = ['#2a56b8', '#c8202a', '#2fa35a', '#f2b51c'][i]; c.beginPath(); c.moveTo(0, -78); c.lineTo(14, 0); c.lineTo(0, 78); c.lineTo(-14, 0); c.fill(); } c.restore(); });
+  const gs = new THREE.Shape(); gs.moveTo(-5, 0); gs.lineTo(0, 3.2); gs.lineTo(5, 0); gs.lineTo(-5, 0);
+  const gG = new THREE.ShapeGeometry(gs); gG.computeBoundingBox(); const uv = gG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + 5) / 10, uv.getY(i) / 3.2);
+  const gm = new THREE.Mesh(gG, new THREE.MeshStandardMaterial({ map: gable, roughness: .8, side: THREE.DoubleSide })); gm.position.set(ex + FX * 3.6, 3.4, ez); gm.rotation.y = FX * Math.PI / 2; g.add(gm);
+  for (const s of [-1, 1]) { const r = box(3.9, .2, 6, MT({ color: '#e7eaee', roughness: .5 }), ex + FX * 1.8, 5, ez + s * 2.45); r.rotation.x = s * .58; }
+  for (const s of [-1, 1]) box(.5, 3.4 - yb, .5, blueM, ex + FX * 3.4, (3.4 + yb) / 2, ez + s * 4.6);
+  box(.12, .7, 9.4, MT({ color: '#e0b35a', roughness: .6 }), ex + FX * .25, 3.05, ez);
+  const lbl = (txt, wdt, z) => { const t = textTex(256, 96, (c, w, h) => { c.fillStyle = '#efe7d4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#444'; c.lineWidth = 5; c.strokeRect(3, 3, w - 6, h - 6); c.fillStyle = '#222'; c.textAlign = 'center'; c.textBaseline = 'middle'; const ln = txt.split('|'); c.font = `900 ${ln.length > 1 ? 34 : 60}px Inter, sans-serif`; ln.forEach((l, i) => c.fillText(l, w / 2, h / 2 + (i - (ln.length - 1) / 2) * 38)); }); plane(t, wdt, wdt * .375, ex + FX * .33, 3.05, z, FX * Math.PI / 2); };
+  lbl('WC', 1.3, ez + 2.3); lbl('ВХОД|ENTER', 1.6, ez - 2.1);
+  for (const dz of [-3.3, -1.2, 1.2, 3.3]) { box(.08, 2.6, 1.9, glass, ex + FX * .2, 1.3, ez + dz); box(.12, 2.7, .12, frame, ex + FX * .22, 1.35, ez + dz - .98); box(.12, 2.7, .12, frame, ex + FX * .22, 1.35, ez + dz + .98); box(.12, .12, 2, frame, ex + FX * .22, 2.68, ez + dz); }
+  for (const dz of [-6.4]) { box(.08, 1.9, 1.9, glass, ex + FX * .2, 1.5, ez + dz); box(.1, 2.1, .1, frame, ex + FX * .22, 1.5, ez + dz - .98); }
+  // roof billboard (generic mountain scene) on steel legs, with lamps
+  const bb = textTex(1024, 360, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4f8ed8'); gr.addColorStop(1, '#cfe4f7'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.fillStyle = '#5b6b55'; c.beginPath(); c.moveTo(0, 260); c.lineTo(260, 120); c.lineTo(420, 200); c.lineTo(640, 70); c.lineTo(860, 190); c.lineTo(1024, 140); c.lineTo(1024, 360); c.lineTo(0, 360); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(590, 110); c.lineTo(640, 70); c.lineTo(690, 110); c.fill(); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(0, 280, w, 80); c.fillStyle = '#1d2b3a'; c.font = 'italic 900 54px Inter, sans-serif'; c.fillText('RILA · SUMMER & WINTER', 30, 335); });
+  const bbx = FX * (W / 2 - 2.5), bbz = cz - 2; plane(bb, 11, 3.9, bbx + FX * .06, EH + 4.6, bbz, FX * Math.PI / 2);
+  box(.1, 3.9, 11, MT({ color: '#ffffff' }), bbx - FX * .02, EH + 4.6, bbz);
+  for (const dz of [-4, 0, 4]) { box(.18, 3, .18, steel, bbx, EH + 1.6, bbz + dz); box(1.4, .08, .08, steel, bbx + FX * .7, EH + 6.8, bbz + dz); box(.3, .2, .4, MT({ color: '#222' }), bbx + FX * 1.4, EH + 6.7, bbz + dz); }
+  // approach: path with blue railings, white-globe lamps, yellow signpost, benches
+  const ax = ex + FX * 7;
+  for (const s of [-1, 1]) { const z = ez + s * 1.9; for (let i = 0; i <= 4; i++) { const x = ex + FX * (4 + i * 1.6); box(.07, 1, .07, frame, x, gy(x, z) + .5, z); } box(6.6, .07, .07, frame, ex + FX * 7.2, (gy(ex + FX * 4, z) + gy(ex + FX * 10.4, z)) / 2 + 1, z); }
+  for (const dz of [-12, 6]) { const x = ex + FX * 4, z = ez + dz, y0 = gy(x, z); box(.1, 4.2, .1, MT({ color: '#2b2b2b' }), x, y0 + 2.1, z); const gl = new THREE.Mesh(new THREE.SphereGeometry(.28, 14, 10), MT({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: .25 })); gl.position.set(x, y0 + 4.4, z); g.add(gl); }
+  { const x = ax, z = ez - 4.5, y0 = gy(x, z); box(.12, 3.6, .12, steel, x, y0 + 1.8, z); const sg = textTex(256, 96, (c, w, h) => { c.fillStyle = '#f2c200'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w - 40, 0); c.lineTo(w, h / 2); c.lineTo(w - 40, h); c.lineTo(0, h); c.fill(); c.fillStyle = '#1b1b1b'; c.font = '900 34px Inter, sans-serif'; c.fillText('КАБИНА', 22, 42); c.fillText('GONDOLA', 22, 80); }); const m = plane(sg, 1.7, .64, x, y0 + 3, z, FX * Math.PI / 2 + Math.PI / 2); m.material.side = THREE.DoubleSide; }
+  const wood = MT({ color: '#7a5030', roughness: .9 });
+  for (const dz of [-8, 9]) { const x = ex + FX * 3, z = ez + dz, y0 = gy(x, z); box(.5, .06, 1.8, wood, x, y0 + .46, z); box(.06, .45, 1.8, wood, x + FX * .25, y0 + .7, z); for (const e of [-.8, .8]) box(.45, .45, .06, MT({ color: '#2b2b2b' }), x, y0 + .22, z + e); }
+  g.userData = { bw };
+  return g;
+}
 function terminal(kind, label) {
   const big = kind === 'gondola', W = big ? 13 : 9, L = big ? 16 : 10, H = big ? 6.4 : 5.3;
   const g = new THREE.Group(), conc = concTex().clone(); conc.needsUpdate = true; conc.repeat.set(3, 2);
@@ -330,6 +393,7 @@ export function makeLifts(T, world, scene) {
     const terms = [];
     if (!drag) {
       for (const [i, sgn] of [[0, 1], [pts.length - 1, -1]]) {
+        if (k === 'gondola' && sgn > 0) { const p = pts[i], t = gondolaBase(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(dir.x, dir.z)); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: .35 }); continue; }
         if (k === 'gondola' && sgn < 0) { const p = pts[i], t = gondolaTop(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(-dir.x, -dir.z)); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: -.35 }); continue; }
         const t = terminal(k === 'gondola' ? 'gondola' : 'chair', k === 'markudjik_2' ? 'МАРКУДЖИК 2 · MARKUDJIK 2' : null), p = pts[i];
         t.position.set(p.x - dir.x * sgn * t.userData.L * .12, p.y - .6, p.z - dir.z * sgn * t.userData.L * .12);
@@ -445,7 +509,7 @@ export function makeBuildings(T, world, scene) {
   const n = world.nodes, put = (o, x, z, ry = 0) => { o.position.set(x, T.heightAt(x, z) - .4, z); o.rotation.y = ry; scene.add(o); return o; };
   const out = {};
   out.hut = put(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ', roof: '#b0412c' }), n.yastrebets_hut[0] + 10, n.yastrebets_hut[2] + 20, .2);
-  out.cafe = put(chalet(13, 10, 7, '#8a5a34', false, { sign: 'HOT COCOA ☕', shutter: '#8a2b1f' }), n.cocoa_spot[0] + 14, n.cocoa_spot[2] - 8, -.5);
+  out.cafe = put(chalet(13, 10, 7, '#8a5a34', false, { sign: 'HOT COCOA ☕', shutter: '#8a2b1f' }), n.cocoa_spot[0] + 19, n.cocoa_spot[2] - 13, -.5);
   out.spin = [];
   // on-mountain huts & shops: positions from OpenStreetMap where mapped, else next to the lift they serve (resort's own list)
   const L = world.lifts, clearAt = (x, z, r) => { for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * .7, r * .7], [-r * .7, r * .7], [r * .7, -r * .7], [-r * .7, -r * .7]]) if (T.sample(T.groom, x + dx, z + dz) > 20) return false; return true; };
@@ -492,7 +556,7 @@ export function makeBuildings(T, world, scene) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.4, 6), M('#ddd')); pole.position.set(t.position.x, 1.3, t.position.z); terrace.add(pole);
   }
   terrace.traverse(o => { if (o.isMesh) o.castShadow = true });
-  out.terrace = put(terrace, n.cocoa_spot[0] + 3, n.cocoa_spot[2] + 3, -.5);
+  out.terrace = put(terrace, n.cocoa_spot[0] + 8, n.cocoa_spot[2] - 2, -.5);
   return out;
 }
 

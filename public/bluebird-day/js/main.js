@@ -111,6 +111,7 @@ cv.addEventListener('pointerup', pup); cv.addEventListener('pointercancel', pup)
 const hold = (el, on) => { el.addEventListener('pointerdown', e => { e.preventDefault(); on(true); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => on(false)); };
 let bBrake = false, bJump = false, bJumpWas = false;
 hold($('bBrake'), v => bBrake = v); hold($('bJump'), v => bJump = v);
+let bSpin = false, bGrab = false; hold($('bSpin'), v => bSpin = v); hold($('bGrab'), v => bGrab = v);
 // pump forward (tap W / ↑ again and again, or the PUSH pad) to skate along when it gets flat or you stall
 let lastPush = 0;
 function pump() {
@@ -126,11 +127,12 @@ function readInput(dt) {
   let s = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
   if (drag) s += clamp(-(drag.x - drag.x0) / 80);
   if (tilt != null && !drag) s += clamp(-(tilt - tilt0) / 22);
+  if (bSpin && rider.S.air) s = s < -.2 ? -1 : 1;   // SPIN pad: spin (tilt the other way to spin the other way)
   input.steer = clamp(s);
   input.brake = !!(keys.ArrowDown || keys.KeyS || bBrake);
   input.tuck = !!(keys.ArrowUp || keys.KeyW);
   const charging = !!(keys.Space || bJump);
-  input.grab = charging && rider.S.air;
+  input.grab = (charging || bGrab) && rider.S.air;
   const dy = drag && drag.y != null ? drag.y - drag.y0 : 0;
   input.grabType = keys.ShiftLeft || keys.ShiftRight || dy > 45 ? 'method' : dy < -45 ? 'nose' : keys.ArrowUp || keys.KeyW ? 'nose' : keys.ArrowDown || keys.KeyS || bBrake ? 'tail' : 'indy';
   rider.S.charge = charging && !rider.S.air ? Math.min(1, rider.S.charge + dt * 1.6) : rider.S.air ? 0 : rider.S.charge * .8;
@@ -294,7 +296,7 @@ function checkLifts(S) {
   if (!S.air && S.wipe <= 0) { for (const l of rideable) { for (const b of l.load ? [l.load.p, l.load.entry] : [l.U.c[0]]) { const d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z); if (d < bd) { bd = d; best = l; } } } if (Math.hypot(S.pos.x - midSpot.p.x, S.pos.z - midSpot.p.z) < 20) best = gondolaMid; }
   if (best !== nearLift) { nearLift = best; const el = $('liftBtn'); el.style.display = best ? 'block' : 'none'; if (best) el.innerHTML = `Ride ${best.name} ↑<small>${MOBILE ? 'tap to get on' : 'press E to get on'}</small>`; }
 }
-$('liftBtn').onclick = () => { if (nearLift && mode === 'ride') rideLift(nearLift); };
+$('liftBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (nearLift && mode === 'ride') rideLift(nearLift); });
 function rideLift(l) {
   if (l.mid) { blip(660, .12, 'triangle', .12); rideUp(route, true); return; }
   const d0 = l.load ? l.load.d : 3;
@@ -398,12 +400,13 @@ function exitView(quiet) {
 function updViewBtn(force) {
   const S = rider.S, sp = S.vel.length(); let near = null;
   view.still = !S.air && sp < 1.2 ? (view.still || 0) + (force ? 0 : 1 / 60) : 0;
-  if (mode === 'ride' && !view.on && !S.air && sp < 5 && !nearLift) { for (const v of VIEWS) if (Math.hypot(S.pos.x - v.p.x, S.pos.z - v.p.z) < 28) near = v; if (!near && (view.still > 1.2 || (input.brake && sp < 4))) near = LOOK; }
+  if (mode === 'ride' && !view.on && !S.air && sp < 5 && !nearLift) { for (const v of VIEWS) if (Math.hypot(S.pos.x - v.p.x, S.pos.z - v.p.z) < 28) near = v; if (!near && (view.still > 1.2 || (input.brake && sp < 4))) { near = LOOK; view.stickT = performance.now(); }
+    if (!near && performance.now() - (view.stickT || 0) < 3000 && sp < 6) near = LOOK; }   // stays a moment after you let go of BRAKE, so you can tap it
   if (near === view.near && !force) return; view.near = near;
   const el = $('viewBtn'); el.style.display = view.on || near ? 'block' : 'none';
   el.innerHTML = view.on ? `Strap in & ride<small>${MOBILE ? 'tap' : 'press V'}</small>` : `${MOBILE ? '👀 Look around' : 'Take in the view'}<small>${MOBILE ? 'step off the board' : 'press V to step off the board'}</small>`;
 }
-$('viewBtn').onclick = () => { if (mode !== 'ride' || paused) return; view.on ? exitView() : tryView(); };
+$('viewBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode !== 'ride' || paused) return; view.on ? exitView() : tryView(); });
 function tryView() { const S = rider.S; if (nearLift || S.wipe > 0) return; if (S.air || S.vel.length() > 8) { toast('Slow down to step off and look around', 1400); return; } enterView(); }
 let vdrag = null;
 cv.addEventListener('pointerdown', e => { if (view.on) vdrag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
@@ -470,7 +473,8 @@ function frame() {
     acc += dt; while (acc > 1 / 120) { rider.step(1 / 120, T, input, trees); acc -= 1 / 120; }
     rider.sync(dt, T); rider.pose(dt, input);
     const S = rider.S, sp = S.vel.length();
-    kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;   // real kilometres (the map is at half scale)
+    kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;
+    if (MOBILE && document.body.classList.contains('air') !== !!S.air) document.body.classList.toggle('air', !!S.air);   // real kilometres (the map is at half scale)
     if ((T0 * 4 | 0) !== ((T0 - dt) * 4 | 0)) showKm();
     if (!started && S.pos.distanceTo(startPos(route).p) > 12) { started = true; }
     if (started) runT += dt;
@@ -497,7 +501,7 @@ function frame() {
     for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); if (f.trail) { const sp0 = S.vel.length(); S.vel.addScaledVector(v, Math.max(0, Math.min(3 / 3.6, 36 / 3.6 - sp0)));   /* +3 km/h each, up to 36 km/h */ S.boost = Math.max(S.boost, 1.6); } else { S.vel.addScaledVector(v, 5 / 3.6); S.boost = 3.2; showTrick('+5 km/h', 'golden flake boost'); } $('spd').parentElement.classList.remove('boost'); void $('spd').offsetWidth; $('spd').parentElement.classList.add('boost'); } }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
-    if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg ? ' · ' + r.name_bg : ''); toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }
+    if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg && innerWidth > 560 ? ' · ' + r.name_bg : '');   /* phones: English name only, so it fits */ toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }
     if (S.onPiste) offT = 0; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
     // finish
     if (Math.hypot(S.pos.x - finish.x, S.pos.z - finish.z) < 36 && started) finishRun();

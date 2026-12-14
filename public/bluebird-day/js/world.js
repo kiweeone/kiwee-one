@@ -792,8 +792,8 @@ export function makePisteStuff(T, world, scene) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); g.translate(64, 64);
     const gr = g.createRadialGradient(0, 0, 6, 0, 0, 62); gr.addColorStop(0, 'rgba(255,170,0,.55)'); gr.addColorStop(.55, 'rgba(255,120,0,.22)'); gr.addColorStop(1, 'rgba(255,110,0,0)'); g.fillStyle = gr; g.fillRect(-64, -64, 128, 128);
     g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const [col, lw] of [['#5a3200', 13], ['#ffc400', 7], ['#fff2a8', 2.5]]) { g.strokeStyle = col; g.lineWidth = lw; g.save(); for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -44); g.moveTo(0, -26); g.lineTo(-11, -37); g.moveTo(0, -26); g.lineTo(11, -37); g.stroke(); } g.restore(); }
-    g.fillStyle = '#5a3200'; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.fill();
+    for (const [col, lw] of [['#ffb300', 10], ['#ffd23a', 6], ['#fff2a8', 2.5]]) { g.strokeStyle = col; g.lineWidth = lw; g.save(); for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -44); g.moveTo(0, -26); g.lineTo(-11, -37); g.moveTo(0, -26); g.lineTo(11, -37); g.stroke(); } g.restore(); }
+    g.fillStyle = '#ffb300'; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); g.fillStyle = '#ffe680'; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.fill();
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const flakes = []; const R = rnd(5); const fmat = new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false });
   for (const r of world.runs) {

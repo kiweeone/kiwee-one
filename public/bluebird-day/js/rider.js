@@ -127,8 +127,11 @@ export async function makeRider(base, scene) {
         arm('Right', sh.clone().addScaledVector(Z, .35).addScaledVector(Y, .1).addScaledVector(X, .2), sh.clone().addScaledVector(Y, -.6).addScaledVector(X, -.4));
       }
     } else {
-      arm('Right', sh.clone().addScaledVector(Z, (.42 + S.tuck * -.2) * sw).addScaledVector(Y, -.3 + flap + S.edge * -.12).addScaledVector(X, .12 + S.edge * .1), sh.clone().addScaledVector(Y, -.6).addScaledVector(X, -.4));
-      arm('Left', sl.clone().addScaledVector(Z, -.3 * sw).addScaledVector(Y, -.44 + flap).addScaledVector(X, .14 - S.edge * .12), sl.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5));
+      // the arm on the nose side leads, the other trails by the hip. Riding switch the nose is on her left, so the
+      // LEFT arm leads – each hand stays on its own side of the body (no arms crossed in an X)
+      const lead = sw > 0 ? 'Right' : 'Left', trail = sw > 0 ? 'Left' : 'Right', ls = sw > 0 ? sh : sl, ts = sw > 0 ? sl : sh, Zn = Z.clone().multiplyScalar(sw);
+      arm(lead, ls.clone().addScaledVector(Zn, .42 - S.tuck * .2).addScaledVector(Y, -.3 + flap + S.edge * -.12).addScaledVector(X, .12 + S.edge * .1), ls.clone().addScaledVector(Y, -.6).addScaledVector(X, -.4));
+      arm(trail, ts.clone().addScaledVector(Zn, -.3).addScaledVector(Y, -.44 + flap).addScaledVector(X, .14 - S.edge * .12), ts.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5));
     }
     // head: look along travel
     const want = K === 'stand' ? clamp(S.lookAt || 0, -.55, .55) : K === 'wave' || K === 'sit' ? .1 * Math.sin(S.waveT * .6) : S.switch ? clamp(.95 + S.edge * .25, .5, 1.2) : clamp(-.95 + S.edge * .25, -1.2, -.5);

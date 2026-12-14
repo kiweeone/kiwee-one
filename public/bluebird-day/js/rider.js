@@ -69,7 +69,7 @@ export async function makeRider(base, scene) {
     if (K === 'cocoa') { poseCocoa(); return; }
     S.waveT = (S.waveT || 0) + dt;
     // crouch: lower hips (armature units are cm)
-    const cr = K === 'sit' ? .44 : K === 'wave' ? .03 : K === 'stand' ? .015 : .045 + S.crouch * .07 + Math.abs(S.edge) * .055 + S.charge * .1 + S.tuck * .1 + S.grab * .14 + (S.air ? .02 : 0);
+    const cr = K === 'sit' ? .44 : K === 'wave' ? .03 : K === 'stand' ? .015 : .045 + S.crouch * .07 + Math.abs(S.edge) * .055 + S.charge * .1 + S.tuck * .1 + S.grab * .14 + (S.air ? .02 : 0) + (S.pushT > 0 ? Math.sin(S.pushT / .28 * Math.PI) * .09 : 0);
     B.Hips.position.y = hipY - cr * 100;
     B.Hips.position.x += S.edge * 6;      // hips toward the turn
     root.updateMatrixWorld(true);
@@ -195,6 +195,7 @@ export async function makeRider(base, scene) {
         // snow friction + air drag
         const mu = S.onPiste ? .032 : .09;
         const loss = (mu * G * n.y + (S.tuck > .5 ? .0028 : .0042) * nv * nv) * dt;
+        if (S.pushT > 0) S.pushT -= dt;
         if (S.boost > 0) { S.boost -= dt; const k2 = Math.min(1, S.boost); nv += .25 * dt * k2 - loss * (1 - k2) * .6 - loss * .4; } else nv -= loss;
         S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, S.boost > 0 ? 30 : 27)));
       }

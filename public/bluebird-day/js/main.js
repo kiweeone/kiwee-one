@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, cabinGeo, chairBody } from './world.js';
-import { makePeakPin, makePatrol, makeBear, makeHeart } from './extras.js';
+import { makePeakPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeNPCs, makeCrowd, makeDiners } from './npc.js';
 
@@ -75,7 +75,7 @@ const pTex = (() => { const c = document.createElement('canvas'); c.width = c.he
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .32, map: pTex, transparent: true, depthWrite: false, opacity: .9 })); pts.frustumCulled = false; scene.add(pts);
 let pi = 0;
 const patrol = makePatrol(T, world, scene, (p, v, n, s) => emit(p, v, n, s));
-const bear = makeBear(T, world, scene), heart = makeHeart(T, world, scene);
+const bear = makeBear(T, world, scene), heart = makeHeart(T, world, scene), squirrels = makeSquirrels(T, world, scene);
 function emit(p, v, n, spread) { for (let k = 0; k < n; k++) { const i = pi++ % NP; pPos[i * 3] = p.x + (Math.random() - .5) * .4; pPos[i * 3 + 1] = p.y + .05; pPos[i * 3 + 2] = p.z + (Math.random() - .5) * .4; pVel[i * 3] = v.x + (Math.random() - .5) * spread; pVel[i * 3 + 1] = v.y + Math.random() * spread; pVel[i * 3 + 2] = v.z + (Math.random() - .5) * spread; pLife[i] = .5 + Math.random() * .5; } }
 function updSpray(dt) { for (let i = 0; i < NP; i++) if (pLife[i] > 0) { pLife[i] -= dt; pVel[i * 3 + 1] -= 6 * dt; pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt; if (pLife[i] <= 0) pPos[i * 3 + 1] = -1e4; } pGeo.attributes.position.needsUpdate = true; }
 
@@ -110,6 +110,17 @@ cv.addEventListener('pointerup', pup); cv.addEventListener('pointercancel', pup)
 const hold = (el, on) => { el.addEventListener('pointerdown', e => { e.preventDefault(); on(true); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => on(false)); };
 let bBrake = false, bJump = false, bJumpWas = false;
 hold($('bBrake'), v => bBrake = v); hold($('bJump'), v => bJump = v);
+// pump forward (tap W / ↑ again and again, or the PUSH pad) to skate along when it gets flat or you stall
+let lastPush = 0;
+function pump() {
+  if (mode !== 'ride' || paused || view.on || photoOpen) return; const S = rider.S, sp = Math.hypot(S.vel.x, S.vel.z), now = performance.now();
+  if (S.air || S.wipe > 0 || now - lastPush < 140 || sp > 30 / 3.6) return; lastPush = now;
+  const v = sp > .5 ? new THREE.Vector3(S.vel.x, 0, S.vel.z).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h));
+  S.vel.addScaledVector(v, Math.min(1.1, 30 / 3.6 - sp)); S.pushT = .28; blip(300 + sp * 20, .05, 'triangle', .05);
+  const b = $('bPush'); b.classList.add('hot'); setTimeout(() => b.classList.remove('hot'), 90);
+}
+addEventListener('keydown', e => { if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat) pump(); });
+$('bPush').addEventListener('pointerdown', e => { e.preventDefault(); pump(); });
 function readInput(dt) {
   let s = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
   if (drag) s += clamp(-(drag.x - drag.x0) / 80);
@@ -140,7 +151,7 @@ function resetRun(which) {
   rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false;
   for (const f of furniture.flakes) { f.got = false; f.s.visible = true; }
   flakes = 0; topSpeed = 0; bigAir = 0; wipes = 0; runT = 0; started = false; lastRun = -1; trickPts = 0; bestTrick = ''; guide.idx = -1;
-  trees.update(s.p.x, s.p.z, true); camSnap = true; bear.reset(); heart.reset(); if (view.on) exitView(true);
+  trees.update(s.p.x, s.p.z, true); camSnap = true; bear.reset(); heart.reset(); squirrels.reset(); if (view.on) exitView(true);
 }
 function showTrick(t, sub) { const el = $('trick'); el.innerHTML = `${t}<small>${sub}</small>`; el.classList.add('on'); clearTimeout(showTrick.h); showTrick.h = setTimeout(() => el.classList.remove('on'), 1700); }
 function toast(html, ms = 1800) { const t = $('toast'); t.innerHTML = html; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms); }
@@ -156,7 +167,12 @@ const guide = { idx: -1, run: null, flash: 0, meshes: [] };
 }
 function updateGuide(dt, S) {
   const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
-  if (rid >= 0 && runs[rid] !== guide.run) { guide.run = runs[rid]; guide.idx = -1; guide.flash = 2.5; }
+  const spd = Math.hypot(S.vel.x, S.vel.z);
+  if (rid >= 0 && runs[rid] !== guide.run) {        // don't switch to a run that heads back the way she came (crossings, junctions)
+    const c = runs[rid]; let ci = 0, cd = 1e9; for (let i = 0; i < c.pts.length; i++) { const d = (c.pts[i][0] - S.pos.x) ** 2 + (c.pts[i][2] - S.pos.z) ** 2; if (d < cd) { cd = d; ci = i; } }
+    const a = c.pts[Math.max(0, ci - 1)], b = c.pts[Math.min(c.pts.length - 1, ci + 1)], dot = ((b[0] - a[0]) * S.vel.x + (b[2] - a[2]) * S.vel.z) / ((Math.hypot(b[0] - a[0], b[2] - a[2]) || 1) * (spd || 1));
+    if (spd < 2 || dot > -.25 || !guide.run) { guide.run = c; guide.idx = -1; guide.flash = 2.5; }
+  }
   const r = guide.run; if (!r) return;
   let bi = 0, bd = 1e9; const i0 = guide.idx < 0 ? 0 : Math.max(0, guide.idx - 6), i1 = guide.idx < 0 ? r.pts.length : Math.min(r.pts.length, guide.idx + 12);
   for (let i = i0; i < i1; i++) { const p = r.pts[i], d = (p[0] - S.pos.x) ** 2 + (p[2] - S.pos.z) ** 2; if (d < bd) { bd = d; bi = i; } }
@@ -170,7 +186,8 @@ function updateGuide(dt, S) {
     const end = j >= r.pts.length - 2 && k > 0;
     mesh.position.set(p[0], T.heightAt(p[0], p[2]) + .12, p[2]); mesh.rotation.set(0, Math.atan2(q[0] - p[0], q[2] - p[2]) + Math.PI, 0); mesh.scale.setScalar(1.7);
     const pulse = .75 + .25 * Math.sin(T0 * 5 - k * .9);
-    mesh.material.color.copy(col); mesh.material.opacity = end ? 0 : Math.min(.85, need * .85 + .14) * pulse;
+    const back = spd > 2 && ((q[0] - p[0]) * S.vel.x + (q[2] - p[2]) * S.vel.z) / ((Math.hypot(q[0] - p[0], q[2] - p[2]) || 1) * spd) < -.3;   // never show an arrow pointing back at her
+    mesh.material.color.copy(col); mesh.material.opacity = end || back ? 0 : Math.min(.85, need * .85 + .14) * pulse;
   });
 }
 // ---------- minimap ----------
@@ -437,7 +454,7 @@ function frame() {
     const spray = (Math.abs(S.edge) * .8 + S.brake * 1.6) * Math.min(1, sp / 10);
     if (!S.air && sp > 3 && Math.random() < spray) { const back = new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)).multiplyScalar(-.6), side = new THREE.Vector3(Math.cos(S.h), 0, -Math.sin(S.h)).multiplyScalar(-Math.sign(S.edge || -1) * .3); emit(S.pos.clone().add(back).add(side), S.vel.clone().multiplyScalar(.25).add(side.multiplyScalar(6)).setY(1.2), 3 + Math.round(spray * 4), 1.5); }
     // flakes
-    for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); S.vel.addScaledVector(v, 5 / 3.6); S.boost = 3.2; showTrick('+5 km/h', 'golden flake boost'); $('spd').parentElement.classList.remove('boost'); void $('spd').offsetWidth; $('spd').parentElement.classList.add('boost'); } }
+    for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); if (f.trail) { const sp0 = S.vel.length(); S.vel.addScaledVector(v, Math.max(0, Math.min(3 / 3.6, 36 / 3.6 - sp0)));   /* +3 km/h each, up to 36 km/h */ S.boost = Math.max(S.boost, 1.6); } else { S.vel.addScaledVector(v, 5 / 3.6); S.boost = 3.2; showTrick('+5 km/h', 'golden flake boost'); } $('spd').parentElement.classList.remove('boost'); void $('spd').offsetWidth; $('spd').parentElement.classList.add('boost'); } }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
     if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg ? ' · ' + r.name_bg : ''); toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }
@@ -453,6 +470,7 @@ function frame() {
       if (pr.dist < 2.2 && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
     }
     // the bear on the Musala pathway, the hidden birthday heart on Yastrebets 1
+    squirrels.update(dt, T0, S, rid >= 0 ? runs[rid].key : null);
     const br = bear.update(dt, T0, S, rid >= 0 && runs[rid]?.id === 'musala_pathway');
     if (br === 'spawn') { toast('🐻 A big brown bear is crossing the path ahead – give it room!', 2800); blip(110, .5, 'sawtooth', .08); }
     else if (br === 'bump' && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
@@ -537,5 +555,5 @@ function sim(sec, ids, shotEvery = 0) {
   sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos);
   return { t: +t.toFixed(1), log, wipes: rider.S.events.filter(e => e === 'wipe').length, end: [rider.S.pos.x, rider.S.pos.z].map(Math.round), finish: Math.round(Math.hypot(rider.S.pos.x - finish.x, rider.S.pos.z - finish.z)) };
 }
-window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto };
+window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto, squirrels };
 requestAnimationFrame(frame);

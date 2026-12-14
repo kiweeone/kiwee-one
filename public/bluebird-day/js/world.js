@@ -788,7 +788,13 @@ export function makePisteStuff(T, world, scene) {
     kickers.push({ x: cx, z: cz, ux, uz });
   }
   // collectible snowflakes ✻ along runs
-  const flakeTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); g.translate(64, 64); const gr = g.createRadialGradient(0, 0, 4, 0, 0, 62); gr.addColorStop(0, 'rgba(255,240,170,.95)'); gr.addColorStop(.35, 'rgba(255,210,90,.45)'); gr.addColorStop(1, 'rgba(255,200,80,0)'); g.fillStyle = gr; g.fillRect(-64, -64, 128, 128); g.strokeStyle = '#fff6d6'; g.lineWidth = 6; g.lineCap = 'round'; for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -40); g.moveTo(0, -24); g.lineTo(-10, -34); g.moveTo(0, -24); g.lineTo(10, -34); g.stroke(); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const flakeTex = (() => {      // deep gold flake with a dark outline and a warm halo, so it reads against bright snow
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); g.translate(64, 64);
+    const gr = g.createRadialGradient(0, 0, 6, 0, 0, 62); gr.addColorStop(0, 'rgba(255,170,0,.55)'); gr.addColorStop(.55, 'rgba(255,120,0,.22)'); gr.addColorStop(1, 'rgba(255,110,0,0)'); g.fillStyle = gr; g.fillRect(-64, -64, 128, 128);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [col, lw] of [['#5a3200', 13], ['#ffc400', 7], ['#fff2a8', 2.5]]) { g.strokeStyle = col; g.lineWidth = lw; g.save(); for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -44); g.moveTo(0, -26); g.lineTo(-11, -37); g.moveTo(0, -26); g.lineTo(11, -37); g.stroke(); } g.restore(); }
+    g.fillStyle = '#5a3200'; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.fill();
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const flakes = []; const R = rnd(5); const fmat = new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false });
   for (const r of world.runs) {
     if (r.link && r.w < 14) continue; const every = r.key === 'musala_pathway' ? 34 : 26;
@@ -796,6 +802,22 @@ export function makePisteStuff(T, world, scene) {
       const a = r.pts[i - 1], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), o = (R() - .5) * r.w * 1.1;
       const x = r.pts[i][0] - dz / L * o, z = r.pts[i][2] + dx / L * o, s = new THREE.Sprite(fmat); s.scale.set(1.5, 1.5, 1);
       s.position.set(x, T.heightAt(x, z) + 1.3, z); scene.add(s); flakes.push({ s, x, z, got: false, ph: R() * 6 });
+    }
+  }
+  // trails of flakes over the flat stretches, to keep you rolling
+  for (const r of world.runs) {
+    const P = r.pts; let s0 = -1;
+    const grade = i => { const a = P[Math.max(0, i - 3)], b = P[Math.min(P.length - 1, i + 3)]; return (a[1] - b[1]) / (Math.hypot(b[0] - a[0], b[2] - a[2]) || 1); };
+    for (let i = 0; i <= P.length; i++) {
+      const flat = i < P.length && grade(i) < .045;
+      if (flat && s0 < 0) s0 = i;
+      if (!flat && s0 >= 0) {
+        let len = 0; for (let k = s0 + 1; k < i; k++) len += Math.hypot(P[k][0] - P[k - 1][0], P[k][2] - P[k - 1][2]);
+        if (len > 30) { let acc = 6; for (let k = s0 + 1; k < i; k++) { acc += Math.hypot(P[k][0] - P[k - 1][0], P[k][2] - P[k - 1][2]); if (acc >= 7) { acc = 0;
+          const x = P[k][0], z = P[k][2]; if (flakes.some(f => (f.x - x) ** 2 + (f.z - z) ** 2 < 9)) continue;
+          const s = new THREE.Sprite(fmat); s.scale.set(1.6, 1.6, 1); s.position.set(x, T.heightAt(x, z) + 1.1, z); scene.add(s); flakes.push({ s, x, z, got: false, ph: k * .7, trail: true }); } } }
+        s0 = -1;
+      }
     }
   }
   return { kickers, flakes };

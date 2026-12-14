@@ -227,3 +227,54 @@ export function makeHeart(T, world, scene) {
     }
   };
 }
+
+// ---------- red squirrels hopping across the Musala pathway and Yastrebets 1 (harmless, just for fun) ----------
+function squirrelModel() {
+  const g = new THREE.Group(), vs = .03, hash = (x, y, z) => { const h = Math.sin(x * 157.3 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+  const fur = (x, y, z) => ['#b4521e', '#c2622a', '#a3481a'][(hash(x, y, z) * 3) | 0], E = (cx, cy, cz, rx, ry, rz) => (x, y, z) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1;
+  const body = E(0, .13, 0, .075, .085, .14), head = E(0, .22, .14, .065, .06, .07);
+  g.add(voxels((x, y, z) => body(x, y, z) || head(x, y, z) || (Math.abs(Math.abs(x) - .04) < .016 && y > .26 && y < .32 && Math.abs(z - .13) < .016),
+    [-.1, .1, 0, .34, -.16, .22], vs, (x, y, z) => z > .19 && y > .2 && y < .24 && Math.abs(Math.abs(x) - .035) < .015 ? '#111' : z > .205 && y < .22 ? '#2a1a10' : (y < .1 || (z > .05 && y < .18)) && Math.abs(x) < .05 ? '#f1dfc2' : fur(x, y, z)));
+  const tail = new THREE.Group(); tail.position.set(0, .12, -.12); g.add(tail);
+  const curve = t => [0, Math.sin(t * 2.2) * .26 + t * .1, -.05 - Math.sin(t * 1.6) * .12 + t * t * .1];          // bushy tail curling up over the back
+  tail.add(voxels((x, y, z) => { for (let t = 0; t <= 1.0001; t += .08) { const [cx, cy, cz] = curve(t), r = .05 + Math.sin(t * Math.PI) * .035; if ((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < r * r) return true; } return false; },
+    [-.1, .1, -.05, .4, -.25, .12], vs, (x, y, z) => fur(x, y, z)));
+  const feet = []; for (const [x, z] of [[-.05, .08], [.05, .08], [-.05, -.08], [.05, -.08]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(.035, .06, .06), M('#8a3a14', .9)); f.position.set(x, .03, z); g.add(f); feet.push(f); }
+  g.userData = { tail, feet }; g.scale.setScalar(1.7); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+export function makeSquirrels(T, world, scene) {
+  const R = rnd(4242), list = [];
+  const spotsOn = (ids, n) => {
+    const r = world.runs.filter(q => ids.includes(q.id)); const pts = []; r.forEach(q => q.pts.forEach((p, i) => pts.push({ q, i })));
+    const forest = pts.filter(({ q, i }) => T.sample(T.dens, q.pts[i][0], q.pts[i][2]) > 60 && i > 2 && i < q.pts.length - 3);
+    const pick = forest.length >= n ? forest : pts; const out = [];
+    for (let k = 0; k < n; k++) out.push(pick[Math.floor((k + .5) / n * pick.length)]); return out;
+  };
+  for (const s of [...spotsOn(['musala_pathway'], 3), ...spotsOn(['yastrebets_1', 'yastrebets_1_mid', 'yastrebets_1_lower'], 4)]) {
+    if (!s) continue; const { q, i } = s, a = q.pts[i - 1], b = q.pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1;
+    const across = new THREE.Vector3(-dz / L, 0, dx / L).multiplyScalar(R() < .5 ? 1 : -1), c = new THREE.Vector3(q.pts[i][0], 0, q.pts[i][2]);
+    const m = squirrelModel(); m.visible = false; scene.add(m);
+    list.push({ m, c, across, run: q, S0: -(q.w + 5), S1: q.w + 4, s: 0, ph: 'wait', t: 0 });
+  }
+  return {
+    list,
+    reset() { for (const o of list) { o.ph = 'wait'; o.m.visible = false; } },
+    update(dt, t, S, runKey) {
+      for (const o of list) {
+        const toC = Math.hypot(S.pos.x - o.c.x, S.pos.z - o.c.z);
+        if (o.ph === 'wait') { if (runKey === o.run.key && toC < 70 && toC > 14) { o.ph = 'hop'; o.s = o.S0; o.t = 0; o.m.visible = true; } else continue; }
+        o.t += dt;
+        if (o.ph === 'hop') { o.s += 4.2 * dt; if (o.s >= o.S1) { o.ph = 'sit'; o.t = 0; } }
+        else if (o.ph === 'sit' && o.t > 3.5) { o.ph = 'away'; o.t = 0; }
+        else if (o.ph === 'away') { o.s += 3.5 * dt; if (o.t > 1.6) { o.ph = 'done'; o.m.visible = false; } }
+        if (o.ph === 'done') continue;
+        const p = o.c.clone().addScaledVector(o.across, o.s), moving = o.ph !== 'sit', hop = moving ? Math.abs(Math.sin(o.t * 9)) : 0;
+        o.m.position.set(p.x, T.heightAt(p.x, p.z) + hop * .45, p.z);
+        o.m.rotation.y = moving ? Math.atan2(o.across.x, o.across.z) : Math.atan2(S.pos.x - p.x, S.pos.z - p.z);
+        o.m.rotation.x = moving ? -Math.cos(o.t * 9) * Math.sign(Math.sin(o.t * 9)) * .25 : -.35;          // nose up when it sits and watches
+        o.m.userData.tail.rotation.x = Math.sin(t * (moving ? 12 : 3)) * (moving ? .25 : .08);
+      }
+    }
+  };
+}

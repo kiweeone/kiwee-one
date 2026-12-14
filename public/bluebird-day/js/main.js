@@ -209,7 +209,10 @@ function drawMiniBase() {
   const sx = X(N.start_gondola_top[0]), sz = Z(N.start_gondola_top[2]); g.fillStyle = '#C8F169'; g.beginPath(); g.arc(sx, sz, 5 * dpr, 0, 7); g.fill(); g.stroke();
   MB.X = X; MB.Z = Z; MB.dpr = dpr;
 }
+document.body.classList.toggle('touch', MOBILE);
 drawMiniBase(); addEventListener('resize', () => setTimeout(drawMiniBase, 50));
+// tap the map to open it big, tap again (or anywhere on it) to close
+$('mini').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); document.body.classList.toggle('mapbig', $('mini').classList.toggle('big')); requestAnimationFrame(() => { drawMiniBase(); drawMini(); }); setTimeout(() => { drawMiniBase(); drawMini(); }, 300); });
 function drawMini() {
   const g = mg; g.clearRect(0, 0, mm.width, mm.height); g.drawImage(mmBase, 0, 0);
   const x = MB.X(rider.S.pos.x), z = MB.Z(rider.S.pos.z);
@@ -395,7 +398,7 @@ function exitView(quiet) {
 function updViewBtn(force) {
   const S = rider.S, sp = S.vel.length(); let near = null;
   view.still = !S.air && sp < 1.2 ? (view.still || 0) + (force ? 0 : 1 / 60) : 0;
-  if (mode === 'ride' && !view.on && !S.air && sp < 5 && !nearLift) { for (const v of VIEWS) if (Math.hypot(S.pos.x - v.p.x, S.pos.z - v.p.z) < 28) near = v; if (!near && view.still > 1.2) near = LOOK; }
+  if (mode === 'ride' && !view.on && !S.air && sp < 5 && !nearLift) { for (const v of VIEWS) if (Math.hypot(S.pos.x - v.p.x, S.pos.z - v.p.z) < 28) near = v; if (!near && (view.still > 1.2 || (input.brake && sp < 4))) near = LOOK; }
   if (near === view.near && !force) return; view.near = near;
   const el = $('viewBtn'); el.style.display = view.on || near ? 'block' : 'none';
   el.innerHTML = view.on ? `Strap in & ride<small>${MOBILE ? 'tap' : 'press V'}</small>` : `Take in the view<small>${MOBILE ? 'tap to step off the board' : 'press V to step off the board'}</small>`;

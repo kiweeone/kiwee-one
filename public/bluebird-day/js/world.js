@@ -651,13 +651,21 @@ export function makePisteStuff(T, world, scene) {
   const poles = [], pm = new THREE.Matrix4(), q = new THREE.Quaternion();
   const poleGeo = mergeGeometries([colorGeo(new THREE.CylinderGeometry(.06, .07, 2.4, 6).translate(0, 1.2, 0), '#f4f4f4').toNonIndexed(), colorGeo(new THREE.CylinderGeometry(.075, .075, .9, 6).translate(0, 2.05, 0), '#ffffff').toNonIndexed(), colorGeo(new THREE.CylinderGeometry(.32, .32, .06, 18).rotateX(Math.PI / 2).translate(0, 2.65, 0), '#ffffff').toNonIndexed()]);
   const byColor = {};
+  // no poles inside another run's piste (where runs merge), and never two poles closer than ~14 m
+  const placed = new Map(), cellK = (x, z) => ((x / 14) | 0) + ',' + ((z / 14) | 0);
+  const markerOk = (r, x, z) => {
+    for (const o of world.runs) { if (o === r || (o.link && o.w < 14)) continue; const lim = (o.w * 1.08) ** 2; for (let i = 0; i < o.pts.length; i += 2) { const q = o.pts[i]; if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < lim) return false; } }
+    const ci = (x / 14) | 0, cj = (z / 14) | 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of placed.get((ci + a) + ',' + (cj + b)) || []) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 14 * 14) return false;
+    const k = cellK(x, z); (placed.get(k) || placed.set(k, []).get(k)).push([x, z]); return true;
+  };
   for (const r of world.runs) {
     if (r.link && r.w < 14) continue;
     const pts = r.pts; let acc = 0;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[2] - a[2]); acc += d; if (acc < 26) continue; acc = 0;
       const nx = -(b[2] - a[2]) / d, nz = (b[0] - a[0]) / d;
-      for (const s of [-1, 1]) { const x = b[0] + nx * s * (r.w * 1.02 + 1.5), z = b[2] + nz * s * (r.w * 1.02 + 1.5), v = new THREE.Vector3(x, T.heightAt(x, z) - .15, z); v.ry = Math.atan2(b[0] - a[0], b[2] - a[2]); (byColor[r.color] ||= []).push(v); }
+      for (const s of [-1, 1]) { const x = b[0] + nx * s * (r.w * 1.02 + 1.5), z = b[2] + nz * s * (r.w * 1.02 + 1.5); if (!markerOk(r, x, z)) continue; const v = new THREE.Vector3(x, T.heightAt(x, z) - .15, z); v.ry = Math.atan2(b[0] - a[0], b[2] - a[2]); (byColor[r.color] ||= []).push(v); }
     }
   }
   for (const [c, list] of Object.entries(byColor)) {

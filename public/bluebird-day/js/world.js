@@ -382,12 +382,13 @@ function redNet(T, scene, a, b, h = 1.25) {     // a run of red safety netting b
 }
 function expressDressing(T, scene, l) {
   const lp = l.load.p, dir = l.dir, side = l.side, sg = l.load.sg, P = (a, s) => new THREE.Vector3(lp.x + dir.x * a + side.x * s, 0, lp.z + dir.z * a + side.z * s);
-  // nets: the far side of the lanes, plus a funnel on the arrival side that stays clear of the way in
-  redNet(T, scene, P(-16, -sg * 6.5), P(3, -sg * 6.5)); redNet(T, scene, P(3, -sg * 6.5), P(6, -sg * 9));
-  redNet(T, scene, P(-16, sg * 6), P(-6, sg * 5));
-  redNet(T, scene, P(-16, -sg * 6.5), P(-16, sg * 6));
-  // two snow-capped notice boards outside the nets
-  for (const [a, s] of [[-2, -sg * 9.5], [1.5, -sg * 9.8]]) { const hb = snowRoofHut(2.4, 1.1, 2.1), q = P(a, s); hb.position.set(q.x, T.heightAt(q.x, q.z) - .1, q.z); hb.rotation.y = Math.atan2(side.x * sg, side.z * sg); scene.add(hb); }
+  // queue corral under the up-line: open at the plaza end (the entrance, with flared wings), leading to the boarding spot
+  // where the chairs swing round the bullwheel and scoop you up from behind. side*s: 0 = up cable, -4.4 = down cable.
+  const sd = 1;
+  redNet(T, scene, P(-18, 3.2 * sd), P(1.5, 3.2 * sd)); redNet(T, scene, P(-18, 3.2 * sd), P(-22, 6.8 * sd));
+  redNet(T, scene, P(-18, -1.8 * sd), P(-2.5, -1.8 * sd)); redNet(T, scene, P(-18, -1.8 * sd), P(-22, -5.4 * sd));
+  // two snow-capped notice boards beside the corral
+  for (const [a, s] of [[-9, 6.4], [-13, 6.6]]) { const hb = snowRoofHut(2.4, 1.1, 2.1), q = P(a, s); hb.position.set(q.x, T.heightAt(q.x, q.z) - .1, q.z); hb.rotation.y = Math.atan2(-side.x, -side.z); scene.add(hb); }
 }
 function woodKiosk() {     // brown timber ticket kiosk with a window band and a flat snowy roof
   const g = new THREE.Group(), wood = MT({ color: '#9a5a2c', roughness: .8 }), dk = MT({ color: '#5e3418', roughness: .8 }), glass = MT({ color: '#20303f', roughness: .1, metalness: .5 }), snow = MT({ color: '#fbfcfe', roughness: .95 });
@@ -500,7 +501,7 @@ export function makeLifts(T, world, scene) {
     // loading spot: painted circle on the snow where you wait for the chair / J-bar
     let load = null;
     if (k !== 'gondola' && k !== 'markudjik_carpet') {
-      const dl = drag ? 3 : 10, lp = new THREE.Vector3(); (() => { let acc = 0; for (let i = 1; i < upL.length; i++) { const sd = upL[i].distanceTo(upL[i - 1]); if (acc + sd >= dl) { lp.copy(upL[i - 1]).lerp(upL[i], (dl - acc) / sd); return; } acc += sd; } })();
+      const dl = 3, lp = new THREE.Vector3(); (() => { let acc = 0; for (let i = 1; i < upL.length; i++) { const sd = upL[i].distanceTo(upL[i - 1]); if (acc + sd >= dl) { lp.copy(upL[i - 1]).lerp(upL[i], (dl - acc) / sd); return; } acc += sd; } })();
       lp.y = T.heightAt(lp.x, lp.z);
       const ring = new THREE.Group();
       const disc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40), new THREE.MeshBasicMaterial({ color: '#C8F169', transparent: true, opacity: .35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
@@ -588,8 +589,9 @@ export function makeBuildings(T, world, scene) {
   out.hut = put(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ', roof: '#b0412c' }), n.yastrebets_hut[0] + 10, n.yastrebets_hut[2] + 20, .2);
   out.cafe = put(chalet(13, 10, 7, '#8a5a34', false, { sign: 'HOT COCOA ☕', shutter: '#8a2b1f' }), n.cocoa_spot[0] + 19, n.cocoa_spot[2] - 13, -.5);
   // Finish Line guest house: small chalet at the end of Popangelov, where the forest path starts towards the Express
-  { const pp = world.runs.find(r => r.id === 'popangelov_path'), fx = 249.5, fz = -1725.8, a = pp ? pp.pts[0] : [fx, 0, fz + 10];
-    out.finishLine = put(chalet(8, 7, 5.6, '#7a4a28', false, { sign: 'FINISH LINE', shutter: '#2f5d3a' }), fx, fz, Math.atan2(a[0] - fx, a[2] - fz)); }
+  { const pp = world.runs.find(r => r.id === 'popangelov_path'), fx = 271.0, fz = -1741.9;   // on the right as you come down Popangelov, just below the path
+    let a = [fx, 0, fz + 10], bd = 1e9; if (pp) for (const q of pp.pts) { const d = (q[0] - fx) ** 2 + (q[2] - fz) ** 2; if (d < bd) { bd = d; a = q; } }
+    out.finishLine = put(chalet(7, 6, 5.2, '#7a4a28', false, { sign: 'FINISH LINE', shutter: '#2f5d3a' }), fx, fz, Math.atan2(a[0] - fx, a[2] - fz)); }
   out.spin = [];
   // on-mountain huts & shops: positions from OpenStreetMap where mapped, else next to the lift they serve (resort's own list)
   const L = world.lifts, clearAt = (x, z, r) => { for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * .7, r * .7], [-r * .7, r * .7], [r * .7, -r * .7], [-r * .7, -r * .7]]) if (T.sample(T.groom, x + dx, z + dz) > 20) return false; return true; };

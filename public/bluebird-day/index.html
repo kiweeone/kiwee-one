@@ -79,6 +79,8 @@ button{font-family:var(--font);cursor:pointer}
 #photo img{display:block;width:100%;max-height:62vh;object-fit:cover}
 #photo .cap{font:900 clamp(16px,4.3vw,30px) var(--font);color:#e10600;white-space:nowrap;text-align:center;padding:12px 6px 4px;letter-spacing:-.02em}
 #photo .sub{font:800 11px var(--font);letter-spacing:.14em;text-transform:uppercase;color:#777;text-align:center;padding:0 0 14px}
+#hint{position:fixed;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 210px);transform:translate(-50%,20px);z-index:21;background:#fff;color:var(--ink);padding:14px 20px;font:700 16px var(--font);max-width:min(88vw,420px);box-shadow:0 10px 30px rgba(0,0,0,.25);border-left:6px solid #e10600;opacity:0;pointer-events:none;transition:opacity .4s,transform .4s}
+#hint b{display:block;font:900 18px var(--font);color:#e10600;margin-bottom:2px}#hint.on{opacity:1;transform:translate(-50%,0)}
 #toast{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 78px);transform:translate(-50%,-8px);z-index:20;background:var(--ink);color:#fff;padding:10px 18px;font:800 17px var(--font);opacity:0;transition:.25s;pointer-events:none;display:flex;align-items:center;gap:10px;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0)}#toast .dot{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:0 0 0 2px #fff}
 #pads{position:fixed;left:0;bottom:0;z-index:15;pointer-events:none;display:flex;gap:10px;padding:0 10px max(12px,env(safe-area-inset-bottom))}
@@ -118,7 +120,7 @@ button{font-family:var(--font);cursor:pointer}
 <div id="loading" class="overlay on"><div class="label" style="color:#fff">Bluebird Day</div><div id="ltxt" class="mega" style="font-size:clamp(34px,7vw,72px)">Starting…</div><div class="bar"><div id="lbar"></div></div></div>
 
 <div id="title" class="overlay">
-  <div class="head"><div class="label">For Maya · Borovets</div><h1 class="mega">Bluebird<br>Day</h1></div>
+  <div class="head"><div class="label" id="eyebrow">Borovets · Rila Mountain</div><h1 class="mega">Bluebird<br>Day</h1></div>
   <div class="bands">
     <button class="band b-lime" id="go1"><span>Yastrebets runs<small>Haramiya → Popangelov, Yastrebets 1 &amp; 3, Fonfon · the fast reds</small></span><span class="arr">→</span></button>
     <button class="band b-violet" id="go2"><span>Markudjik → Musala pathway<small>The high bowl, then the long forest cruise to the village</small></span><span class="arr">→</span></button>
@@ -138,7 +140,8 @@ button{font-family:var(--font);cursor:pointer}
 </div>
 <div id="pads" style="display:none"><button class="pad" id="bBrake">BRAKE</button><button class="pad" id="bJump">JUMP</button><button class="pad" id="bPush">PUSH</button></div>
 <div id="toast"></div>
-<div id="photo"><div class="pol"><img alt="" src="images/us.jpg" loading="lazy"><div class="cap">❤️ Love you! Happy Birthday! ❤️</div><div class="sub">tap to keep riding</div></div></div>
+<div id="hint"><b>❤️ Psst, Maya…</b>something is waiting for you on <u>Yastrebets 1</u>. Take the blue run!</div>
+<div id="photo"><div class="pol"><img alt="" id="photoImg"><div class="cap">❤️ Love you! Happy Birthday! ❤️</div><div class="sub">tap to keep riding</div></div></div>
 <button id="liftBtn"></button>
 <button id="viewBtn"></button>
 <div id="fade" style="position:fixed;inset:0;z-index:25;background:#fff;opacity:0;pointer-events:none"></div>
@@ -204,12 +207,24 @@ button{font-family:var(--font);cursor:pointer}
    <li><b>Goals</b>: beat your time, collect golden flakes, stack trick points.</li></ul>`;
   const H = 'aaf6bba77e60a603cc766c224062e7d3a4cd768a8293e5c4e02fb2866e3c377b', g = document.getElementById('gate');
   const open = () => { g.remove(); setTimeout(() => { if (!window.__ok) document.getElementById('err').style.display = 'block'; }, 60000); import('/bluebird-day/js/main.js').catch(e => { console.error(e); const el = document.getElementById('err'); el.textContent = 'Could not start: ' + (e && e.message || e); el.style.display = 'block'; }); };
-  try { if (sessionStorage.getItem('bbd-ok') === H) return open(); } catch (e) {}
+  // two versions: /bluebird-day (free ride for everyone) and /bluebird-day/hbd (Maya's birthday edition, password + heart + photo)
+  const HBD = /\/hbd\/?$/.test(location.pathname); window.HBD = HBD;
+  // the photo is stored encrypted with the password; only the birthday edition can open it
+  const unlockPhoto = async pw => { try {
+    const buf = new Uint8Array(await (await fetch('/bluebird-day/data/us.enc')).arrayBuffer()), salt = buf.slice(0, 16), iv = buf.slice(16, 28);
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const jpg = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, buf.slice(28));
+    document.getElementById('photoImg').src = URL.createObjectURL(new Blob([jpg], { type: 'image/jpeg' }));
+  } catch (e) { console.warn('photo', e); } };
+  if (!HBD) { document.getElementById('photo').style.display = 'none'; return open(); }
+  document.getElementById('eyebrow').textContent = 'For Maya · Borovets';
+  try { const pw = sessionStorage.getItem('bbd-pw'); if (pw) { unlockPhoto(pw); return open(); } } catch (e) {}
   document.getElementById('gform').addEventListener('submit', async e => {
     e.preventDefault(); const i = document.getElementById('gpw');
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(i.value.trim().toLowerCase()));
     const h = [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
-    if (h === H) { try { sessionStorage.setItem('bbd-ok', H); } catch (_) {} open(); }
+    if (h === H) { const pw = i.value.trim().toLowerCase(); try { sessionStorage.setItem('bbd-pw', pw); } catch (_) {} unlockPhoto(pw); open(); }
     else { document.getElementById('gerr').textContent = 'Wrong password'; i.value = ''; g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); }
   });
 })();

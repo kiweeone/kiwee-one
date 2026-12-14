@@ -14,8 +14,9 @@ export function makePeakPin(world, scene) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, fog: false, sizeAttenuation: false, transparent: true }));
   s.center.set(.5, .02); s.scale.set(.15, .15 * 300 / 512, 1); s.renderOrder = 10;
-  s.position.set(pk.x, (pk.ele - world.Y0) * world.WS + 6, pk.z); scene.add(s);
-  return { s, update(t) { s.position.y = (pk.ele - world.Y0) * world.WS + 6 + Math.sin(t * 2) * 3; } };
+  const sm = scene.children.find(o => o.userData && o.userData.musala)?.userData.musala, top = sm ? sm.summit : [pk.x, (pk.ele - world.Y0) * world.WS, pk.z];
+  s.position.set(top[0], top[1] + 8, top[2]); scene.add(s);
+  return { s, update(t) { s.position.y = top[1] + 8 + Math.sin(t * 2) * 3; } };
 }
 
 // ---------- ski patrol: a rogue Red Cross snowmobile racing up to a fallen skier ----------

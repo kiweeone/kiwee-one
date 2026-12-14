@@ -74,6 +74,14 @@
       "destination": "/bluebird-day/index.html"
     },
     {
+      "source": "/bluebird-day/hbd",
+      "destination": "/bluebird-day/index.html"
+    },
+    {
+      "source": "/bluebird-day/hbd/",
+      "destination": "/bluebird-day/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/app.html"
     }

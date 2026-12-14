@@ -122,11 +122,16 @@ roughnessFactor=mix(.82,.6,groom);`)
   for (const c of chunks) { c.geo[3] = buildChunk(c.ci, c.cj, 32); c.m.geometry = c.geo[3]; c.lv = 3; }
 
   // ---------- backdrop: wider mountains incl. Musala ----------
+  // high-res Musala massif (separate patch); the coarse backdrop sinks under it
+  const MU = await Promise.all([fetch(base + 'data/musala.json').then(r => r.ok ? r.json() : null), fetch(base + 'data/musala.bin').then(r => r.ok ? r.arrayBuffer() : null)]).catch(() => [null, null]);
+  const mu = MU[0] && MU[1] ? MU[0] : null; if (mu) mu.h = new Uint16Array(MU[1]);
+  const inMu = (x, z, m) => mu && x > mu.x0 + m && x < mu.x0 + (mu.cols - 1) * mu.step - m && z > mu.z0 + m && z < mu.z0 + (mu.rows - 1) * mu.step - m;
   const B = world.backdrop, bpos = [], bidx = [];
   for (let i = 0; i < B.rows; i++) for (let j = 0; j < B.cols; j++) {
     const x = B.x0 + j * B.dx, z = B.z0 + i * B.dz; let y = B.y[i * B.cols + j];
     const inside = x > G.x0 + 40 && x < G.x0 + W - 40 && z > G.z0 + 40 && z < G.z0 + D - 40;
     if (inside) y = rawH(x, z) - 25;
+    else if (inMu(x, z, 140)) y -= 40;
     bpos.push(x, y, z);
   }
   for (let i = 0; i < B.rows - 1; i++) for (let j = 0; j < B.cols - 1; j++) { const k = i * B.cols + j; bidx.push(k, k + B.cols, k + 1, k + 1, k + B.cols, k + B.cols + 1); }
@@ -142,6 +147,38 @@ c=mix(c,vec3(.5,.5,.52),smoothstep(.45,.65,sl)*tl);
 diffuseColor.rgb*=c;`);
   };
   const back = new THREE.Mesh(bg, bmat); back.receiveShadow = false;
+  if (mu) {
+    const k = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 2 : 1;
+    const C = Math.floor((mu.cols - 1) / k) + 1, R = Math.floor((mu.rows - 1) / k) + 1, pos = new Float32Array(C * R * 3), idx = [];
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const o = (i * C + j) * 3; pos[o] = mu.x0 + j * k * mu.step; pos[o + 1] = mu.h[i * k * mu.cols + j * k] * mu.yq; pos[o + 2] = mu.z0 + i * k * mu.step; }
+    for (let i = 0; i < R - 1; i++) for (let j = 0; j < C - 1; j++) { const a = i * C + j; idx.push(a, a + C, a + 1, a + 1, a + C, a + C + 1); }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setIndex(idx); mg.computeVertexNormals();
+    const mm = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .82 });
+    mm.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vNw;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vNw=normalize(objectNormal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vW;varying vec3 vNw;
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
+float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+float sl=1.-vNw.y, n1=fb(vW.xz*.045), n2=fb(vW.xz*.011+7.);
+float tl=smoothstep(330.,385.,vW.y+(n2-.5)*40.);                       // tree line ~1950 m
+vec3 forest=mix(vec3(.16,.24,.2),vec3(.33,.4,.36),smoothstep(.45,.75,n1));
+forest=mix(forest,vec3(.93,.95,.98),smoothstep(.55,.8,fb(vW.xz*.09))*.45); // snow between the trees
+vec3 snow=mix(vec3(.86,.9,.97),vec3(1.),smoothstep(.2,.8,n1));
+float dw=(1.-smoothstep(500.,560.,vW.y))*smoothstep(.55,.7,fb(vW.xz*.06))*.55;   // dwarf pine poking through
+snow=mix(snow,vec3(.3,.36,.32),dw*(1.-smoothstep(.5,.7,sl)));
+float rk=smoothstep(.17,.3,sl+(n1-.5)*.22);                           // cliffs and rocky ribs
+float gul=fb(vec2((vW.x*.7+vW.z*.7)*.22,vW.y*.03)), ledge=smoothstep(.55,.75,fb(vec2((vW.x-vW.z)*.08,vW.y*.6)));   // snowy couloirs + bands
+vec3 rock=mix(vec3(.36,.34,.33),vec3(.6,.57,.54),fb(vW.xz*.2+vec2(0.,vW.y*.3)));
+rock=mix(rock,vec3(.93,.95,1.),max(smoothstep(.5,.72,gul)*.85,ledge*.6)*(1.-smoothstep(.45,.7,sl))+smoothstep(.62,.8,gul)*.5);
+vec3 c=mix(forest,snow,tl); c=mix(c,rock,rk*smoothstep(300.,360.,vW.y));
+diffuseColor.rgb*=c;`);
+    };
+    const musala = new THREE.Mesh(mg, mm); musala.name = 'musala'; back.add(musala);
+    back.userData.musala = mu;
+  }
 
   // far ring of generic peaks to close the horizon
   const ring = new THREE.Group();

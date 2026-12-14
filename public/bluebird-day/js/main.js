@@ -55,7 +55,7 @@ await new Promise(r => setTimeout(r, 0));
 const furniture = makePisteStuff(T, world, scene);
 const trees = makeTrees(T, scene, MOBILE);
 const lifts = makeLifts(T, world, scene);
-const huts = makeBuildings(T, world, scene);
+const huts = makeBuildings(T, world, scene); let waveCache = null;
 const roads = makeRoads(T, world, scene);
 const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
 progress(.6, 'Maya is putting her boots on…');
@@ -75,7 +75,8 @@ const pTex = (() => { const c = document.createElement('canvas'); c.width = c.he
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .32, map: pTex, transparent: true, depthWrite: false, opacity: .9 })); pts.frustumCulled = false; scene.add(pts);
 let pi = 0;
 const patrol = makePatrol(T, world, scene, (p, v, n, s) => emit(p, v, n, s));
-const bear = makeBear(T, world, scene), heart = makeHeart(T, world, scene), squirrels = makeSquirrels(T, world, scene);
+const HBD = !!window.HBD;   // birthday edition (/bluebird-day/hbd): the heart, the photo and the hint
+const bear = makeBear(T, world, scene), heart = HBD ? makeHeart(T, world, scene) : { update: () => false, reset() {}, pos: new THREE.Vector3() }, squirrels = makeSquirrels(T, world, scene);
 function emit(p, v, n, spread) { for (let k = 0; k < n; k++) { const i = pi++ % NP; pPos[i * 3] = p.x + (Math.random() - .5) * .4; pPos[i * 3 + 1] = p.y + .05; pPos[i * 3 + 2] = p.z + (Math.random() - .5) * .4; pVel[i * 3] = v.x + (Math.random() - .5) * spread; pVel[i * 3 + 1] = v.y + Math.random() * spread; pVel[i * 3 + 2] = v.z + (Math.random() - .5) * spread; pLife[i] = .5 + Math.random() * .5; } }
 function updSpray(dt) { for (let i = 0; i < NP; i++) if (pLife[i] > 0) { pLife[i] -= dt; pVel[i * 3 + 1] -= 6 * dt; pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt; if (pLife[i] <= 0) pPos[i * 3 + 1] = -1e4; } pGeo.attributes.position.needsUpdate = true; }
 
@@ -218,7 +219,7 @@ function drawMini() {
 // ---------- camera ----------
 let camSnap = true; const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmpV = new THREE.Vector3();
 let camFront = false;
-function toggleCam() { camFront = !camFront; camSnap = true; $('camBtn').classList.toggle('front', camFront); toast(camFront ? 'Camera: in front of Maya' : 'Camera: behind Maya', 1100); }
+function toggleCam() { camFront = !camFront; camSnap = true; $('camBtn').classList.toggle('front', camFront); toast(view.on ? (camFront ? 'Camera: looking at Maya' : 'Camera: looking at the view') : camFront ? 'Camera: in front of Maya' : 'Camera: behind Maya', 1100); }
 function updateCam(dt) {
   const S = rider.S, sp = S.vel.length();
   let dir = tmpV.set(S.vel.x, 0, S.vel.z); if (dir.lengthSq() < .5) dir.set(Math.sin(S.h), 0, Math.cos(S.h)); dir.normalize();
@@ -253,6 +254,7 @@ async function begin(which) {
   startAudio(); if (MOBILE) await askTilt(); tilt0 = null;
   $('title').classList.remove('on'); resetRun(which); setMode('ride'); if (muted && A.master) A.master.gain.value = 0;
   toast(which === 'markudjik' ? 'Markudjik bowl → Musala pathway' : 'Haramiya → Yastrebets runs', 2200);
+  if (HBD && !heartFound) { clearTimeout(begin.h); setTimeout(() => $('hint').classList.add('on'), 2600); begin.h = setTimeout(() => $('hint').classList.remove('on'), 10600); }
 }
 // finish → cocoa
 let cocoaT = 0, rideT = 0; const COC = {};
@@ -350,9 +352,21 @@ function updateLift(dt) {
   }
 }
 // title: Maya waves hello at the gondola top, Musala on the horizon behind her
-function waveSpot() {
-  const s = startPos('yastrebets'), pk = world.peaks.find(p => p.name === 'Musala'), toM = new THREE.Vector3(pk.x - s.p.x, 0, pk.z - s.p.z).normalize();
-  const p = s.p.clone().addScaledVector(toM, 6); return { p, toM, h: Math.atan2(toM.z, -toM.x) };   // chest (toe side) faces away from Musala → toward the camera
+
+function waveSpot() {      // a spot near the start with a clear line to Musala behind her (no huts, station or snowcat in the shot)
+  if (waveCache) return waveCache;
+  const s = startPos('yastrebets'), pk = world.peaks.find(p => p.name === 'Musala');
+  const boxes = [...Object.values(huts), ...lifts.lifts.gondola.terms].filter(o => o && o.isObject3D).map(o => new THREE.Box3().setFromObject(o).expandByScalar(2));
+  const blocked = (a, b) => { const r = new THREE.Ray(a, b.clone().sub(a).normalize()), L = a.distanceTo(b), hit = new THREE.Vector3(); return boxes.some(bx => bx.containsPoint(a) || (r.intersectBox(bx, hit) && a.distanceTo(hit) < L)); };
+  let best = null, bs = 1e9;
+  for (let dx = -40; dx <= 40; dx += 4) for (let dz = -20; dz <= 60; dz += 4) {
+    const p = new THREE.Vector3(s.p.x + dx, 0, s.p.z + dz); p.y = T.heightAt(p.x, p.z); if (T.sample(T.groom, p.x, p.z) < 120 || T.normalAt(p.x, p.z).y < .985) continue;
+    const toM = new THREE.Vector3(pk.x - p.x, 0, pk.z - p.z).normalize(), eye = p.clone().addScaledVector(toM, -7).add(new THREE.Vector3(0, 1.6, 0)), tgt = p.clone().addScaledVector(toM, 220).add(new THREE.Vector3(0, 1, 0));
+    if (blocked(eye, tgt) || blocked(p.clone().add(new THREE.Vector3(0, .5, 0)), eye)) continue;
+    const sc = Math.hypot(dx, dz - 6); if (sc < bs) { bs = sc; best = { p, toM }; }
+  }
+  if (!best) { const toM = new THREE.Vector3(pk.x - s.p.x, 0, pk.z - s.p.z).normalize(); best = { p: s.p.clone().addScaledVector(toM, 6), toM }; }
+  return waveCache = { ...best, h: Math.atan2(best.toM.z, -best.toM.x) };   // chest (toe side) faces away from Musala → toward the camera
 }
 
 // ---------- viewpoints: stop, step off the board, look around ----------
@@ -371,7 +385,7 @@ function enterView() {
   const side = new THREE.Vector3(Math.cos(view.yaw), 0, -Math.sin(view.yaw)), bp = S.pos.clone().addScaledVector(new THREE.Vector3(chest.z, 0, -chest.x), .75).addScaledVector(chest, -.2);
   bp.y = T.heightAt(bp.x, bp.z) + .45; view.planted.position.copy(bp); view.planted.rotation.set(0, view.yaw, Math.PI / 2 - .12); view.planted.visible = true;
   rider.board.visible = false; rider.binds.front.visible = rider.binds.rear.visible = false;
-  blip(660, .12, 'triangle', .1); toast(`${view.near ? view.near.name : 'Viewpoint'} · drag${MOBILE ? '' : ' or A/D'} to look around`, 2400); updViewBtn(true);
+  blip(660, .12, 'triangle', .1); toast(`${view.near ? view.near.name : 'Viewpoint'} · drag${MOBILE ? '' : ' or A/D'} to look around · ${MOBILE ? '👀' : 'C'} to look at Maya`, 2400); updViewBtn(true);
 }
 function exitView(quiet) {
   const S = rider.S; view.on = false; S.mode = 'ride'; S.lookAt = 0; S.vel.set(0, 0, 0); keys.Space = 0; S.charge = 0;
@@ -405,15 +419,21 @@ function updateView(dt) {
   S.lookAt = (S.lookAt || 0) + (-a - (S.lookAt || 0)) * Math.min(1, dt * 5);
   rider.sync(dt, T); rider.pose(dt, input);
   const c = S.pos.clone(); c.y += 1.45;
-  const want = c.clone().addScaledVector(look, -4.2 * Math.cos(view.pitch)); want.y = Math.max(c.y + .2 + Math.sin(view.pitch) * 2.6, T.heightAt(want.x, want.z) + 1.2);
-  camPos.lerp(want, Math.min(1, dt * 6)); cam.position.copy(camPos);
-  cam.lookAt(c.clone().addScaledVector(look, 6).add(new THREE.Vector3(0, -Math.sin(view.pitch) * 6 + .9, 0)));
+  if (camFront) {      // C: turn round and look at Maya while she takes in the view (the scenery she's looking at is behind the camera)
+    const sideV = new THREE.Vector3(look.z, 0, -look.x), want = c.clone().addScaledVector(look, 3.3).addScaledVector(sideV, 1.1);
+    want.y = Math.max(c.y - .15 + Math.sin(view.pitch) * 1.2, T.heightAt(want.x, want.z) + .6);
+    camPos.lerp(want, Math.min(1, dt * 5)); cam.position.copy(camPos); cam.lookAt(c.x, c.y - .05, c.z);
+  } else {
+    const want = c.clone().addScaledVector(look, -4.2 * Math.cos(view.pitch)); want.y = Math.max(c.y + .2 + Math.sin(view.pitch) * 2.6, T.heightAt(want.x, want.z) + 1.2);
+    camPos.lerp(want, Math.min(1, dt * 6)); cam.position.copy(camPos);
+    cam.lookAt(c.clone().addScaledVector(look, 6).add(new THREE.Vector3(0, -Math.sin(view.pitch) * 6 + .9, 0)));
+  }
   cam.fov += (58 - cam.fov) * Math.min(1, dt * 2); cam.updateProjectionMatrix();
 }
 
 // ---------- the photo that pops up at the birthday heart ----------
-let photoOpen = false;
-function showPhoto() { if (mode !== 'ride') return; photoOpen = true; rider.S.vel.multiplyScalar(.3); $('photo').classList.add('on'); clearTimeout(showPhoto.h); showPhoto.h = setTimeout(hidePhoto, 12000); }
+let photoOpen = false, heartFound = false;
+function showPhoto() { if (mode !== 'ride' || !HBD) return; photoOpen = true; rider.S.vel.multiplyScalar(.3); $('photo').classList.add('on'); clearTimeout(showPhoto.h); showPhoto.h = setTimeout(hidePhoto, 12000); }
 function hidePhoto() { if (!photoOpen) return; photoOpen = false; $('photo').classList.remove('on'); for (const k in keys) keys[k] = 0; }
 $('photo').addEventListener('pointerdown', e => { e.preventDefault(); hidePhoto(); });
 addEventListener('keydown', e => { if (photoOpen && ['Space', 'Enter', 'Escape', 'KeyV'].includes(e.code)) { e.stopImmediatePropagation(); hidePhoto(); } }, true);
@@ -474,7 +494,7 @@ function frame() {
     const br = bear.update(dt, T0, S, rid >= 0 && runs[rid]?.id === 'musala_pathway');
     if (br === 'spawn') { toast('🐻 A big brown bear is crossing the path ahead – give it room!', 2800); blip(110, .5, 'sawtooth', .08); }
     else if (br === 'bump' && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
-    if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); trickPts += 1000; setTimeout(showPhoto, 900); }
+    if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); trickPts += 1000; setTimeout(showPhoto, 900); heartFound = true; $('hint').classList.remove('on'); }
     updViewBtn();
     // HUD
     $('pts').textContent = trickPts; $('spd').textContent = Math.round(sp * 3.6); $('tim').textContent = fmt(runT); $('flk').textContent = flakes;
@@ -555,5 +575,5 @@ function sim(sec, ids, shotEvery = 0) {
   sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos);
   return { t: +t.toFixed(1), log, wipes: rider.S.events.filter(e => e === 'wipe').length, end: [rider.S.pos.x, rider.S.pos.z].map(Math.round), finish: Math.round(Math.hypot(rider.S.pos.x - finish.x, rider.S.pos.z - finish.z)) };
 }
-window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto, squirrels };
+window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

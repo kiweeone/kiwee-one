@@ -87,7 +87,7 @@ button{font-family:var(--font);cursor:pointer}
 #toast.on{opacity:1;transform:translate(-50%,0)}#toast .dot{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:0 0 0 2px #fff}
 #pads{position:fixed;left:0;bottom:0;z-index:15;pointer-events:none;display:flex;gap:10px;padding:0 10px max(12px,env(safe-area-inset-bottom))}
 .pad{pointer-events:auto;width:88px;height:88px;border:0;font:900 15px var(--font);touch-action:none}
-#bBrake{background:var(--blue);color:#fff}#bJump{background:var(--lime);color:var(--ink)}#bPush{background:#ffc400;color:var(--ink)}#bSpin{background:#ff8000;color:#fff;display:none}#bGrab{background:#e10600;color:#fff;display:none}
+#bBrake{background:var(--blue);color:#fff}#bJump{background:var(--lime);color:var(--ink)}#bPush{background:#ffc400;color:var(--ink)}#bSpin{background:#ff8000;color:#fff;display:none}#bGrab{background:#e10600;color:#fff;display:none}#bGrab small{display:block;font:800 11px var(--font);letter-spacing:.06em;opacity:.85;margin-top:3px}
 body.air #bPush,body.air #mini{display:none}body.air #bSpin,body.air #bGrab{display:block}#bPush.hot{transform:scale(.92)}
 /* pause + cocoa */
 #pause{background:rgba(26,26,26,.55);justify-content:flex-end;z-index:45}
@@ -213,11 +213,11 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     : '<span class="kbd">←</span> <span class="kbd">→</span> carve · <span class="kbd">↓</span> brake · <span class="kbd">↑</span> tuck · hold &amp; release <span class="kbd">Space</span> to ollie · in the air: <span class="kbd">←</span><span class="kbd">→</span> spin, hold <span class="kbd">Space</span> grab · <span class="kbd">E</span> lift · <span class="kbd">C</span> camera · <span class="kbd">Esc</span> menu';
   document.getElementById('how').innerHTML = how;
   const J = touch ? 'GRAB' : 'Space';
-  document.getElementById('tricks').innerHTML = `<h3>Grabs</h3><p style="margin:0 0 4px">Pop off a kicker or a roller, then while in the air:</p><table>
-   <tr><td><b>Indy</b></td><td>rear hand grabs the toe edge between the feet · hold ${J}</td><td>150</td></tr>
-   <tr><td><b>Nose grab</b></td><td>front hand to the nose · hold ${J} + ${touch ? 'swipe up' : 'W'}</td><td>180</td></tr>
-   <tr><td><b>Tail grab</b></td><td>rear hand to the tail · hold ${J} + ${touch ? 'BRAKE' : 'S'}</td><td>180</td></tr>
-   <tr><td><b>Method</b></td><td>front hand on the heel edge, board tweaked behind · hold ${J} + ${touch ? 'swipe down' : 'Shift'}</td><td>250</td></tr></table>
+  document.getElementById('tricks').innerHTML = `<h3>Grabs</h3><p style="margin:0 0 4px">Pop off a kicker or a roller, then while in the air${touch ? " hold GRAB – each new press does the next grab in this list (the button shows which one)" : ""}:</p><table>
+   <tr><td><b>Indy</b></td><td>rear hand grabs the toe edge between the feet · ${touch ? 'GRAB' : 'hold Space'}</td><td>150</td></tr>
+   <tr><td><b>Nose grab</b></td><td>front hand to the nose · ${touch ? 'GRAB' : 'hold Space + W'}</td><td>180</td></tr>
+   <tr><td><b>Tail grab</b></td><td>rear hand to the tail · ${touch ? 'GRAB' : 'hold Space + S'}</td><td>180</td></tr>
+   <tr><td><b>Method</b></td><td>front hand on the heel edge, board tweaked behind · ${touch ? 'GRAB' : 'hold Space + Shift'}</td><td>250</td></tr></table>
    <h3>Spins</h3><table>
    <tr><td><b>180 / 360 / 540 / 720 …</b></td><td>${touch ? 'hold SPIN (tilt left to spin the other way)' : 'hold A or D'} in the air; land with the board in line with your direction</td><td>120 per 180°</td></tr>
    <tr><td><b>Frontside / Backside</b></td><td>which way you spin</td><td></td></tr>

@@ -111,7 +111,11 @@ cv.addEventListener('pointerup', pup); cv.addEventListener('pointercancel', pup)
 const hold = (el, on) => { el.addEventListener('pointerdown', e => { e.preventDefault(); on(true); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => on(false)); };
 let bBrake = false, bJump = false, bJumpWas = false;
 hold($('bBrake'), v => bBrake = v); hold($('bJump'), v => bJump = v);
-let bSpin = false, bGrab = false; hold($('bSpin'), v => bSpin = v); hold($('bGrab'), v => bGrab = v);
+let bSpin = false, bGrab = false; hold($('bSpin'), v => bSpin = v);
+// GRAB pad: each new press does the next grab in the list; the button shows which one is coming
+const GRABS = [['indy', 'Indy'], ['nose', 'Nose'], ['tail', 'Tail'], ['method', 'Method']]; let grabIdx = 0, touchGrab = 'indy';
+const grabLabel = () => { $('bGrab').innerHTML = `GRAB<small>${GRABS[grabIdx][1]}</small>`; }; grabLabel();
+hold($('bGrab'), v => { if (v && !bGrab) { touchGrab = GRABS[grabIdx][0]; grabIdx = (grabIdx + 1) % GRABS.length; } else if (!v && bGrab) grabLabel(); bGrab = v; });
 // pump forward (tap W / ↑ again and again, or the PUSH pad) to skate along when it gets flat or you stall
 let lastPush = 0;
 function pump() {
@@ -135,6 +139,7 @@ function readInput(dt) {
   input.grab = (charging || bGrab) && rider.S.air;
   const dy = drag && drag.y != null ? drag.y - drag.y0 : 0;
   input.grabType = keys.ShiftLeft || keys.ShiftRight || dy > 45 ? 'method' : dy < -45 ? 'nose' : keys.ArrowUp || keys.KeyW ? 'nose' : keys.ArrowDown || keys.KeyS || bBrake ? 'tail' : 'indy';
+  if (bGrab) input.grabType = touchGrab;
   rider.S.charge = charging && !rider.S.air ? Math.min(1, rider.S.charge + dt * 1.6) : rider.S.air ? 0 : rider.S.charge * .8;
   if (bJumpWas && !bJump && mode === 'ride' && !rider.S.air) input.pop = true; bJumpWas = bJump;
 }

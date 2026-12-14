@@ -410,12 +410,12 @@ function updateView(dt) {
   const S = rider.S; view.t += dt;
   const k = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0), kp = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   if (k || kp) view.t = 0;
-  view.yaw += k * dt * 1.1 + (view.t > 4 ? dt * .08 : 0); view.pitch = clamp(view.pitch - kp * dt * .7, -.35, .7);
+  view.yaw += k * dt * 1.1;   /* no idle auto-pan */ view.pitch = clamp(view.pitch - kp * dt * .7, -.35, .7);
   const look = new THREE.Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw));
   // she turns her head toward where we look, and her whole body once it's too far round
   const chest = new THREE.Vector3(1, 0, 0).applyQuaternion(rider.root.quaternion);
   let a = Math.atan2(chest.x * look.z - chest.z * look.x, chest.x * look.x + chest.z * look.z);
-  if (Math.abs(a) > 1.1) { const turn = Math.sign(a) * Math.min(Math.abs(a) - 1.1 + .4, dt * 2.2); S.h -= turn; a -= turn; }
+  if (Math.abs(a) > .45) { const turn = Math.sign(a) * Math.min(Math.abs(a) - .45 + .3, dt * 2.4); S.h -= turn; a -= turn; }   // she turns her body, the head only does the last bit
   S.lookAt = (S.lookAt || 0) + (-a - (S.lookAt || 0)) * Math.min(1, dt * 5);
   rider.sync(dt, T); rider.pose(dt, input);
   const c = S.pos.clone(); c.y += 1.45;

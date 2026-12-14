@@ -131,9 +131,11 @@ export async function makeRider(base, scene) {
       arm('Left', sl.clone().addScaledVector(Z, -.3 * sw).addScaledVector(Y, -.44 + flap).addScaledVector(X, .14 - S.edge * .12), sl.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5));
     }
     // head: look along travel
-    const want = K === 'stand' ? clamp(S.lookAt || 0, -1.25, 1.25) : K === 'wave' || K === 'sit' ? .1 * Math.sin(S.waveT * .6) : S.switch ? clamp(.95 + S.edge * .25, .5, 1.2) : clamp(-.95 + S.edge * .25, -1.2, -.5);
+    const want = K === 'stand' ? clamp(S.lookAt || 0, -.55, .55) : K === 'wave' || K === 'sit' ? .1 * Math.sin(S.waveT * .6) : S.switch ? clamp(.95 + S.edge * .25, .5, 1.2) : clamp(-.95 + S.edge * .25, -1.2, -.5);
     S.look += (want - S.look) * Math.min(1, dt * 6);
-    rotW(B.neck, Y, S.look * .45); rotW(B.Head, Y, S.look * .5); rotW(B.Head, X, .1);
+    if (K === 'stand') { rotW(B.Spine02, Y, S.look * .25); rotW(B.neck, Y, S.look * .4); rotW(B.Head, Y, S.look * .35); }   // spread the turn so the face never twists
+    else { rotW(B.neck, Y, S.look * .45); rotW(B.Head, Y, S.look * .5); }
+    rotW(B.Head, X, .1);
   }
   function poseCocoa() {
     root.updateMatrixWorld(true);

@@ -58,13 +58,13 @@ export function makeTrees(T, scene) {
   const G = T.G, R = rnd(42), list = [];
   for (let i = 1; i < G.rows - 1; i++) for (let j = 1; j < G.cols - 1; j++) {
     const d = T.dens[i * G.cols + j] / 255; if (d < .04) continue;
-    if (R() > d * .42) continue;
+    if (R() > d * .56) continue;
     const x = G.x0 + (j + R() - .5) * G.step, z = G.z0 + (i + R() - .5) * G.step, y = T.rawH(x, z);
     const real = y / 0.5 + 1250, dwarf = real > 1990 + R() * 90;
     list.push({ x, y, z, s: dwarf ? .7 + R() * .6 : .55 + R() * .75 + d * .25, r: R() * 6.28, dwarf });
   }
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: false });
-  const near = new THREE.InstancedMesh(spruceGeo(true), mat, 5000), far = new THREE.InstancedMesh(spruceGeo(false), mat, 26000), dw = new THREE.InstancedMesh(pineGeo(), mat, 6000);
+  const near = new THREE.InstancedMesh(spruceGeo(true), mat, 6000), far = new THREE.InstancedMesh(spruceGeo(false), mat, 42000), dw = new THREE.InstancedMesh(pineGeo(), mat, 7000);
   for (const m of [near, far, dw]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
   near.castShadow = true; dw.castShadow = true; near.receiveShadow = true;
   // spatial hash for collisions + fast rebuilds
@@ -79,10 +79,10 @@ export function makeTrees(T, scene) {
       const d2 = (t.x - px) ** 2 + (t.z - pz) ** 2;
       if (d2 > 950 * 950) continue;
       q.setFromAxisAngle(up, t.r); v.set(t.x, t.y - .3, t.z);
-      if (t.dwarf) { if (d2 < 520 * 520 && c < 6000) { sc.set(t.s, t.s, t.s); dw.setMatrixAt(c++, m4.compose(v, q, sc)); } continue; }
+      if (t.dwarf) { if (d2 < 520 * 520 && c < 7000) { sc.set(t.s, t.s, t.s); dw.setMatrixAt(c++, m4.compose(v, q, sc)); } continue; }
       sc.set(t.s, t.s * (1 + (t.r % 1) * .2), t.s);
-      if (d2 < 240 * 240 && a < 5000) near.setMatrixAt(a++, m4.compose(v, q, sc));
-      else if (b < 26000) far.setMatrixAt(b++, m4.compose(v, q, sc));
+      if (d2 < 240 * 240) { if (a < 6000) near.setMatrixAt(a++, m4.compose(v, q, sc)); }
+      else if (b < 42000 && (d2 < 600 * 600 || (t.r * 997 | 0) % 2 === 0)) far.setMatrixAt(b++, m4.compose(v, q, sc));   // thin out the far belt so whole areas never drop off the cap
     }
     near.count = a; far.count = b; dw.count = c;
     for (const m of [near, far, dw]) m.instanceMatrix.needsUpdate = true;

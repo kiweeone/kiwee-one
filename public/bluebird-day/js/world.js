@@ -324,6 +324,79 @@ function gondolaBase(T, p, yaw) {
   g.userData = { bw };
   return g;
 }
+// Yastrebets Express bottom station, after the photo: white rounded bullwheel cover with a dark glass band on a pylon,
+// operator booth, red safety nets framing the queue, snow-laden wooden notice boards.
+function expressBase(T, p, yaw) {
+  const g = new THREE.Group(); g.position.copy(p); g.rotation.y = yaw; g.updateMatrixWorld();
+  const white = MT({ color: '#f2f4f6', roughness: .45 }), glass = MT({ color: '#1b2a3a', roughness: .08, metalness: .65 }), steel = MT({ color: '#8f979f', metalness: .5, roughness: .45 }), dark = MT({ color: '#2b3036', roughness: .7 });
+  const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const W = 7.6, H = 3.1, Y0 = 4.05, Z0 = -4.3, Z1 = 3.4, r = 1.1;
+  const sh = new THREE.Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, H - r); sh.absarc(W / 2 - r, H - r, r, 0, Math.PI / 2); sh.lineTo(-W / 2 + r, H); sh.absarc(-W / 2 + r, H - r, r, Math.PI / 2, Math.PI); sh.lineTo(-W / 2, 0);
+  const cover = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: Z1 - Z0, bevelEnabled: true, bevelThickness: .12, bevelSize: .12, bevelSegments: 3, curveSegments: 10 }), white); cover.position.set(0, Y0, Z0); cover.castShadow = cover.receiveShadow = true; g.add(cover);
+  // glass band with white mullions all round (sides + both ends)
+  const gy0 = Y0 + .45, gh = 1.75;
+  for (const s of [-1, 1]) { box(.06, gh, Z1 - Z0 - .4, glass, s * (W / 2 + .13), gy0 + gh / 2, (Z0 + Z1) / 2); for (let z = Z0 + .2; z <= Z1 - .1; z += 1.25) box(.12, gh + .05, .12, white, s * (W / 2 + .16), gy0 + gh / 2, z); }
+  for (const zz of [Z0 - .13, Z1 + .13]) { box(W - .6, gh, .06, glass, 0, gy0 + gh / 2, zz); for (let x = -W / 2 + .3; x <= W / 2 - .2; x += 1.2) box(.12, gh + .05, .12, white, x, gy0 + gh / 2, zz + Math.sign(zz) * .03); }
+  box(W + .3, .14, Z1 - Z0 + .3, MT({ color: '#d8dde2' }), 0, Y0 - .02, (Z0 + Z1) / 2);
+  box(W - .4, .28, Z1 - Z0 - .4, MT({ color: '#fbfcfe', roughness: .95 }), 0, Y0 + H + .22, (Z0 + Z1) / 2);    // snow on the roof
+  // pylon + machinery, bullwheel just under the cover
+  const gyL = (x, z) => { const v = new THREE.Vector3(x, 0, z).applyMatrix4(g.matrixWorld); return T.heightAt(v.x, v.z) - p.y; };
+  const by = Math.min(gyL(0, -1.5), gyL(0, 1)) - .4; box(1.3, Y0 - by, 1.7, MT({ color: '#c9ced3', roughness: .8 }), 0, (Y0 + by) / 2, -1.2);
+  box(3.2, .9, 3.4, dark, 0, Y0 - .45, -1); box(2.2, .5, 2.2, steel, 0, Y0 - 1.1, -1);
+  const bw = new THREE.Group(); bw.position.set(0, 4.5, 0); g.add(bw);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.2, .12, 8, 40), MT({ color: '#ffcf3a', metalness: .35 })); rim.rotation.x = Math.PI / 2; bw.add(rim);
+  for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(4.4, .08, .12), steel); sp.rotation.y = i * Math.PI / 6; bw.add(sp); }
+  // little glass operator booth beside the boarding lane
+  const ob = new THREE.Group(), ox = -W / 2 - 1.6, oz = 3.2; ob.position.set(ox, gyL(ox, oz), oz); g.add(ob);
+  const B = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; ob.add(o); return o; };
+  B(2.4, 1, 2.2, white, 0, .5, 0); B(2.3, 1.3, 2.1, glass, 0, 1.65, 0); for (const [x, z] of [[-1.15, -1.05], [1.15, -1.05], [-1.15, 1.05], [1.15, 1.05]]) B(.1, 1.3, .1, white, x, 1.65, z);
+  B(2.7, .2, 2.5, white, 0, 2.4, 0); B(2.5, .25, 2.3, MT({ color: '#fbfcfe', roughness: .95 }), 0, 2.6, 0);
+  g.userData = { bw };
+  return g;
+}
+function snowRoofHut(w, d, h, opts = {}) {     // A-frame wooden notice board with a heavy snow cap
+  const g = new THREE.Group(), wood = MT({ color: '#c98a3c', roughness: .8 }), dk = MT({ color: '#8a5a26', roughness: .8 }), snow = MT({ color: '#fbfcfe', roughness: .95 });
+  const B = (bw, bh, bd, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  for (const s of [-1, 1]) B(.16, h, .16, dk, s * (w / 2 - .1), h / 2, 0);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192; const c = cv.getContext('2d'); c.fillStyle = '#f4f1e8'; c.fillRect(0, 0, 256, 192); c.fillStyle = '#2f6db5'; c.fillRect(14, 14, 110, 160); c.fillStyle = '#fff'; c.fillRect(30, 40, 78, 4); c.fillRect(30, 60, 60, 4); c.fillStyle = '#9fc4e8'; c.fillRect(134, 14, 108, 100); c.fillStyle = '#333'; for (let i = 0; i < 6; i++) c.fillRect(140, 124 + i * 9, 90 - (i % 3) * 14, 3);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(w - .4, h * .55), new THREE.MeshStandardMaterial({ map: t, roughness: .8 })); board.position.set(0, h * .55, .09); g.add(board); B(w - .3, h * .6, .12, wood, 0, h * .55, 0);
+  const rw = w / 2 + .35, rl = Math.hypot(rw, .9); for (const s of [-1, 1]) { B(rl, .1, d, wood, s * rw / 2, h + .45, 0, -s * Math.atan2(.9, rw)); B(rl + .1, .55, d + .3, snow, s * rw / 2, h + .78, 0, -s * Math.atan2(.9, rw)); }
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.5, 12, 8), snow); cap.scale.set(1.2, .8, d * 1.1); cap.position.set(0, h + 1.05, 0); g.add(cap);
+  return g;
+}
+function netTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.strokeStyle = '#e0302a'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 0); x.lineTo(64, 64); x.moveTo(64, 0); x.lineTo(0, 64); x.stroke(); x.lineWidth = 5; x.beginPath(); x.moveTo(0, 2); x.lineTo(64, 2); x.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function redNet(T, scene, a, b, h = 1.25) {     // a run of red safety netting between two ground points
+  const g = new THREE.Group(), L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(L / 2.6)), tex = netTex(), post = MT({ color: '#d8261f', roughness: .6 });
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n, t1 = (i + 1) / n, x0 = a.x + (b.x - a.x) * t0, z0 = a.z + (b.z - a.z) * t0, x1 = a.x + (b.x - a.x) * t1, z1 = a.z + (b.z - a.z) * t1, y0 = T.heightAt(x0, z0), y1 = T.heightAt(x1, z1);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([x0, y0, z0, x1, y1, z1, x1, y1 + h, z1, x0, y0 + h, z0], 3)); const seg = L / n;
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, seg / .35, 0, seg / .35, h / .35, 0, h / .35], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]); geo.computeVertexNormals();
+    const tx = tex; const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: .3, side: THREE.DoubleSide })); g.add(m);
+    const ps = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, h + .15, 6), post); ps.position.set(x0, y0 + (h + .15) / 2, z0); ps.castShadow = true; g.add(ps);
+  }
+  const pe = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, h + .15, 6), post); pe.position.set(b.x, T.heightAt(b.x, b.z) + (h + .15) / 2, b.z); g.add(pe);
+  scene.add(g); return g;
+}
+function expressDressing(T, scene, l) {
+  const lp = l.load.p, dir = l.dir, side = l.side, sg = l.load.sg, P = (a, s) => new THREE.Vector3(lp.x + dir.x * a + side.x * s, 0, lp.z + dir.z * a + side.z * s);
+  // nets: the far side of the lanes, plus a funnel on the arrival side that stays clear of the way in
+  redNet(T, scene, P(-16, -sg * 6.5), P(3, -sg * 6.5)); redNet(T, scene, P(3, -sg * 6.5), P(6, -sg * 9));
+  redNet(T, scene, P(-16, sg * 6), P(-6, sg * 5));
+  redNet(T, scene, P(-16, -sg * 6.5), P(-16, sg * 6));
+  // two snow-capped notice boards outside the nets
+  for (const [a, s] of [[-2, -sg * 9.5], [1.5, -sg * 9.8]]) { const hb = snowRoofHut(2.4, 1.1, 2.1), q = P(a, s); hb.position.set(q.x, T.heightAt(q.x, q.z) - .1, q.z); hb.rotation.y = Math.atan2(side.x * sg, side.z * sg); scene.add(hb); }
+}
+function woodKiosk() {     // brown timber ticket kiosk with a window band and a flat snowy roof
+  const g = new THREE.Group(), wood = MT({ color: '#9a5a2c', roughness: .8 }), dk = MT({ color: '#5e3418', roughness: .8 }), glass = MT({ color: '#20303f', roughness: .1, metalness: .5 }), snow = MT({ color: '#fbfcfe', roughness: .95 });
+  const B = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  B(7, 2.8, 3, wood, 0, 1.4, 0); for (let x = -3; x <= 3; x += 1.2) B(1, 1.1, .06, glass, x + .5, 1.75, 1.52);
+  for (let x = -3.5; x <= 3.6; x += 1.2) B(.12, 1.3, .1, dk, x, 1.75, 1.55); B(7.1, .14, .2, dk, 0, 1.15, 1.56);
+  B(7.8, .35, 3.8, dk, 0, 2.95, 0); B(7.6, .3, 3.6, snow, 0, 3.25, 0);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 80; const c = cv.getContext('2d'); c.fillStyle = '#f2ead8'; c.fillRect(0, 0, 512, 80); c.fillStyle = '#5e3418'; c.font = '900 46px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('КАСИ · LIFT TICKETS', 256, 42, 490);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Mesh(new THREE.PlaneGeometry(4, .62), new THREE.MeshBasicMaterial({ map: t })); s.position.set(0, 2.95, 1.92); g.add(s);
+  return g;
+}
 function terminal(kind, label) {
   const big = kind === 'gondola', W = big ? 13 : 9, L = big ? 16 : 10, H = big ? 6.4 : 5.3;
   const g = new THREE.Group(), conc = concTex().clone(); conc.needsUpdate = true; conc.repeat.set(3, 2);
@@ -393,6 +466,7 @@ export function makeLifts(T, world, scene) {
     const terms = [];
     if (!drag) {
       for (const [i, sgn] of [[0, 1], [pts.length - 1, -1]]) {
+        if (k === 'yastrebets_express' && sgn > 0) { const p = pts[i], t = expressBase(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(dir.x, dir.z)); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: .5 }); continue; }
         if (k === 'gondola' && sgn > 0) { const p = pts[i], t = gondolaBase(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(dir.x, dir.z)); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: .35 }); continue; }
         if (k === 'gondola' && sgn < 0) { const p = pts[i], t = gondolaTop(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(-dir.x, -dir.z)); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: -.35 }); continue; }
         const t = terminal(k === 'gondola' ? 'gondola' : 'chair', k === 'markudjik_2' ? 'МАРКУДЖИК 2 · MARKUDJIK 2' : null), p = pts[i];
@@ -451,6 +525,7 @@ export function makeLifts(T, world, scene) {
       load = { p: lp, d: dl, ring, entry: new THREE.Vector3(ex, ey, ez), sign, sg };
     }
     lifts[k] = { key: k, load, name: l.name, path, pts, top, U, LOOP, at, veh, side, dir, terms, drag, chair: vehicles && k !== 'gondola', t: Math.random() * 100, hideD: null };
+    if (k === 'yastrebets_express' && load) expressDressing(T, scene, lifts[k]);
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), p = new THREE.Vector3(), p2 = new THREE.Vector3();
   function update(dt) {
@@ -523,7 +598,15 @@ export function makeBuildings(T, world, scene) {
   const eb = n.express_base, E = world.lifts.yastrebets_express.path, ed = [E[1][0] - E[0][0], E[1][2] - E[0][2]], el = Math.hypot(ed[0], ed[1]), ex = [ed[0] / el, ed[1] / el];   // up-line direction at the express base
   out.hotelY = spot(124, -1745, -4, 0, chalet(34, 13, 11, '#efe6d6', true, { sign: 'ХОТЕЛ ЯСТРЕБЕЦ · HOTEL YASTREBETS', roof: '#b0412c', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI);
   out.hotelY2 = spot(112, -1722, -4, 2, chalet(22, 11, 9, '#e8dcc8', true, { roof: '#a8432e', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI + .3);
-  out.ticketsY = spot(eb[0] - ex[0] * 18 + 10, eb[2] - ex[1] * 18, 3, 0, flatHouse(6, 4, 3, '#3f6fa8', { sign: 'LIFT TICKETS · КАРТИ' }), Math.atan2(ex[0], ex[1]));
+  const sd = [ex[1], -ex[0]], at = (al, sl) => [eb[0] + ex[0] * al + sd[0] * sl, eb[2] + ex[1] * al + sd[1] * sl];   // sd: the side away from the queue
+  out.ticketsY = put(woodKiosk(), ...at(-3, 13.5), Math.atan2(-sd[0], -sd[1]));
+  { const bb = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 768; cv.height = 384; const c = cv.getContext('2d'); const gr = c.createLinearGradient(0, 0, 0, 384); gr.addColorStop(0, '#2457b8'); gr.addColorStop(1, '#8fb8ea'); c.fillStyle = gr; c.fillRect(0, 0, 768, 384);
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, 384); c.lineTo(0, 300); c.lineTo(220, 200); c.lineTo(380, 280); c.lineTo(560, 170); c.lineTo(768, 290); c.lineTo(768, 384); c.fill(); c.font = '900 64px Inter, sans-serif'; c.fillText('ЗАРЕДИ', 36, 86); c.fillText('ОНЛАЙН', 36, 150);
+    c.fillStyle = '#c8202a'; c.font = 'italic 900 44px Inter, sans-serif'; c.textAlign = 'right'; c.fillText('И НАПРАВО', 740, 316); c.fillText('НА ПИСТИТЕ', 740, 364);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const pl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.8), new THREE.MeshStandardMaterial({ map: t, roughness: .6 })); pl.position.y = 2.9; bb.add(pl);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3, .1), MT({ color: '#3a3f46' })); back.position.set(0, 2.9, -.07); back.castShadow = true; bb.add(back);
+    for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.6, .12), MT({ color: '#3a3f46' })); leg.position.set(s * 2.4, .8, -.07); bb.add(leg); }
+    out.expressBillboard = put(bb, ...at(-13, 11), Math.atan2(-sd[0] - ex[0] * .8, -sd[1] - ex[1] * .8)); }
   { const [a, c] = off(205, -1738, 0, 4); scene.add(frozenPond(T, a, c, 16, 12, .3)); }
   // Yastrebets Express top (2,049 m): rescue post, webcam + weather station
   { const t = E[E.length - 1]; out.rescueY = spot(t[0] + 16, t[2] - 10, 3, -2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), Math.atan2(ex[0], ex[1]) + Math.PI);

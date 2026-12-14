@@ -96,7 +96,7 @@ const chime = () => { blip(1318, .25, 'sine', .12); setTimeout(() => blip(1760, 
 const keys = {}, input = { steer: 0, brake: false, pop: false, tuck: false, grab: false };
 addEventListener('keydown', e => { keys[e.code] = 1; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = 0; if (e.code === 'Space' && mode === 'ride' && !paused && !rider.S.air) input.pop = true; });
-addEventListener('keydown', e => { if ((e.code === 'Escape' || e.code === 'KeyP') && mode === 'ride') togglePause(); if (e.code === 'KeyC' && mode === 'ride') toggleCam(); if ((e.code === 'KeyE' || e.code === 'Enter') && mode === 'ride' && nearLift && !paused && !view.on) rideLift(nearLift); if (mode === 'ride' && !paused && (e.code === 'KeyV' || (e.code === 'Space' && view.on))) { view.on ? exitView() : view.near && enterView(); } });
+addEventListener('keydown', e => { if ((e.code === 'Escape' || e.code === 'KeyP') && mode === 'ride') togglePause(); if (e.code === 'KeyC' && mode === 'ride') toggleCam(); if ((e.code === 'KeyE' || e.code === 'Enter') && mode === 'ride' && nearLift && !paused && !view.on) rideLift(nearLift); if (mode === 'ride' && !paused && (e.code === 'KeyV' || (e.code === 'Space' && view.on))) { if (view.on) exitView(); else if (e.code === 'KeyV') tryView(); } });
 let tilt = null, tilt0 = null, drag = null;
 function onOrient(e) { if (e.gamma == null) return; const o = (screen.orientation?.angle ?? window.orientation ?? 0); let g = e.gamma, b = e.beta; const v = o === 90 ? b : o === -90 || o === 270 ? -b : g; tilt = v; if (tilt0 == null) tilt0 = v; }
 async function askTilt() { try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return; } addEventListener('deviceorientation', onOrient); } catch (_) {} }
@@ -125,7 +125,7 @@ function readInput(dt) {
 
 // ---------- game state ----------
 let nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
-const view = { on: false, near: null, yaw: 0, pitch: .1, t: 0, planted: null, pd: null };
+const LOOK = { name: 'Look around' }, view = { on: false, near: null, yaw: 0, pitch: .1, t: 0, planted: null, pd: null };
 const runs = world.runs, byId = Object.fromEntries(runs.map(r => [r.id, r]));
 const N = world.nodes, finish = new THREE.Vector3(N.finish_gondola_base[0], 0, N.finish_gondola_base[2]);
 function startPos(which) {
@@ -361,12 +361,14 @@ function exitView(quiet) {
 }
 function updViewBtn(force) {
   const S = rider.S, sp = S.vel.length(); let near = null;
-  if (mode === 'ride' && !view.on && !S.air && sp < 5 && !nearLift) for (const v of VIEWS) if (Math.hypot(S.pos.x - v.p.x, S.pos.z - v.p.z) < 28) near = v;
+  view.still = !S.air && sp < 1.2 ? (view.still || 0) + (force ? 0 : 1 / 60) : 0;
+  if (mode === 'ride' && !view.on && !S.air && sp < 5 && !nearLift) { for (const v of VIEWS) if (Math.hypot(S.pos.x - v.p.x, S.pos.z - v.p.z) < 28) near = v; if (!near && view.still > 1.2) near = LOOK; }
   if (near === view.near && !force) return; view.near = near;
   const el = $('viewBtn'); el.style.display = view.on || near ? 'block' : 'none';
   el.innerHTML = view.on ? `Strap in & ride<small>${MOBILE ? 'tap' : 'press V'}</small>` : `Take in the view<small>${MOBILE ? 'tap to step off the board' : 'press V to step off the board'}</small>`;
 }
-$('viewBtn').onclick = () => { if (mode !== 'ride' || paused) return; view.on ? exitView() : view.near && enterView(); };
+$('viewBtn').onclick = () => { if (mode !== 'ride' || paused) return; view.on ? exitView() : tryView(); };
+function tryView() { const S = rider.S; if (nearLift || S.wipe > 0) return; if (S.air || S.vel.length() > 8) { toast('Slow down to step off and look around', 1400); return; } enterView(); }
 let vdrag = null;
 cv.addEventListener('pointerdown', e => { if (view.on) vdrag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
 addEventListener('pointermove', e => { if (vdrag && e.pointerId === vdrag.id) { view.yaw -= (e.clientX - vdrag.x) * .006; view.pitch = clamp(view.pitch + (e.clientY - vdrag.y) * .004, -.35, .7); vdrag.x = e.clientX; vdrag.y = e.clientY; view.t = 0; } });

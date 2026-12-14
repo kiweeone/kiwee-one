@@ -131,27 +131,30 @@ function taper(r1, r2, len, mat) {
   for (let i = 0; i <= N; i++) { const a = i / N * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r1, Math.sin(a) * r1)); }
   const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), mat); m.castShadow = true; return m;
 }
+// voxel bear: every part is a cloud of little cubes sampled from simple shapes – chunky, pixel-art look
+function voxels(inside, [x0, x1, y0, y1, z0, z1], vs, color) {
+  const pts = [];
+  for (let x = x0; x <= x1; x += vs) for (let y = y0; y <= y1; y += vs) for (let z = z0; z <= z1; z += vs) if (inside(x, y, z)) pts.push([x, y, z]);
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(vs, vs, vs), new THREE.MeshStandardMaterial({ roughness: .9 }), pts.length), mt = new THREE.Matrix4(), c = new THREE.Color();
+  pts.forEach((q, i) => { mt.makeTranslation(q[0], q[1], q[2]); m.setMatrixAt(i, mt); m.setColorAt(i, c.set(color(q[0], q[1], q[2]))); });
+  m.castShadow = true; m.receiveShadow = true; return m;
+}
 function bearModel() {
-  const g = new THREE.Group(), fur = M('#4e3320', .95), fur2 = M('#3d2717', .95), muzzle = M('#8a6a48', .9), dark = M('#141010', .6);
-  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+  const g = new THREE.Group(), vs = .1, hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+  const furs = ['#5a3a20', '#4e321c', '#634127', '#563820'], fur = (x, y, z) => furs[(hash(x, y, z) * 4) | 0];
+  const E = (cx, cy, cz, rx, ry, rz) => (x, y, z) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1;
   const body = new THREE.Group(); body.position.y = .95; g.add(body);
-  const B = (geo, mat, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; body.add(m); return m; };
-  B(new THREE.SphereGeometry(.5, 20, 14), fur, 0, 0, -.05, .95, .9, 1.55);      // barrel
-  B(new THREE.SphereGeometry(.42, 18, 12), fur2, 0, .2, .42, 1.05, .95, 1.0);   // shoulder hump
-  B(new THREE.SphereGeometry(.44, 18, 12), fur, 0, .02, -.6, 1.0, .9, .9);      // rump
-  B(new THREE.SphereGeometry(.08, 8, 6), fur2, 0, .12, -.98, 1, 1, 1);          // stub tail
-  const head = new THREE.Group(); head.position.set(0, .12, .9); body.add(head);
-  const H = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; head.add(m); return m; };
-  H(new THREE.SphereGeometry(.27, 18, 14), fur, 0, 0, 0, 1.05, .95, 1.05);
-  const sn = H(new THREE.CylinderGeometry(.1, .15, .3, 14), muzzle, 0, -.06, .26); sn.rotation.x = Math.PI / 2;
-  H(new THREE.SphereGeometry(.055, 10, 8), dark, 0, -.03, .42, 1.2, .8, .8);    // nose
-  for (const s of [-1, 1]) { H(new THREE.SphereGeometry(.075, 10, 8), fur2, s * .17, .21, -.02, 1, 1, .6); H(new THREE.SphereGeometry(.03, 8, 6), dark, s * .11, .07, .22); }
-  // legs: shoulders/hips thick, paws dark; pivots for the walk cycle
+  const torso = E(0, 0, -.05, .46, .42, .8), hump = E(0, .2, .42, .44, .38, .38);
+  body.add(voxels((x, y, z) => torso(x, y, z) || hump(x, y, z), [-.5, .5, -.45, .6, -.9, .85], vs, (x, y, z) => y < -.25 ? '#3e2716' : fur(x, y, z)));
+  body.add(voxels((x, y, z) => Math.abs(x) < .06 && Math.abs(y - .1) < .06 && Math.abs(z + .88) < .06, [-.1, .1, 0, .2, -.95, -.8], vs, () => '#3e2716'));   // stub tail
+  const head = new THREE.Group(); head.position.set(0, .14, .92); body.add(head);
+  const skull = E(0, 0, 0, .27, .25, .26);
+  head.add(voxels((x, y, z) => skull(x, y, z) || (Math.abs(x) < .12 && y > -.16 && y < .04 && z > .1 && z < .42) || (Math.abs(Math.abs(x) - .18) < .07 && y > .16 && y < .32 && Math.abs(z + .02) < .06),
+    [-.3, .3, -.3, .35, -.3, .45], vs, (x, y, z) => z > .3 && y > -.06 ? '#141010' : z > .14 && y < .05 && Math.abs(x) < .14 ? '#9a7650' : y > .16 && Math.abs(Math.abs(x) - .18) < .05 ? '#3e2716' : (y > .02 && y < .12 && Math.abs(Math.abs(x) - .12) < .05 && z > .17 ? '#0d0b0a' : fur(x, y, z))));
   const legs = [];
   for (const [x, z, fr] of [[-.27, .45, 1], [.27, .45, 1], [-.28, -.58, 0], [.28, -.58, 0]]) {
-    const piv = new THREE.Group(); piv.position.set(x, .95 - .05, z); g.add(piv);
-    piv.add(taper(.17, .11, .72, fur));
-    const paw = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), fur2); paw.scale.set(1, .55, 1.35); paw.position.set(0, -.84, .05); paw.castShadow = true; piv.add(paw);
+    const piv = new THREE.Group(); piv.position.set(x, .9, z); g.add(piv);
+    piv.add(voxels((px, py, pz) => py > -.9 && py <= .05 && (px * px + pz * pz) <= (.16 - (-py) * .05) ** 2 * 1.2 || (py > -.95 && py <= -.8 && Math.abs(px) < .14 && pz > -.12 && pz < .22), [-.2, .2, -.95, .1, -.2, .25], vs, (px, py, pz) => py < -.75 ? '#2f1e12' : fur(px + x, py, pz + z)));
     legs.push({ piv, fr, ph: (x < 0) === !!fr ? 0 : Math.PI });
   }
   g.userData = { legs, body, head };

@@ -100,6 +100,10 @@ body.air #bPush,body.air #mini{display:none}body.air #bSpin,body.air #bGrab{disp
 #cocoa{justify-content:flex-end;background:linear-gradient(180deg,rgba(26,26,26,0) 50%,rgba(26,26,26,.3))}
 .cardhead{background:var(--gold);padding:clamp(16px,2.6vw,26px) clamp(18px,4vw,48px)}
 .cardhead h2{margin:0;font:900 clamp(32px,5vw,54px)/1 var(--font);letter-spacing:-.04em}
+#drinks{display:flex;gap:6px;align-items:center;background:var(--gold);padding:0 clamp(18px,4vw,48px) 14px;flex-wrap:wrap}
+#drinks button{border:0;background:rgba(255,255,255,.55);font:900 22px var(--font);padding:6px 10px;min-width:52px;cursor:pointer;line-height:1}
+#drinks button small{display:block;font:800 10px var(--font);letter-spacing:.06em;text-transform:uppercase;margin-top:3px}
+#drinks button.on{background:var(--ink);color:#fff}#dList{display:none;gap:6px;flex-wrap:wrap}#drinks.open #dList{display:flex}#drinks.open #dMore{display:none}
 #cstats{display:grid;grid-template-columns:repeat(5,1fr);background:var(--snow)}
 #cstats div{padding:14px clamp(10px,2vw,24px);border-right:1px solid #e5e5e5}
 #cstats b{display:block;font:900 clamp(20px,2.6vw,30px)/1.1 var(--font);letter-spacing:-.03em}
@@ -193,7 +197,9 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 </div></div>
 
 <div id="cocoa" class="overlay"><div class="wrap">
-  <div class="cardhead"><div class="label">Gondola base · 1,315 m</div><h2>Hot cocoa ☕</h2></div>
+  <div class="cardhead"><div class="label">Gondola base · 1,315 m</div><h2 id="drinkName">Hot cocoa ☕</h2></div>
+  <div id="drinks"><button id="dMore" aria-label="Something else to drink">＋<small>something else?</small></button><span id="dList">
+    <button data-d="cocoa" class="on">☕<small>cocoa</small></button><button data-d="beer">🍺<small>beer</small></button><button data-d="tea">🍵<small>tea</small></button><button data-d="grog">🍷<small>grog</small></button><button data-d="flask">🥃<small>flask</small></button></span></div>
   <div id="cstats"></div>
   <div class="bands">
     <button class="band b-lime" id="up1">Up again · Yastrebets<span class="arr">🚠</span></button>

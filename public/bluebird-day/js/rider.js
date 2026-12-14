@@ -51,12 +51,31 @@ export async function makeRider(base, scene) {
   for (const s of ['Left', 'Right']) { const iq = B[s + 'Hand'].getWorldQuaternion(new Q()).invert(); handAx[s] = { f: wpos(B[s + 'Hand']).sub(wpos(B[s + 'ForeArm'])).normalize().applyQuaternion(iq), n: new V3(0, -1, 0).applyQuaternion(iq) }; }
   const basisQ = (f, n) => { const F = f.clone().normalize(), N = n.clone().addScaledVector(F, -n.dot(F)).normalize(), S = new V3().crossVectors(F, N); return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(F, N, S)); };
   const orientHand = (s, fW, nW) => { const a = handAx[s]; setW(B[s + 'Hand'], basisQ(fW, nW).multiply(basisQ(a.f, a.n).invert())); };
-  // a cocoa mug for the finish scene
-  const mug = new THREE.Group();
-  { const body = new THREE.Mesh(new THREE.CylinderGeometry(.045, .04, .1, 18), new THREE.MeshStandardMaterial({ color: '#c8352b', roughness: .45 })); mug.add(body);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(.041, .041, .005, 18), new THREE.MeshStandardMaterial({ color: '#5a3221', roughness: .3 })); top.position.y = .046; mug.add(top);
-    const cream = new THREE.Mesh(new THREE.SphereGeometry(.03, 12, 8), new THREE.MeshStandardMaterial({ color: '#fbf5ea', roughness: .8 })); cream.scale.y = .5; cream.position.y = .05; mug.add(cream);
-    const h = new THREE.Mesh(new THREE.TorusGeometry(.025, .007, 8, 14, Math.PI), body.material); h.rotation.z = -Math.PI / 2; h.position.x = .045; mug.add(h); }
+  // the drink at the finish: cocoa by default; beer, tea, grog or a hip flask of whiskey from the menu
+  const mug = new THREE.Group(), drinks = {};
+  const Mt = (c, r = .45, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o }), add = (g, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); g.add(o); return o; };
+  { const g = drinks.cocoa = new THREE.Group(), red = Mt('#c8352b');
+    add(g, new THREE.CylinderGeometry(.045, .04, .1, 18), red); add(g, new THREE.CylinderGeometry(.041, .041, .005, 18), Mt('#5a3221', .3), 0, .046);
+    const cr = add(g, new THREE.SphereGeometry(.03, 12, 8), Mt('#fbf5ea', .8), 0, .05); cr.scale.y = .5;
+    const h = add(g, new THREE.TorusGeometry(.025, .007, 8, 14, Math.PI), red, .045); h.rotation.z = -Math.PI / 2; }
+  { const g = drinks.beer = new THREE.Group(), glass = Mt('#f6f2e4', .05, { transparent: true, opacity: .2, depthWrite: false });          // tall pint glass, amber beer, foam head
+    add(g, new THREE.CylinderGeometry(.046, .036, .17, 20, 1, true), glass, 0, .03); add(g, new THREE.CylinderGeometry(.043, .035, .13, 20), Mt('#c97f0a', .12), 0, .01);
+    const f = add(g, new THREE.CylinderGeometry(.045, .044, .03, 20), Mt('#fffaf0', .9), 0, .09); add(g, new THREE.SphereGeometry(.044, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), Mt('#fffaf0', .9), 0, .104).scale.y = .35; }
+  { const g = drinks.tea = new THREE.Group(), w = Mt('#f7f7f4', .3);                                                    // white cup, tea, a tag on a string
+    add(g, new THREE.CylinderGeometry(.047, .034, .075, 20), w, 0, -.01); add(g, new THREE.CylinderGeometry(.044, .044, .004, 20), Mt('#8a4a12', .2), 0, .024);
+    const h = add(g, new THREE.TorusGeometry(.022, .006, 8, 14, Math.PI), w, .046, -.01); h.rotation.z = -Math.PI / 2;
+    add(g, new THREE.CylinderGeometry(.0012, .0012, .07, 4), Mt('#eeeeee'), -.04, .0, .0).rotation.z = .25; add(g, new THREE.BoxGeometry(.02, .025, .003), Mt('#f2c200', .6), -.05, -.035, 0); }
+  { const g = drinks.grog = new THREE.Group(), glass = Mt('#ffffff', .05, { transparent: true, opacity: .18, depthWrite: false });          // glass mug of hot grog with an orange slice and cinnamon
+    add(g, new THREE.CylinderGeometry(.044, .04, .11, 20, 1, true), glass); add(g, new THREE.CylinderGeometry(.041, .038, .09, 20), Mt('#7a1e0c', .12), 0, -.008);
+    const h = add(g, new THREE.TorusGeometry(.027, .006, 8, 14, Math.PI), glass, .044); h.rotation.z = -Math.PI / 2;
+    const o = add(g, new THREE.CylinderGeometry(.02, .02, .006, 16), Mt('#f39a1e', .5), -.03, .055, 0); o.rotation.x = Math.PI / 2;
+    add(g, new THREE.CylinderGeometry(.004, .004, .09, 6), Mt('#7a3d1a', .8), .012, .06, .01).rotation.z = .35; }
+  { const g = drinks.flask = new THREE.Group(), steel = Mt('#c3c8cd', .2, { metalness: .9 });                            // hip flask of whiskey
+    const b = add(g, new THREE.CylinderGeometry(.04, .04, .1, 24), steel); b.scale.z = .35;
+    add(g, new THREE.CylinderGeometry(.012, .012, .02, 12), steel, 0, .06); add(g, new THREE.CylinderGeometry(.014, .014, .012, 12), Mt('#2a2a2a', .4), 0, .074);
+    const l = add(g, new THREE.BoxGeometry(.045, .03, .002), Mt('#6b3e1a', .7), 0, 0, .0145); }
+  for (const k in drinks) { drinks[k].visible = k === 'cocoa'; mug.add(drinks[k]); }
+  mug.userData.set = k => { for (const d in drinks) drinks[d].visible = d === k; };
   mug.scale.setScalar(1.35); mug.visible = false; scene.add(mug);
 
   const S = { grabType: 'indy', boost: 0, pos: new V3(), vel: new V3(), h: 0, edge: 0, crouch: 0, air: false, airT: 0, look: 0, charge: 0, wipe: 0, spin: 0, brake: 0, tuck: 0, grab: 0, grabT: 0, spinAcc: 0, switch: false, grounded: true, onPiste: true, mode: 'ride', sip: 0 };

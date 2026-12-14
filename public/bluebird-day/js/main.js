@@ -467,6 +467,15 @@ addEventListener('pagehide', () => flushKm(true)); document.addEventListener('vi
 function giveHoney() { showTrick('🍯 Honey!', 'a gift from the bear'); toast('🐻 The bear gave you a jar of honey!', 3200); chime(); setTimeout(chime, 180); trickPts += 300; honey++; }
 let honey = 0;
 
+// ---------- what to drink at the bottom ----------
+const DRINKS = { cocoa: 'Hot cocoa ☕', beer: 'Cold beer 🍺', tea: 'Mountain tea 🍵', grog: 'Hot grog 🍷', flask: 'A nip of whiskey 🥃' };
+let drink = 'cocoa'; try { drink = localStorage.getItem('bbd-drink') || 'cocoa'; } catch (e) {}
+function setDrink(k) { if (!DRINKS[k]) k = 'cocoa'; drink = k; rider.mug.userData.set(k); $('drinkName').textContent = DRINKS[k];
+  document.querySelectorAll('#dList button').forEach(b => b.classList.toggle('on', b.dataset.d === k)); try { localStorage.setItem('bbd-drink', k); } catch (e) {} }
+$('dMore').onclick = () => $('drinks').classList.add('open');
+document.querySelectorAll('#dList button').forEach(b => b.onclick = () => { setDrink(b.dataset.d); chime(); });
+setDrink(drink); if (drink !== 'cocoa') $('drinks').classList.add('open');
+
 // ---------- main loop ----------
 const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
 const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();

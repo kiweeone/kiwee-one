@@ -9,6 +9,33 @@ const tint = (g, snow = .55) => {  // white snow on upward faces
   return g;
 };
 
+
+// ---------- canvas textures (wood, stone, concrete, facades) ----------
+const TX = {};
+function ctex(key, w, h, draw, rep = [1, 1]) {
+  if (TX[key]) return TX[key];
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = 4; return (TX[key] = t);
+}
+const R0 = rnd(3);
+const woodTex = () => ctex('wood', 256, 256, (g, W, H) => { for (let y = 0; y < H; y += 16) { const v = 70 + R0() * 30; g.fillStyle = `rgb(${v + 40},${v + 10},${v - 20})`; g.fillRect(0, y, W, 15); g.fillStyle = 'rgba(30,15,5,.55)'; g.fillRect(0, y + 15, W, 1.5); for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(40,20,5,${.08 + R0() * .1})`; g.fillRect(R0() * W, y + R0() * 14, 30 + R0() * 80, 1); } } });
+const stoneTex = () => ctex('stone', 256, 256, (g, W, H) => { g.fillStyle = '#6d6862'; g.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 22) for (let x = -(y % 44 ? 18 : 0); x < W; x += 36) { const v = 110 + R0() * 50; g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.beginPath(); g.roundRect(x + 2, y + 2, 32 + R0() * 6, 18, 6); g.fill(); } });
+const concTex = () => ctex('conc', 128, 128, (g, W, H) => { g.fillStyle = '#c9ccd0'; g.fillRect(0, 0, W, H); for (let i = 0; i < 900; i++) { const v = 170 + R0() * 60; g.fillStyle = `rgba(${v},${v},${v + 4},.35)`; g.fillRect(R0() * W, R0() * H, 2, 2); } g.fillStyle = 'rgba(90,95,100,.35)'; g.fillRect(0, 62, W, 2); });
+function facadeTex(key, wall, win, floors, cols, balcony) {
+  return ctex(key, 256, 256, (g, W, H) => {
+    g.fillStyle = wall; g.fillRect(0, 0, W, H);
+    const fh = H / floors, cw = W / cols;
+    for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
+      const x = c * cw + cw * .2, y = f * fh + fh * .22, ww = cw * .6, hh = fh * .55;
+      g.fillStyle = '#f3efe6'; g.fillRect(x - 2, y - 2, ww + 4, hh + 4); g.fillStyle = win; g.fillRect(x, y, ww, hh);
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x, y, ww * .45, hh);
+      g.fillStyle = '#5a3b22'; g.fillRect(x - cw * .1, y, cw * .08, hh); g.fillRect(x + ww + cw * .02, y, cw * .08, hh);   // shutters
+      if (balcony) { g.fillStyle = '#6b4526'; g.fillRect(c * cw, y + hh + 2, cw, 5); for (let k = 0; k < 6; k++) g.fillRect(c * cw + k * cw / 6, y + hh * .62, 2, hh * .4); }
+    }
+  });
+}
+const MT = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: .85 }, o));
+
 // ---------- trees ----------
 function spruceGeo(detail) {
   const parts = [];
@@ -75,13 +102,19 @@ export function cabinGeo() {
   const grip = new THREE.BoxGeometry(.5, .25, .25); grip.translate(0, 3.3, 0);
   return mergeGeometries([colorGeo(body, '#ff7a1a'), colorGeo(roof, '#ff8a2a'), colorGeo(win, '#1d2a36'), colorGeo(winS, '#1d2a36'), colorGeo(arm, '#9aa0a8'), colorGeo(grip, '#6e737a')].map(g => g.index ? g.toNonIndexed() : g));
 }
-function chairGeo() {
+export function chairGeo() {
   const seat = new THREE.BoxGeometry(2.3, .1, .55); seat.translate(0, 0, .1);
   const back = new THREE.BoxGeometry(2.3, .7, .08); back.translate(0, .4, -.18);
   const bar = new THREE.CylinderGeometry(.03, .03, 2.3, 5); bar.rotateZ(Math.PI / 2); bar.translate(0, .65, .5);
   const hang = new THREE.CylinderGeometry(.045, .045, 2.6, 6); hang.translate(0, 1.45, -.15);
   const grip = new THREE.BoxGeometry(.4, .22, .25); grip.translate(0, 2.8, -.15);
   return mergeGeometries([colorGeo(seat, '#2a2f37'), colorGeo(back, '#2a2f37'), colorGeo(bar, '#c8ccd2'), colorGeo(hang, '#8d939b'), colorGeo(grip, '#5d6168')].map(g => g.index ? g.toNonIndexed() : g));
+}
+export function jbarGeo() {
+  const rod = new THREE.CylinderGeometry(.025, .025, 3.1, 5); rod.translate(0, -1.55, 0);
+  const box = new THREE.CylinderGeometry(.09, .09, .5, 8); box.translate(0, -.1, 0);
+  const t = new THREE.CylinderGeometry(.04, .04, .62, 6); t.rotateZ(Math.PI / 2); t.translate(.24, -3.1, 0);
+  return mergeGeometries([colorGeo(rod, '#9aa0a8'), colorGeo(box, '#d8402f'), colorGeo(t, '#2a2f37')].map(g => g.index ? g.toNonIndexed() : g));
 }
 function towerGeo(h) {
   const leg = new THREE.CylinderGeometry(.35, .55, h, 8); leg.translate(0, h / 2, 0);
@@ -97,72 +130,149 @@ function station(w, d, h, wall, roof) {
   g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true });
   return g;
 }
-function chalet(w, d, h, wall = '#6b4a30', stone = false) {
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w, h * .45, d), M(stone ? '#8a8580' : '#7d776f', .95)); base.position.y = h * .22; g.add(base);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(w, h * .55, d), M(wall, .85)); top.position.y = h * .45 + h * .275; g.add(top);
-  const roofS = new THREE.Shape(); roofS.moveTo(-w / 2 - 1, 0); roofS.lineTo(0, h * .55); roofS.lineTo(w / 2 + 1, 0); roofS.lineTo(-w / 2 - 1, 0);
-  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(roofS, { depth: d + 1.6, bevelEnabled: false }), M('#f2f5f9', .9)); roof.position.set(0, h, -d / 2 - .8); g.add(roof);
-  for (let i = -1; i <= 1; i++) { const wdw = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, .1), M('#ffd98a', .4)); wdw.material.emissive = new THREE.Color('#ffb24a'); wdw.material.emissiveIntensity = .25; wdw.position.set(i * w / 3.2, h * .7, d / 2 + .06); g.add(wdw); }
+function chalet(w, d, h, wall = '#6b4a30', stone = false, opts = {}) {
+  const g = new THREE.Group(), base = h * .4, top = h * .6;
+  const wood = woodTex().clone(); wood.needsUpdate = true; wood.repeat.set(w / 4, top / 4);
+  const st = stoneTex().clone(); st.needsUpdate = true; st.repeat.set(w / 3, base / 2);
+  const baseM = new THREE.Mesh(new THREE.BoxGeometry(w, base, d), MT({ map: st, color: stone ? '#bdb6ad' : '#a8a198' })); baseM.position.y = base / 2; g.add(baseM);
+  const up = new THREE.Mesh(new THREE.BoxGeometry(w - .3, top, d - .3), MT({ map: wood, color: wall })); up.position.y = base + top / 2; g.add(up);
+  // gabled roof with big overhang + snow cap
+  const ov = 1.4, rh = Math.min(w, d) * .38, sh = new THREE.Shape(); sh.moveTo(-w / 2 - ov, 0); sh.lineTo(0, rh); sh.lineTo(w / 2 + ov, 0); sh.lineTo(w / 2 + ov, -.35); sh.lineTo(0, rh - .35); sh.lineTo(-w / 2 - ov, -.35); sh.closePath();
+  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d + ov * 2, bevelEnabled: false }), MT({ color: '#4a3424', roughness: .8 })); roof.position.set(0, h, -d / 2 - ov); g.add(roof);
+  const ss = new THREE.Shape(); ss.moveTo(-w / 2 - ov - .05, .02); ss.lineTo(0, rh + .32); ss.lineTo(w / 2 + ov + .05, .02); ss.lineTo(0, rh - .02); ss.closePath();
+  const snow = new THREE.Mesh(new THREE.ExtrudeGeometry(ss, { depth: d + ov * 2 + .1, bevelEnabled: true, bevelSize: .12, bevelThickness: .12, bevelSegments: 2 }), MT({ color: '#f7f9fc', roughness: .95 })); snow.position.set(0, h, -d / 2 - ov - .05); g.add(snow);
+  // gable end: dark timber triangle with a window
+  for (const s of [-1, 1]) { const gs = new THREE.Shape(); gs.moveTo(-w / 2 + .15, 0); gs.lineTo(0, rh - .2); gs.lineTo(w / 2 - .15, 0); gs.closePath(); const ge = new THREE.Mesh(new THREE.ShapeGeometry(gs), MT({ map: wood, color: wall })); ge.position.set(0, h, s * (d / 2 - .14)); if (s < 0) ge.rotation.y = Math.PI; g.add(ge); }
+  // windows with frames + shutters on both long sides, door, balcony on the front
+  const frameM = MT({ color: '#f1ece2' }), glassM = new THREE.MeshStandardMaterial({ color: '#2c3a46', roughness: .15, metalness: .4, emissive: '#ffb75a', emissiveIntensity: .12 }), shutM = MT({ color: opts.shutter || '#2f4a2a' });
+  const nW = Math.max(2, Math.floor(w / 3.2));
+  for (const s of [-1, 1]) for (let i = 0; i < nW; i++) for (const [fy, sc] of [[base + top * .5, 1], [base * .55, .8]]) {
+    if (sc < 1 && i === Math.floor(nW / 2) && s > 0) continue;
+    const x = -w / 2 + (i + .5) * w / nW, zz = s * (d / 2 - .1);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(1.25 * sc, 1.35 * sc, .12), frameM); fr.position.set(x, fy, zz + s * .02); g.add(fr);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(1.0 * sc, 1.1 * sc, .14), glassM); gl.position.set(x, fy, zz + s * .03); g.add(gl);
+    for (const k of [-1, 1]) { const sh2 = new THREE.Mesh(new THREE.BoxGeometry(.5 * sc, 1.3 * sc, .08), shutM); sh2.position.set(x + k * .9 * sc, fy, zz + s * .05); g.add(sh2); }
+  }
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.3, .2), MT({ map: wood, color: '#5a3a1f' })); door.position.set(0, 1.15, d / 2); g.add(door);
+  // balcony
+  const bal = new THREE.Group(); bal.position.set(0, base + .05, d / 2 + .9); g.add(bal);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(w * .8, .18, 1.8), MT({ map: wood, color: '#7a5434' })); bal.add(deck);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(w * .8, .12, .12), MT({ color: '#5a3a1f' })); rail.position.set(0, 1.0, .85); bal.add(rail);
+  for (let i = 0; i <= Math.floor(w * .8 / .35); i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.08, .9, .06), MT({ color: '#6b4526' })); b.position.set(-w * .4 + i * .35, .5, .85); bal.add(b); }
+  for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.2, base + .1, .2), MT({ color: '#5a3a1f' })); post.position.set(s * w * .38, -base / 2, .8); bal.add(post); }
+  // chimney + sign
+  const ch = new THREE.Mesh(new THREE.BoxGeometry(.8, 2.2, .8), MT({ map: st, color: '#a59d93' })); ch.position.set(w * .25, h + rh * .6, -d * .15); g.add(ch);
+  const chs = new THREE.Mesh(new THREE.BoxGeometry(.95, .25, .95), MT({ color: '#f7f9fc' })); chs.position.set(w * .25, h + rh * .6 + 1.15, -d * .15); g.add(chs);
+  if (opts.sign) { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c2 = cv.getContext('2d'); c2.fillStyle = '#3b2414'; c2.fillRect(0, 0, 512, 128); c2.strokeStyle = '#e8c66a'; c2.lineWidth = 6; c2.strokeRect(6, 6, 500, 116); c2.fillStyle = '#f6e7c8'; c2.font = '800 60px Inter, sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(opts.sign, 256, 68, 480); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); sg.position.set(0, base + top * .86, d / 2 + .02); g.add(sg); }
   g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true });
+  return g;
+}
+function hotel(w, d, floors, wall, win) {
+  const g = new THREE.Group(), fh = 3.1, h = floors * fh;
+  const ft = facadeTex('fac' + wall + floors, wall, win, 4, 4, true).clone(); ft.needsUpdate = true; ft.repeat.set(w / 12, floors / 4);
+  const ft2 = ft.clone(); ft2.needsUpdate = true; ft2.repeat.set(d / 12, floors / 4);
+  const side = MT({ map: ft2 }), front = MT({ map: ft }), roofM = MT({ color: '#5b4636' });
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, roofM, roofM, front, front]); b.position.y = h / 2; g.add(b);
+  const st = stoneTex().clone(); st.needsUpdate = true; st.repeat.set(w / 3, 1.5);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + .2, 2.4, d + .2), MT({ map: st, color: '#b8b0a6' })); plinth.position.y = 1.2; g.add(plinth);
+  const rh = d * .32, sh = new THREE.Shape(); sh.moveTo(-d / 2 - 1.2, 0); sh.lineTo(0, rh); sh.lineTo(d / 2 + 1.2, 0); sh.closePath();
+  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: w + 2, bevelEnabled: false }), MT({ color: '#f5f8fc', roughness: .95 })); roof.rotation.y = Math.PI / 2; roof.position.set(-w / 2 - 1, h, 0); g.add(roof);
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true });
+  return g;
+}
+// lift terminal: open bay facing the line, big roof, bullwheel the cabins/chairs swing around
+function terminal(kind) {
+  const big = kind === 'gondola', W = big ? 13 : 9, L = big ? 16 : 10, H = big ? 6.4 : 5.3;
+  const g = new THREE.Group(), conc = concTex().clone(); conc.needsUpdate = true; conc.repeat.set(3, 2);
+  const cM = MT({ map: conc }), steel = MT({ color: '#8e979f', metalness: .5, roughness: .45 }), roofC = big ? '#d9462b' : '#2f5f9e';
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 2, 1.2, L + 2), cM); slab.position.y = .6; g.add(slab);
+  // back half enclosed (machine room), front half open bay with columns
+  const back = new THREE.Mesh(new THREE.BoxGeometry(W, H * .62, L * .4), cM); back.position.set(0, 1.2 + H * .31, -L * .3); g.add(back);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(W + .05, 1.1, L * .4 + .05), new THREE.MeshStandardMaterial({ color: '#22303c', roughness: .2, metalness: .5 })); band.position.set(0, 1.2 + H * .45, -L * .3); g.add(band);
+  for (const sx of [-1, 1]) for (const z of [-.05, .25, .5]) { const col = new THREE.Mesh(new THREE.BoxGeometry(.5, H, .5), steel); col.position.set(sx * (W / 2 - .3), 1.2 + H / 2, z * L); g.add(col); }
+  // roof: low pitched, colour block edge, thick snow
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 2.4, .6, L + 2.4), MT({ color: '#e9edf1' })); roof.position.y = 1.2 + H + .3; g.add(roof);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(W + 2.5, .7, L + 2.5), MT({ color: roofC })); edge.position.y = 1.2 + H - .05; g.add(edge);
+  const snow = new THREE.Mesh(new THREE.BoxGeometry(W + 2.2, .45, L + 2.2), MT({ color: '#f8fafd', roughness: .95 })); snow.position.y = 1.2 + H + .75; g.add(snow);
+  // bullwheel under the roof at the open end
+  const bw = new THREE.Group(); bw.position.set(0, 1.2 + H - 1.4, L * .12); g.add(bw);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(big ? 2.6 : 2.2, .16, 8, 40), MT({ color: '#ffcf3a', metalness: .4, roughness: .4 })); rim.rotation.x = Math.PI / 2; bw.add(rim);
+  for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry((big ? 5.2 : 4.4), .12, .14), steel); sp.rotation.y = i * Math.PI / 6; bw.add(sp); }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .6, 16), steel); bw.add(hub);
+  // boarding rail + platform edge stripes
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(W - 1, .05, .4), MT({ color: '#ffcf3a' })); strip.position.set(0, 1.23, L * .32); g.add(strip);
+  // name board
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 160; const c2 = cv.getContext('2d'); c2.fillStyle = roofC; c2.fillRect(0, 0, 1024, 160); c2.fillStyle = '#fff'; c2.font = '900 92px Inter, sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(big ? 'ЯСТРЕБЕЦ · YASTREBETS' : 'ЯСТРЕБЕЦ ЕКСПРЕС', 512, 84);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const nb = new THREE.Mesh(new THREE.PlaneGeometry(W * .85, W * .85 * 160 / 1024), new THREE.MeshBasicMaterial({ map: t })); nb.position.set(0, 1.2 + H - .05, L / 2 + 1.27); g.add(nb);
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true });
+  g.userData = { bw, W, L, H };
   return g;
 }
 
 export function makeLifts(T, world, scene) {
-  const lifts = {}; const tmp = new THREE.Vector3();
+  const lifts = {}, Y = new THREE.Vector3(0, 1, 0), spin = [];
   for (const [k, l] of Object.entries(world.lifts)) {
-    const path = l.path.map(p => new THREE.Vector3(p[0], p[1], p[2]));
-    // towers at interior path vertices + every ~120 m on long spans
-    const towers = []; const tall = k === 'gondola' ? 11 : k === 'yastrebets_express' || k === 'markudjik_2' ? 9 : 6;
-    const pts = [path[0]];
-    for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], n = Math.max(1, Math.round(a.distanceTo(b) / (k === 'gondola' ? 120 : 70))); for (let s = 1; s <= n; s++) pts.push(a.clone().lerp(b, s / n)); }
+    const vehicles = k === 'gondola' || k === 'yastrebets_express' || k === 'markudjik_2';
+    const drag = /markudjik_[013]|carpet/.test(k);
+    const path = l.path.map(p => new THREE.Vector3(p[0], 0, p[2]));
+    const dir = path[path.length - 1].clone().sub(path[0]).setY(0).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const tall = k === 'gondola' ? 12 : vehicles ? 9.5 : 6.5, R = k === 'gondola' ? 2.6 : 2.2;
+    const bwH = k === 'gondola' ? 5.6 : 4.5;      // bullwheel height above the station ground
+    // tower positions along the line (every ~110 m gondola / 70 m chairs)
+    const pts = [path[0].clone()];
+    for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], n = Math.max(1, Math.round(a.distanceTo(b) / (k === 'gondola' ? 110 : 70))); for (let s = 1; s <= n; s++) pts.push(a.clone().lerp(b, s / n)); }
     for (const p of pts) p.y = T.heightAt(p.x, p.z);
-    const top = pts.map((p, i) => new THREE.Vector3(p.x, p.y + (i === 0 || i === pts.length - 1 ? 5.5 : tall), p.z));
-    const dir = path[path.length - 1].clone().sub(path[0]); dir.y = 0; dir.normalize();
-    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const midN = world.nodes.gondola_mid, isMid = p => k === 'gondola' && Math.hypot(p.x - midN[0], p.z - midN[2]) < 25;
+    const top = pts.map((p, i) => new THREE.Vector3(p.x, p.y + (i === 0 || i === pts.length - 1 || isMid(p) ? bwH : tall), p.z));
     if (k !== 'markudjik_carpet') {
-      const tg = towerGeo(tall), tmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .3 });
-      const im = new THREE.InstancedMesh(tg, tmat, pts.length); let c = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), side);
-      for (let i = 1; i < pts.length - 1; i++) im.setMatrixAt(c++, m4.compose(pts[i], q, new THREE.Vector3(1, 1, 1)));
+      const im = new THREE.InstancedMesh(towerGeo(tall), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35 }), pts.length);
+      let c = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), side);
+      for (let i = 1; i < pts.length - 1; i++) if (!isMid(pts[i])) im.setMatrixAt(c++, m4.compose(pts[i], q, drag ? new THREE.Vector3(.55, 1, .55) : new THREE.Vector3(1, 1, 1)));
       im.count = c; im.castShadow = true; scene.add(im);
     }
-    // cable polylines with sag (two lines: up / down)
-    const sag = (a, b, t) => -Math.sin(t * Math.PI) * a.distanceTo(b) * .012;
-    const line = off => { const out = []; for (let i = 0; i < top.length - 1; i++) for (let s = 0; s < 8; s++) { const t = s / 8, p = top[i].clone().lerp(top[i + 1], t); p.y += sag(top[i], top[i + 1], t); out.push(p.addScaledVector(side, off)); } out.push(top[top.length - 1].clone().addScaledVector(side, off)); return out; };
-    const gap = k === 'gondola' ? 2.6 : 2.2;
-    const up = line(gap), down = line(-gap).reverse();
-    if (k !== 'markudjik_carpet' && !/markudjik_[013]/.test(k)) for (const c of [up, down]) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(c), new THREE.LineBasicMaterial({ color: '#30343a' })));
-    // arc-length helpers
+    // terminals at both ends (open bay toward the line) + pass-through mid station
+    const terms = [];
+    if (!drag) {
+      for (const [i, sgn] of [[0, 1], [pts.length - 1, -1]]) {
+        const t = terminal(k === 'gondola' ? 'gondola' : 'chair'), p = pts[i];
+        t.position.set(p.x - dir.x * sgn * t.userData.L * .12, p.y - .6, p.z - dir.z * sgn * t.userData.L * .12);
+        t.rotation.y = Math.atan2(dir.x * sgn, dir.z * sgn); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: sgn * (k === 'gondola' ? .35 : .5) });
+      }
+      if (k === 'gondola') { const t = terminal('gondola'), p = new THREE.Vector3(midN[0], T.heightAt(midN[0], midN[2]), midN[2]); t.userData.bw.visible = false; t.position.set(p.x, p.y - .6, p.z); t.rotation.y = Math.atan2(dir.x, dir.z); t.scale.set(1, 1, 1.5); scene.add(t); }
+    } else {
+      if (k !== 'markudjik_carpet') for (const i of [0, pts.length - 1]) { const p = pts[i], hut = chalet(4.6, 3.8, 2.9, '#6e4b2e', false, { sign: i ? '' : l.name.toUpperCase() }); hut.scale.setScalar(.9); hut.position.set(p.x + side.x * 7, T.heightAt(p.x + side.x * 7, p.z + side.z * 7) - .3, p.z + side.z * 7); hut.rotation.y = Math.atan2(-side.x, -side.z); scene.add(hut); terms.push(hut); }
+    }
+    // cable loop: up line (+side) → around top bullwheel → down line (−side) → around bottom bullwheel
+    const sag = (a, b, t) => -Math.sin(t * Math.PI) * a.distanceTo(b) * .011;
+    const lineAt = off => { const o = []; for (let i = 0; i < top.length - 1; i++) for (let s = 0; s < 8; s++) { const t = s / 8, p = top[i].clone().lerp(top[i + 1], t); p.y += sag(top[i], top[i + 1], t); o.push(p.addScaledVector(side, off)); } o.push(top[top.length - 1].clone().addScaledVector(side, off)); return o; };
+    const arc = (C, from, sgnDir) => { const o = []; for (let a = 1; a < 12; a++) { const th = a / 12 * Math.PI; o.push(C.clone().addScaledVector(side, Math.cos(th) * R).addScaledVector(dir, Math.sin(th) * R * sgnDir)); } return o; };
+    const upL = lineAt(R), dnL = lineAt(-R).reverse();
+    const loop = drag ? upL : [...upL, ...arc(top[top.length - 1], 1, 1), ...dnL, ...arc(top[0], -1, -1).reverse().map(p => p)];
+    if (!drag) { // fix bottom arc orientation: from −side back to +side going around the downhill side
+      loop.length = upL.length + 11 + dnL.length; const C = top[0]; for (let a = 1; a < 12; a++) { const th = Math.PI - a / 12 * Math.PI; loop.push(C.clone().addScaledVector(side, Math.cos(th) * R).addScaledVector(dir, -Math.sin(th) * R)); } loop.push(upL[0].clone()); }
+    const cable = new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color: '#2a2d33' })); scene.add(cable);
     const mk = c => { const s = [0]; for (let i = 1; i < c.length; i++) s.push(s[i - 1] + c[i].distanceTo(c[i - 1])); return { c, s, L: s[s.length - 1] }; };
-    const U = mk(up), Dn = mk(down);
-    const at = (P, d, out) => { d = ((d % P.L) + P.L) % P.L; let i = 1; while (i < P.s.length - 1 && P.s[i] < d) i++; const t = (d - P.s[i - 1]) / (P.s[i] - P.s[i - 1] || 1); return out.copy(P.c[i - 1]).lerp(P.c[i], t); };
-    // vehicles
+    const LOOP = mk(loop), U = mk(upL);
+    const at = (P, d, out) => { d = ((d % P.L) + P.L) % P.L; let lo = 1, hi = P.s.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (P.s[m] < d) lo = m + 1; else hi = m; } const i = lo, t = (d - P.s[i - 1]) / ((P.s[i] - P.s[i - 1]) || 1); return out.copy(P.c[i - 1]).lerp(P.c[i], t); };
     let veh = null;
-    if (k === 'gondola' || k === 'yastrebets_express' || k === 'markudjik_2') {
-      const geo = k === 'gondola' ? cabinGeo() : chairGeo(), spacing = k === 'gondola' ? 34 : 16;
-      const n = Math.floor(U.L / spacing);
-      veh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 }), n * 2);
-      veh.castShadow = true; scene.add(veh); veh.userData = { n, spacing, drop: k === 'gondola' ? 3.3 : 2.8 };
+    if (vehicles || (drag && k !== 'markudjik_carpet')) {
+      const spacing = k === 'gondola' ? 30 : drag ? 13 : 15, n = Math.floor(LOOP.L / spacing);
+      veh = new THREE.InstancedMesh(k === 'gondola' ? cabinGeo() : drag ? jbarGeo() : chairGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .15 }), n);
+      veh.castShadow = true; veh.frustumCulled = false; scene.add(veh); veh.userData = { n, spacing, drop: k === 'gondola' ? 3.3 : drag ? 0 : 2.75, gondola: k === 'gondola', drag };
     }
-    // stations
-    const st = [];
-    if (k === 'gondola') {
-      for (const [i, w, d, h, wall, roof] of [[0, 16, 12, 7, '#dfe3e8', '#3b4652'], [-1, 14, 11, 6.5, '#d8dde3', '#3b4652']]) { const s = station(w, d, h, wall, roof), p = pts.at(i); s.position.set(p.x, p.y - .3, p.z); s.rotation.y = Math.atan2(dir.x, dir.z); scene.add(s); st.push(s); }
-      const mid = world.nodes.gondola_mid, s = station(12, 10, 6, '#d8dde3', '#3b4652'); s.position.set(mid[0], T.heightAt(mid[0], mid[2]) - .3, mid[2]); s.rotation.y = Math.atan2(dir.x, dir.z); scene.add(s);
-    } else if (k === 'yastrebets_express' || k === 'markudjik_2') {
-      for (const i of [0, -1]) { const s = station(9, 8, 4.5, '#e4e7ea', '#c2462c'), p = pts.at(i); s.position.set(p.x, p.y - .3, p.z); s.rotation.y = Math.atan2(dir.x, dir.z); scene.add(s); }
-    }
-    lifts[k] = { name: l.name, path, pts, top, U, D: Dn, at, veh, side, dir, t: Math.random() * 100 };
+    lifts[k] = { key: k, name: l.name, path, pts, top, U, LOOP, at, veh, side, dir, terms, drag, chair: vehicles && k !== 'gondola', t: Math.random() * 100, hideD: null };
   }
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), p2 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), p = new THREE.Vector3(), p2 = new THREE.Vector3();
   function update(dt) {
+    for (const s of spin) s.bw.rotation.y += dt * s.s;
     for (const l of Object.values(lifts)) {
-      if (!l.veh) continue; l.t += dt * (l.veh.userData.spacing > 20 ? 4.5 : 5);
-      const { n, spacing, drop } = l.veh.userData; let c = 0;
-      for (const [P, sgn] of [[l.U, 1], [l.D, -1]]) for (let i = 0; i < n; i++) {
-        const d = i * spacing + l.t; l.at(P, d, p); l.at(P, d + 1, p2);
-        const yaw = Math.atan2(p2.x - p.x, p2.z - p.z) + Math.PI / 2; q.setFromAxisAngle(Y, yaw);
-        p.y -= drop; l.veh.setMatrixAt(c++, m4.compose(p, q, one));
+      if (!l.veh) continue; const { n, spacing, drop, gondola, drag } = l.veh.userData; l.t += dt * (gondola ? 4.5 : drag ? 2.2 : 5);
+      for (let i = 0; i < n; i++) {
+        const d = i * spacing + l.t; l.at(l.LOOP, d, p); l.at(l.LOOP, d + 1, p2);
+        q.setFromAxisAngle(Y, Math.atan2(p2.x - p.x, p2.z - p.z) + (gondola ? Math.PI / 2 : 0));
+        let hid = false; if (l.hideD != null) { const dd = (((d - l.hideD) % l.LOOP.L) + l.LOOP.L * 1.5) % l.LOOP.L - l.LOOP.L / 2; hid = Math.abs(dd) < spacing * .55; }
+        p.y -= drop; l.veh.setMatrixAt(i, m4.compose(p, q, hid ? zero : one));
       }
       l.veh.instanceMatrix.needsUpdate = true;
     }
@@ -174,16 +284,27 @@ export function makeLifts(T, world, scene) {
 export function makeBuildings(T, world, scene) {
   const n = world.nodes, put = (o, x, z, ry = 0) => { o.position.set(x, T.heightAt(x, z) - .4, z); o.rotation.y = ry; scene.add(o); return o; };
   const out = {};
-  out.tea = put(chalet(9, 7, 6, '#7a5232'), n.tea_house_top[0] + 14, n.tea_house_top[2] + 4, .4);
-  out.hut = put(chalet(16, 11, 7.5, '#6a4a2e', true), n.yastrebets_hut[0] + 8, n.yastrebets_hut[2] + 16, .2);
-  out.cafe = put(chalet(12, 9, 6.5, '#8a5a34'), n.cocoa_spot[0] + 12, n.cocoa_spot[2] - 6, -.5);
-  out.expressHut = put(chalet(10, 8, 6, '#6e4b2e'), n.express_base[0] - 22, n.express_base[2] + 8, .3);
+  out.tea = put(chalet(10, 8, 6.5, '#7a5232', false, { sign: 'TEA HOUSE', shutter: '#8a2b1f' }), n.tea_house_top[0] + 16, n.tea_house_top[2] + 6, .4);
+  out.hut = put(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ' }), n.yastrebets_hut[0] + 10, n.yastrebets_hut[2] + 20, .2);
+  out.cafe = put(chalet(13, 10, 7, '#8a5a34', false, { sign: 'HOT COCOA ☕', shutter: '#8a2b1f' }), n.cocoa_spot[0] + 14, n.cocoa_spot[2] - 8, -.5);
+  out.expressHut = put(chalet(12, 9, 6.5, '#6e4b2e', false, { sign: 'ПОПАНГЕЛОВ PUB' }), n.express_base[0] - 26, n.express_base[2] + 10, .3);
+  // on-mountain huts & shops: positions from OpenStreetMap where mapped, else next to the lift they serve (resort's own list)
+  const L = world.lifts, off = (x, z, ox, oz) => { for (let i = 0; i < 12 && T.sample(T.groom, x, z) > 20; i++) { x += ox; z += oz; } return [x, z]; };
+  const spot = (x, z, ox, oz, o, ry) => { const [a, c] = off(x, z, ox, oz); return put(o, a, c, ry); };
+  out.white = spot(L.markudjik_2.path[0][0] + 22, L.markudjik_2.path[0][2] - 14, 5, -3, chalet(12, 9, 6.5, '#efeae0', true, { sign: 'THE WHITE HOUSE', shutter: '#2f4f7a' }), 2.1);
+  out.bonkers = spot(L.markudjik_1.path[0][0] + 20, L.markudjik_1.path[0][2] - 18, 4, -4, chalet(10, 8, 6, '#7a4a2a', false, { sign: 'BONKERS BAR', shutter: '#c8352b' }), 1.7);
+  out.mk3 = spot(L.markudjik_3.path[0][0] + 14, L.markudjik_3.path[0][2] + 10, 4, 4, chalet(6, 5, 4, '#6b4a30', false, { sign: 'ЧАЙ · TEA' }), 2.4);
+  out.hills = spot(63.5, -1900.2, -4, 0, hotel(30, 14, 6, '#e8dcc8', '#2e4156'), .9);
+  out.chanovete = spot(45.3, -1864.8, -4, 2, chalet(12, 9, 6.5, '#6b4a30', true, { sign: 'CHANOVETE', shutter: '#8a2b1f' }), .6);
+  out.rent = spot(n.finish_gondola_base[0] - 26, n.finish_gondola_base[2] + 18, -3, 3, chalet(9, 7, 5.5, '#3f6fa8', false, { sign: 'SKI RENT · SHOP', shutter: '#1a1a1a' }), 2.6);
+  out.school = spot(n.start_gondola_top[0] - 22, n.start_gondola_top[2] - 10, -3, -2, chalet(7, 6, 4.6, '#c8352b', false, { sign: 'SKI SCHOOL' }), -.9);
+  out.midkiosk = spot(n.gondola_mid[0] + 18, n.gondola_mid[2] + 8, 3, 3, chalet(7, 6, 4.8, '#6b4a30', false, { sign: 'SITNYAKOVO BBQ' }), 2.8);
   // village: a few hotels near the base
   const R = rnd(9);
   for (let i = 0; i < 14; i++) {
     const a = R() * 6.28, r = 70 + R() * 120, x = n.finish_gondola_base[0] + 40 + Math.cos(a) * r, z = n.finish_gondola_base[2] - 40 + Math.sin(a) * r * .8;
     if (T.sample(T.groom, x, z) > 30) continue;
-    const h = put(chalet(14 + R() * 10, 10 + R() * 6, 9 + R() * 8, ['#8a6a4a', '#d9d2c6', '#b88b5e'][i % 3]), x, z, R() * 3);
+    if (i % 3 === 2) put(chalet(12 + R() * 6, 9 + R() * 4, 7 + R() * 2, '#7a5232'), x, z, R() * 3); else put(hotel(22 + R() * 16, 12 + R() * 4, 4 + (R() * 4 | 0), ['#efe6d6', '#e8dcc8', '#d9cbb4'][i % 3], ['#3a5068', '#2e4156'][i % 2]), x, z, R() * 3);
   }
   // café terrace: tables + umbrellas
   const terrace = new THREE.Group();
@@ -202,22 +323,22 @@ export function makeBuildings(T, world, scene) {
 const RUNCOL = { green: '#2e9e44', blue: '#1f5fd6', red: '#d42b2b', black: '#111111' };
 export function makePisteStuff(T, world, scene) {
   const poles = [], pm = new THREE.Matrix4(), q = new THREE.Quaternion();
-  const poleGeo = mergeGeometries([colorGeo(new THREE.CylinderGeometry(.035, .035, 1.8, 5).translate(0, .9, 0), '#f2f2f2').toNonIndexed(), colorGeo(new THREE.CylinderGeometry(.04, .04, .45, 5).translate(0, 1.6, 0), '#ffffff').toNonIndexed()]);
+  const poleGeo = mergeGeometries([colorGeo(new THREE.CylinderGeometry(.06, .07, 2.4, 6).translate(0, 1.2, 0), '#f4f4f4').toNonIndexed(), colorGeo(new THREE.CylinderGeometry(.075, .075, .9, 6).translate(0, 2.05, 0), '#ffffff').toNonIndexed(), colorGeo(new THREE.CylinderGeometry(.32, .32, .06, 18).rotateX(Math.PI / 2).translate(0, 2.65, 0), '#ffffff').toNonIndexed()]);
   const byColor = {};
   for (const r of world.runs) {
     if (r.link && r.w < 14) continue;
     const pts = r.pts; let acc = 0;
     for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[2] - a[2]); acc += d; if (acc < 38) continue; acc = 0;
+      const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[2] - a[2]); acc += d; if (acc < 26) continue; acc = 0;
       const nx = -(b[2] - a[2]) / d, nz = (b[0] - a[0]) / d;
-      for (const s of [-1, 1]) { const x = b[0] + nx * s * (r.w * 1.05 + 2), z = b[2] + nz * s * (r.w * 1.05 + 2); (byColor[r.color] ||= []).push(new THREE.Vector3(x, T.heightAt(x, z) - .1, z)); }
+      for (const s of [-1, 1]) { const x = b[0] + nx * s * (r.w * 1.02 + 1.5), z = b[2] + nz * s * (r.w * 1.02 + 1.5), v = new THREE.Vector3(x, T.heightAt(x, z) - .15, z); v.ry = Math.atan2(b[0] - a[0], b[2] - a[2]); (byColor[r.color] ||= []).push(v); }
     }
   }
   for (const [c, list] of Object.entries(byColor)) {
     const g = poleGeo.clone(); const col = g.attributes.color, cc = new THREE.Color(RUNCOL[c]);
-    for (let i = 0; i < col.count; i++) if (g.attributes.position.getY(i) > 1.37) col.setXYZ(i, cc.r, cc.g, cc.b);
+    for (let i = 0; i < col.count; i++) if (g.attributes.position.getY(i) > 1.58) col.setXYZ(i, cc.r, cc.g, cc.b);
     const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }), list.length);
-    list.forEach((p, i) => im.setMatrixAt(i, pm.compose(p, q, new THREE.Vector3(1, 1, 1)))); im.castShadow = true; scene.add(im); poles.push(im);
+    list.forEach((p, i) => im.setMatrixAt(i, pm.compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.ry || 0), new THREE.Vector3(1, 1, 1)))); im.castShadow = true; scene.add(im); poles.push(im);
   }
   // run name signs at run starts
   for (const r of world.runs) {

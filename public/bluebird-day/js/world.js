@@ -587,6 +587,9 @@ export function makeBuildings(T, world, scene) {
   const out = {};
   out.hut = put(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ', roof: '#b0412c' }), n.yastrebets_hut[0] + 10, n.yastrebets_hut[2] + 20, .2);
   out.cafe = put(chalet(13, 10, 7, '#8a5a34', false, { sign: 'HOT COCOA ☕', shutter: '#8a2b1f' }), n.cocoa_spot[0] + 19, n.cocoa_spot[2] - 13, -.5);
+  // Finish Line guest house: small chalet at the end of Popangelov, where the forest path starts towards the Express
+  { const pp = world.runs.find(r => r.id === 'popangelov_path'), fx = 249.5, fz = -1725.8, a = pp ? pp.pts[0] : [fx, 0, fz + 10];
+    out.finishLine = put(chalet(8, 7, 5.6, '#7a4a28', false, { sign: 'FINISH LINE', shutter: '#2f5d3a' }), fx, fz, Math.atan2(a[0] - fx, a[2] - fz)); }
   out.spin = [];
   // on-mountain huts & shops: positions from OpenStreetMap where mapped, else next to the lift they serve (resort's own list)
   const L = world.lifts, clearAt = (x, z, r) => { for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * .7, r * .7], [-r * .7, r * .7], [r * .7, -r * .7], [-r * .7, -r * .7]]) if (T.sample(T.groom, x + dx, z + dz) > 20) return false; return true; };

@@ -14,6 +14,7 @@ const groups = [
   {
     label: "Experiments and Projects",
     bands: [
+      { title: "Bluebird Day", role: "WebGL game · Snowboarding in Borovets", bg: "#49A2DE", color: "#fff", href: "/bluebird-day", live: true },
       { title: "Law Trail", role: "Data pipeline · Network mapping", bg: "#9a80f2", color: "#101216", href: "https://www.lawtrail.eu", live: true },
       { title: "Dapper Butler", role: "Product design · Recommendation engine", bg: "#3447e8", color: "#e9fbb8", href: "https://dapperbutler.com", live: true },
       { title: "Democracy", role: "Data research · Visualisation", bg: "#1b7d52", color: "#fff", href: "/democracy", live: true },

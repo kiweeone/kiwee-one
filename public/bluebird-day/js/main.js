@@ -438,6 +438,21 @@ function hidePhoto() { if (!photoOpen) return; photoOpen = false; $('photo').cla
 $('photo').addEventListener('pointerdown', e => { e.preventDefault(); hidePhoto(); });
 addEventListener('keydown', e => { if (photoOpen && ['Space', 'Enter', 'Escape', 'KeyV'].includes(e.code)) { e.stopImmediatePropagation(); hidePhoto(); } }, true);
 
+// ---------- season counter: kilometres everyone has ridden this season (Supabase RPC, public key) ----------
+const SB = 'https://sjxakaecslrhnumnhfqb.supabase.co/rest/v1/rpc/', SBK = 'sb_publishable_xK8JyfpeyOGaVq63Puu9AQ_Rn8OXQ-S';
+const SEASON = (() => { const d = new Date(), y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return `${y}/${String((y + 1) % 100).padStart(2, '0')}`; })();
+let kmTotal = null, kmPending = 0, kmSending = false;
+const rpc = (fn, body, keepalive) => fetch(SB + fn, { method: 'POST', keepalive, headers: { apikey: SBK, Authorization: 'Bearer ' + SBK, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.ok ? r.json() : null).catch(() => null);
+const showKm = () => { const v = (kmTotal ?? 0) + kmPending; $('seasonKm').textContent = kmTotal === null ? '–' : v.toLocaleString('en-US', { maximumFractionDigits: v < 100 ? 1 : 0 }); };
+async function flushKm(keepalive) {
+  if (kmSending || kmPending < .01) return; kmSending = true; const d = Math.min(kmPending, 2); kmPending -= d;
+  const t = await rpc('bbd_add_km', { p_season: SEASON, p_km: +d.toFixed(3) }, keepalive); if (t !== null) kmTotal = +t; else kmPending += d;
+  kmSending = false; showKm();
+}
+rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null) kmTotal = +t; showKm(); });
+setInterval(() => { flushKm(); rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null && !kmSending) { kmTotal = +t; showKm(); } }); }, 30000);
+addEventListener('pagehide', () => flushKm(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) flushKm(true); });
+
 // ---------- main loop ----------
 const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
 const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
@@ -452,6 +467,8 @@ function frame() {
     acc += dt; while (acc > 1 / 120) { rider.step(1 / 120, T, input, trees); acc -= 1 / 120; }
     rider.sync(dt, T); rider.pose(dt, input);
     const S = rider.S, sp = S.vel.length();
+    kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;   // real kilometres (the map is at half scale)
+    if ((T0 * 4 | 0) !== ((T0 - dt) * 4 | 0)) showKm();
     if (!started && S.pos.distanceTo(startPos(route).p) > 12) { started = true; }
     if (started) runT += dt;
     topSpeed = Math.max(topSpeed, sp);

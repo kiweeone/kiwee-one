@@ -172,7 +172,14 @@ function chalet(w, d, h, wall = '#6b4a30', stone = false, opts = {}) {
   // chimney + sign
   const ch = new THREE.Mesh(new THREE.BoxGeometry(.8, 2.2, .8), MT({ map: st, color: '#a59d93' })); ch.position.set(w * .25, h + rh * .6, -d * .15); g.add(ch);
   const chs = new THREE.Mesh(new THREE.BoxGeometry(.95, .25, .95), MT({ color: '#f7f9fc' })); chs.position.set(w * .25, h + rh * .6 + 1.15, -d * .15); g.add(chs);
-  if (opts.sign) { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c2 = cv.getContext('2d'); c2.fillStyle = '#3b2414'; c2.fillRect(0, 0, 512, 128); c2.strokeStyle = '#e8c66a'; c2.lineWidth = 6; c2.strokeRect(6, 6, 500, 116); c2.fillStyle = '#f6e7c8'; c2.font = '800 60px Inter, sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(opts.sign, 256, 68, 480); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); sg.position.set(0, base + top * .86, d / 2 + .02); g.add(sg); }
+  if (opts.sign) {   // board sized to the name: never squeezed, never wider than the wall
+    const cv = document.createElement('canvas'), c2 = cv.getContext('2d'), font = '800 64px Inter, sans-serif'; c2.font = font;
+    const tw = Math.ceil(c2.measureText(opts.sign).width); cv.width = tw + 96; cv.height = 128;
+    c2.fillStyle = '#3b2414'; c2.fillRect(0, 0, cv.width, 128); c2.strokeStyle = '#e8c66a'; c2.lineWidth = 6; c2.strokeRect(8, 8, cv.width - 16, 112);
+    c2.font = font; c2.fillStyle = '#f6e7c8'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(opts.sign, cv.width / 2, 68);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    let sh = .95, sw = sh * cv.width / 128; if (sw > w * .82) { sw = w * .82; sh = sw * 128 / cv.width; }
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); sg.position.set(0, base + top * .86, d / 2 + .04); g.add(sg); }
   g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true });
   return g;
 }
@@ -283,7 +290,7 @@ export function makeLifts(T, world, scene) {
       bar.rotation.set(-Math.PI / 2, 0, 0); ring.children[2].position.set(0, 0, 0);
       const bar2 = bar.clone(); ring.remove(bar);
       bar2.position.set(0, 0, -2.4); ring.add(bar2);           // red "wait here" line just in front of the circle
-      ring.position.set(lp.x, lp.y + .06, lp.z); ring.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI; scene.add(ring);
+      ring.position.set(lp.x, lp.y + .1, lp.z); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), T.normalAt(lp.x, lp.z, new THREE.Vector3(), 2)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z) + Math.PI)); scene.add(ring);
       load = { p: lp, d: dl, ring };
     }
     lifts[k] = { key: k, load, name: l.name, path, pts, top, U, LOOP, at, veh, side, dir, terms, drag, chair: vehicles && k !== 'gondola', t: Math.random() * 100, hideD: null };
@@ -323,7 +330,7 @@ export function makeBuildings(T, world, scene) {
   out.chanovete = spot(45.3, -1864.8, -4, 2, chalet(12, 9, 6.5, '#6b4a30', true, { sign: 'CHANOVETE', shutter: '#8a2b1f' }), .6);
   out.rent = spot(n.finish_gondola_base[0] - 26, n.finish_gondola_base[2] + 18, -3, 3, chalet(9, 7, 5.5, '#3f6fa8', false, { sign: 'SKI RENT · SHOP', shutter: '#1a1a1a' }), 2.6);
   out.school = spot(n.start_gondola_top[0] - 22, n.start_gondola_top[2] - 10, -3, -2, chalet(7, 6, 4.6, '#c8352b', false, { sign: 'SKI SCHOOL' }), -.9);
-  out.midkiosk = spot(n.gondola_mid[0] + 18, n.gondola_mid[2] + 8, 3, 3, chalet(7, 6, 4.8, '#6b4a30', false, { sign: 'SITNYAKOVO BBQ' }), 2.8);
+  out.midkiosk = spot(n.gondola_mid[0] + 30, n.gondola_mid[2] + 16, 3, 3, chalet(7, 6, 4.8, '#6b4a30', false, { sign: 'SITNYAKOVO BBQ' }), 2.8);
   // village: a few hotels near the base
   const R = rnd(9);
   for (let i = 0; i < 14; i++) {

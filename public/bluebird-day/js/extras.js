@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { figure, rnd, dress } from './npc.js';
 const M = (c, r = .5, m = 0, e) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...(e ? { emissive: e, emissiveIntensity: 0 } : {}) });
 
 // ---------- Musala pin: always visible, sized in screen space ----------
@@ -18,51 +19,75 @@ export function makePeakPin(world, scene) {
 }
 
 // ---------- ski patrol: a rogue Red Cross snowmobile racing up to a fallen skier ----------
-function crossTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#e10600'; g.fillRect(48, 16, 32, 96); g.fillRect(16, 48, 96, 32);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+function panelTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d');
+  g.fillStyle = '#f4f4f2'; g.beginPath(); g.roundRect(4, 4, 504, 152, 40); g.fill();
+  g.fillStyle = '#e10600'; g.fillRect(40, 44, 24, 72); g.fillRect(16, 68, 72, 24);
+  g.fillStyle = '#b5121b'; g.font = '900 64px Inter, sans-serif'; g.textBaseline = 'middle'; g.fillText('SKI PATROL', 110, 64, 380);
+  g.fillStyle = '#1a1a1a'; g.font = '800 34px Inter, sans-serif'; g.fillText('ПЛАНИНСКА СПАСИТЕЛНА СЛУЖБА', 110, 118, 380);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+const extrude = (pts, depth, bevel = .05, curve = 10) => { const s = new THREE.Shape(); pts.forEach((p, i) => i ? (p.length > 2 ? s.quadraticCurveTo(p[0], p[1], p[2], p[3]) : s.lineTo(p[0], p[1])) : s.moveTo(p[0], p[1])); const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: curve }); g.translate(0, 0, -depth / 2); g.rotateY(-Math.PI / 2); return g; };   // profile in (z, y), width along x
 function snowmobile() {
-  const g = new THREE.Group(), red = M('#d01f1f', .35, .2), dark = M('#1b1d21', .7), grey = M('#9aa0a8', .4, .5);
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
-  add(new THREE.BoxGeometry(.9, .32, 2.6), dark, 0, .26, -.2);                       // track tunnel
-  for (const z of [-1.2, -.6, 0, .6]) add(new THREE.CylinderGeometry(.18, .18, .82, 10), dark, 0, .2, z, 0, 0, Math.PI / 2);
-  add(new THREE.BoxGeometry(1.0, .38, 1.5), red, 0, .55, .75);                       // body
-  add(new THREE.BoxGeometry(.96, .3, .9), red, 0, .55, 1.55, -.45);                  // sloped hood
-  add(new THREE.BoxGeometry(.8, .42, .06), new THREE.MeshStandardMaterial({ color: '#9fc6e8', transparent: true, opacity: .55, roughness: .1 }), 0, .95, 1.02, -.5);
-  add(new THREE.BoxGeometry(.56, .18, 1.25), dark, 0, .82, -.15);                    // seat
-  add(new THREE.CylinderGeometry(.025, .025, .9, 6), grey, 0, 1.02, .85, 0, 0, Math.PI / 2);   // bars
-  for (const s of [-.42, .42]) { add(new THREE.BoxGeometry(.12, .04, 1.3), dark, s, .03, 1.4); add(new THREE.CylinderGeometry(.03, .03, .45, 6), grey, s, .26, 1.45); }
-  const ct = crossTex(); for (const s of [-.505, .505]) { const p = add(new THREE.PlaneGeometry(.34, .34), new THREE.MeshBasicMaterial({ map: ct }), s, .55, .7, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2); p.castShadow = false; }
-  // light bar
-  const lb = new THREE.Group(); lb.position.set(0, 1.3, -.95); g.add(lb);
-  add(new THREE.CylinderGeometry(.02, .02, .55, 6), grey, 0, 1.03, -.95);
-  const blue = new THREE.Mesh(new THREE.BoxGeometry(.18, .1, .12), new THREE.MeshStandardMaterial({ color: '#2a5bff', emissive: '#2a5bff', emissiveIntensity: 0 })), red2 = new THREE.Mesh(new THREE.BoxGeometry(.18, .1, .12), new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff2a2a', emissiveIntensity: 0 }));
-  blue.position.x = -.11; red2.position.x = .11; lb.add(blue, red2);
-  // driver
-  const jacket = M('#e10600', .7), pants = M('#1a1a1a', .8);
-  add(new THREE.CapsuleGeometry(.2, .35, 4, 10), jacket, 0, 1.33, -.05, -.25);
-  add(new THREE.SphereGeometry(.15, 14, 10), M('#f4f4f4', .3), 0, 1.78, .02);
-  add(new THREE.BoxGeometry(.22, .07, .04), M('#222', .2, .6), 0, 1.78, .16);
-  for (const s of [-.17, .17]) { add(new THREE.CapsuleGeometry(.08, .45, 4, 8), pants, s, .98, .2, 1.3); add(new THREE.CapsuleGeometry(.065, .4, 4, 8), jacket, s * 1.6, 1.3, .38, 1.1); }
+  const g = new THREE.Group(), red = M('#b5121b', .42, .15), white = M('#efefed', .5), dark = M('#1b1d21', .75), rub = M('#101114', .9), grey = M('#a9aeb5', .35, .7);
+  const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
+  // swoopy hood + side pods (profile z→y)
+  add(extrude([[-.05, .3], [1.25, .3], [1.85, .36, 1.9, .5], [1.55, .74, 1.05, .86], [.72, .95], [.55, .9], [.38, .62], [-.05, .58]], .86, .07), red);
+  add(extrude([[.1, .26], [1.3, .26], [1.6, .3, 1.66, .38], [1.2, .5], [.1, .5]], 1.06, .04), white);   // lower side skirts
+  // tunnel + rear bumper
+  add(extrude([[-1.55, .3], [0, .3], [0, .52], [-1.45, .52], [-1.62, .44, -1.55, .3]], .74, .03), M('#2a2d33', .5, .4));
+  add(new THREE.TorusGeometry(.38, .025, 6, 20, Math.PI), grey, 0, .46, -1.6, 0, 0, Math.PI / 2).rotation.set(Math.PI / 2, 0, Math.PI / 2);
+  // seat: padded, stepped
+  add(extrude([[-1.2, .52], [.5, .52], [.6, .6, .5, .74], [-.3, .74], [-.45, .8, -.8, .8], [-1.15, .78, -1.2, .66]], .5, .05), dark);
+  // track: stadium with lugs
+  const tr = new THREE.Shape(); tr.absarc(-1.3, .2, .2, Math.PI / 2, Math.PI * 1.5, false); tr.lineTo(.15, 0); tr.absarc(.15, .2, .2, -Math.PI / 2, Math.PI / 2, false); tr.closePath();
+  const tg = new THREE.ExtrudeGeometry(tr, { depth: .5, bevelEnabled: false, curveSegments: 12 }); tg.translate(0, 0, -.25); tg.rotateY(-Math.PI / 2); add(tg, rub);
+  for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(.52, .035, .05), rub, 0, .005, -1.25 + i * .17);
+  // skis with upturned tips, spindles, A-arms
+  for (const s of [-.46, .46]) {
+    add(extrude([[1.0, .02], [1.85, .02], [2.08, .05, 2.08, .24], [2.0, .25], [1.95, .1, 1.8, .07], [1.0, .07]], .13, .015), dark, s, 0, 0);
+    add(new THREE.CylinderGeometry(.03, .03, .42, 8), grey, s, .26, 1.45, 0, 0, .05);
+    add(new THREE.CylinderGeometry(.018, .018, .5, 6), grey, s * .7, .36, 1.4, 0, 0, s > 0 ? 1.3 : -1.3);
+    add(new THREE.SphereGeometry(.07, 12, 8), M('#fff8e0', .2, 0, '#fff4c8'), s * .55, .62, 1.72).material.emissiveIntensity = 1;   // headlights
+  }
+  // windshield (curved, tinted) + handlebars with hand guards + mirrors
+  const ws = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .42, 24, 1, true, -.9, 1.8), new THREE.MeshStandardMaterial({ color: '#7fb4e0', transparent: true, opacity: .45, roughness: .05, side: THREE.DoubleSide })); ws.position.set(0, 1.02, .58); ws.rotation.x = -.45; ws.scale.set(1, 1, .55); g.add(ws);
+  add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.42, 1.02, .38], [-.2, .97, .46], [.2, .97, .46], [.42, 1.02, .38]].map(p => new THREE.Vector3(...p))), 16, .02, 6), grey);
+  for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(.03, .03, .13, 8), rub, s * .4, 1.02, .38, 0, 0, Math.PI / 2); add(new THREE.SphereGeometry(.08, 10, 6, 0, Math.PI), red, s * .43, 1.04, .44, 0, s * Math.PI / 2, 0).scale.set(1, .7, .5); }
+  // decals: SKI PATROL panel with red cross on both pods
+  const pt = panelTex(); for (const s of [-1, 1]) { const p = add(new THREE.PlaneGeometry(.78, .245), new THREE.MeshStandardMaterial({ map: pt, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 }), s * .505, .56, .88, -.08 * s * 0, s * Math.PI / 2, 0); p.castShadow = false; }
+  // light bar on a mast behind the seat
+  add(new THREE.CylinderGeometry(.022, .022, .7, 8), grey, 0, 1.12, -1.15);
+  const lb = new THREE.Group(); lb.position.set(0, 1.5, -1.15); g.add(lb);
+  const blue = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .14, 4, 10), new THREE.MeshStandardMaterial({ color: '#2a5bff', emissive: '#2a5bff', emissiveIntensity: 0, roughness: .2 })), red2 = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .14, 4, 10), new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff2a2a', emissiveIntensity: 0, roughness: .2 }));
+  blue.rotation.z = red2.rotation.z = Math.PI / 2; blue.position.x = -.13; red2.position.x = .13; lb.add(blue, red2);
+  // driver: a seated patroller in red
+  const d = figure(rnd(31), false); d.fig.remove(d.fig.children[1]); d.arms.forEach(a => a.pole && a.el.remove(a.pole)); dress(d, '#d01f1f', '#1a1a1a');
+  d.pelvis.position.y = .0; d.chest.rotation.set(.32, 0, 0); d.head.rotation.set(-.2, 0, 0);
+  d.legs.forEach(({ hip, kn, s }) => { hip.rotation.set(-1.45, 0, s * .18); kn.rotation.set(1.35, 0, 0); });
+  d.arms.forEach(({ sh, el, s }) => { sh.rotation.set(-1.05, 0, s * .32); el.rotation.set(-.35, 0, 0); });
+  d.fig.position.set(0, .82, -.35); g.add(d.fig);
   // orange rescue sled (akja) on a tow bar
-  const ak = new THREE.Group(); ak.position.set(0, 0, -2.9); g.add(ak);
-  const tub = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, 2.0, 12, 1, true, Math.PI / 2, Math.PI), M('#ff7a1a', .5)); tub.material.side = THREE.DoubleSide; tub.rotation.x = Math.PI / 2; tub.position.y = .42; tub.castShadow = true; ak.add(tub);
-  add(new THREE.CylinderGeometry(.025, .025, 1.0, 6), grey, 0, .3, -1.6, Math.PI / 2);
-  const patient = new THREE.Mesh(new THREE.CapsuleGeometry(.17, 1.0, 4, 8), M('#3447e8', .7)); patient.rotation.x = Math.PI / 2; patient.position.y = .38; patient.visible = false; ak.add(patient);
-  g.userData = { blue, red: red2, patient };
+  const ak = new THREE.Group(); ak.position.set(0, 0, -3.1); g.add(ak);
+  const tub = new THREE.Mesh(new THREE.CapsuleGeometry(.4, 1.1, 4, 16, 1), M('#ff7a1a', .45)); tub.rotation.x = Math.PI / 2; tub.scale.set(1, 1, .5); tub.position.y = .2; tub.castShadow = true; ak.add(tub);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, .03, 6, 40), M('#1a1a1a', .5)); rim.rotation.x = Math.PI / 2; rim.scale.set(.4, .95, 1); rim.position.y = .43; ak.add(rim);
+  add(new THREE.CylinderGeometry(.025, .025, 1.0, 6), grey, 0, .32, -1.68, Math.PI / 2);
+  const pat = figure(rnd(77), false); pat.fig.remove(pat.fig.children[1]); pat.arms.forEach(a => a.pole && a.el.remove(a.pole)); dress(pat, '#3447e8');
+  pat.fig.rotation.x = -Math.PI / 2; pat.fig.position.set(0, .42, .8); pat.fig.scale.setScalar(.92); pat.fig.visible = false; ak.add(pat.fig);
+  g.userData = { blue, red: red2, patient: pat.fig };
   return g;
 }
 function fallenSkier() {
-  const g = new THREE.Group(), suit = M('#3447e8', .7);
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
-  add(new THREE.CapsuleGeometry(.18, .5, 4, 10), suit, 0, .2, 0, Math.PI / 2 - .1);
-  add(new THREE.SphereGeometry(.14, 12, 8), M('#f2f2f2', .3), 0, .22, .55);
-  for (const s of [-.12, .12]) add(new THREE.CapsuleGeometry(.08, .55, 4, 8), M('#222', .8), s, .14, -.6, Math.PI / 2 + .15, 0, s);
-  add(new THREE.BoxGeometry(.09, .03, 1.7), M('#E8C66A', .4), -.5, .03, -.4, 0, .5);
-  // crossed skis planted uphill: the classic "skier down" signal
-  const x = new THREE.Group(); x.position.set(0, 0, -4.2); g.add(x);
+  const g = new THREE.Group();
+  const f = figure(rnd(77), false); f.arms.forEach(a => a.pole && a.el.remove(a.pole)); dress(f, '#3447e8');
+  const skis = f.fig.children[1]; f.fig.remove(skis);
+  f.fig.rotation.set(-Math.PI / 2 + .12, 0, .2); f.fig.position.set(0, .2, .9);
+  f.legs.forEach(({ hip, kn, s }) => { hip.rotation.set(-.2, 0, s * .35); kn.rotation.set(.5 + s * .3, 0, 0); });
+  f.arms.forEach(({ sh, el, s }) => { sh.rotation.set(-.4, 0, s * 1.1); el.rotation.set(-.6, 0, 0); });
+  f.head.rotation.set(.3, .5, 0); g.add(f.fig);
+  // one ski lost downhill, the other and the poles planted crossed uphill: the classic "skier down" signal
+  const sm = M('#E8C66A', .4); const s1 = new THREE.Mesh(new THREE.BoxGeometry(.085, .03, 1.7), sm); s1.position.set(-.9, .03, -.3); s1.rotation.y = .7; s1.castShadow = true; g.add(s1);
+  const x = new THREE.Group(); x.position.set(0, 0, -3.2); g.add(x);
   for (const s of [-1, 1]) { const ski = new THREE.Mesh(new THREE.BoxGeometry(.09, 1.7, .03), M('#C8F169', .4)); ski.position.y = .7; ski.rotation.z = s * .45; ski.castShadow = true; x.add(ski); }
   return g;
 }
@@ -92,7 +117,7 @@ export function makePatrol(T, world, scene, emit) {
     sm.position.copy(v); sm.position.y += .02 + (speed ? Math.abs(Math.sin(t * 9)) * .06 : 0);
     sm.rotation.set(0, Math.atan2(v2.x - v.x, v2.z - v.z), 0);
     if (st.phase === 'help') sm.rotation.y = h + Math.PI;
-    const on = Math.sin(t * 14) > 0; ud.blue.material.emissiveIntensity = on ? 3 : 0; ud.red.material.emissiveIntensity = on ? 0 : 3;
+    const on = Math.sin(t * 14) > 0; ud.blue.material.emissiveIntensity = on ? 1.8 : .1; ud.red.material.emissiveIntensity = on ? .1 : 1.8;
     if (speed && Math.random() < .7) emit(sm.position.clone().add(new THREE.Vector3(Math.sin(sm.rotation.y), 0, Math.cos(sm.rotation.y)).multiplyScalar(-1.6)), new THREE.Vector3(0, 1.4, 0), 2, 1.6);
     return { pos: sm.position, phase: st.phase, dist: sm.position.distanceTo(S.pos), fresh: st.phase === 'up' && st.t < dt * 1.5 };
   }

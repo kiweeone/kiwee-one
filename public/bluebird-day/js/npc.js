@@ -103,3 +103,49 @@ export function makeNPCs(T, world, scene, count = 14) {
   }
   return { npcs, update };
 }
+
+export { figure, rnd };
+// recolour a figure's jacket (used for the ski patrol and the injured skier)
+export function dress(f, jacket, pants) { f.chest.children[0].material = M(jacket, .6); f.chest.traverse(o => { if (o.isMesh && o.material.color && o.geometry.type === 'TorusGeometry') o.material = f.chest.children[0].material; }); f.arms.forEach(a => a.sh.traverse(o => { if (o.isMesh && o.geometry.type === 'CapsuleGeometry') o.material = f.chest.children[0].material; })); if (pants) { const pm = M(pants, .75); f.legs.forEach(l => l.hip.traverse(o => { if (o.isMesh && o.geometry.type === 'CapsuleGeometry') o.material = pm; })); } }
+
+// ---------- après-ski crowd: little groups standing and chatting at the bottom ----------
+export function makeCrowd(T, scene, spots) {
+  const R = rnd(4242), people = [];
+  const cupM = M('#f3efe6', .5), bevM = M('#5a3221', .3);
+  for (const [gx, gz, n] of spots) {
+    const gy = T.heightAt(gx, gz), speaker0 = (R() * n) | 0;
+    for (let i = 0; i < n; i++) {
+      const board = R() < .5, f = figure(R, board); const gear = f.fig.children[1]; f.fig.remove(gear);
+      f.arms.forEach(a => a.pole && a.el.remove(a.pole));
+      const a = i / n * Math.PI * 2 + R() * .4, r = .85 + R() * .25, x = gx + Math.cos(a) * r, z = gz + Math.sin(a) * r;
+      f.fig.position.set(x, T.heightAt(x, z), z); f.fig.rotation.y = Math.atan2(gx - x, gz - z) + (R() - .5) * .3; scene.add(f.fig);
+      // stand-up pose
+      f.pelvis.rotation.set(0, 0, 0); f.pelvis.position.y = .9; f.chest.rotation.set(.04, 0, 0);
+      f.legs.forEach(({ hip, kn, s }) => { hip.rotation.set(-.05, 0, s * .06); kn.rotation.set(.08, 0, 0); });
+      // gear planted in the snow beside them
+      const gm = M(['#e43b2c', '#1d1d1d', '#2a6ad6', '#f6d64a', '#ffffff'][(R() * 5) | 0], .4), side = R() < .5 ? -1 : 1;
+      const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(.75), tan = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(.35 * side);
+      if (board) { const bg = new THREE.CapsuleGeometry(.13, 1.15, 4, 12); bg.scale(1.65, 1, .12); const bd = new THREE.Mesh(bg, gm); bd.position.set(x + out.x + tan.x, f.fig.position.y + .72, z + out.z + tan.z); bd.rotation.set(-.12, a, 0); bd.castShadow = true; scene.add(bd); }
+      else for (const k of [-.06, .06]) { const sk = new THREE.Mesh(new THREE.BoxGeometry(.085, 1.7, .025), gm); sk.position.set(x + out.x + tan.x + k, f.fig.position.y + .8, z + out.z + tan.z); sk.rotation.set(0, a, k * 1.5); sk.castShadow = true; scene.add(sk); }
+      // some hold a drink
+      let cup = null; if (R() < .45) { cup = new THREE.Group(); const c = new THREE.Mesh(new THREE.CylinderGeometry(.04, .034, .1, 12), cupM), top = new THREE.Mesh(new THREE.CylinderGeometry(.036, .036, .005, 12), bevM); top.position.y = .048; cup.add(c, top); cup.position.set(0, -.34, .03); f.arms[1].el.add(cup); }
+      people.push({ f, cup, ph: R() * 6.28, sp: .7 + R() * .6, talk: i === speaker0, grp: people.length - i, i, n, yaw0: f.fig.rotation.y });
+    }
+  }
+  let swapT = 0;
+  function update(dt, t, near) {
+    if (!near) return;
+    swapT -= dt; if (swapT < 0) { swapT = 2.5 + Math.random() * 3; for (let g = 0; g < people.length;) { const n = people[g].n, s = (Math.random() * n) | 0; for (let i = 0; i < n; i++) people[g + i].talk = i === s; g += n; } }
+    for (const p of people) {
+      const { f } = p, w = t * p.sp + p.ph;
+      f.pelvis.rotation.z = Math.sin(w * .6) * .03; f.chest.rotation.y = Math.sin(w * .4) * .12;
+      f.head.rotation.set(p.talk ? Math.sin(w * 3) * .06 - .05 : -.08, Math.sin(w * .5) * .35, 0);
+      f.arms.forEach(({ sh, el, s }, k) => {
+        if (p.cup && k === 1) { sh.rotation.set(-.35, 0, s * .12); el.rotation.set(-1.25 - (Math.sin(w * .5) > .93 ? .5 : 0), 0, 0); return; }
+        if (p.talk) { sh.rotation.set(-.5 - Math.sin(w * 2.2 + k) * .2, 0, s * (.2 + Math.sin(w * 1.7 + k) * .1)); el.rotation.set(-1.1 - Math.sin(w * 3.1 + k) * .35, 0, 0); }
+        else { sh.rotation.set(-.08, 0, s * .1); el.rotation.set(-.25, 0, 0); }
+      });
+    }
+  }
+  return { update, people };
+}

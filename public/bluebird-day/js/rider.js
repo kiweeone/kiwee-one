@@ -56,6 +56,11 @@ export async function makeRider(base, scene) {
   const footRel = { Left: mq0.clone().multiply(B.LeftFoot.getWorldQuaternion(new Q())), Right: mq0.clone().multiply(B.RightFoot.getWorldQuaternion(new Q())) };
   const ankleH = wpos(B.LeftFoot).y - root.position.y - deckTop;
   const hipY = B.Hips.position.y;
+  // hand frames at rest: finger axis continues the forearm, palm faces down (Meshy T/A-pose)
+  const handAx = {};
+  for (const s of ['Left', 'Right']) { const iq = B[s + 'Hand'].getWorldQuaternion(new Q()).invert(); handAx[s] = { f: wpos(B[s + 'Hand']).sub(wpos(B[s + 'ForeArm'])).normalize().applyQuaternion(iq), n: new V3(0, -1, 0).applyQuaternion(iq) }; }
+  const basisQ = (f, n) => { const F = f.clone().normalize(), N = n.clone().addScaledVector(F, -n.dot(F)).normalize(), S = new V3().crossVectors(F, N); return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(F, N, S)); };
+  const orientHand = (s, fW, nW) => { const a = handAx[s]; setW(B[s + 'Hand'], basisQ(fW, nW).multiply(basisQ(a.f, a.n).invert())); };
   // a cocoa mug for the finish scene
   const mug = new THREE.Group();
   { const body = new THREE.Mesh(new THREE.CylinderGeometry(.045, .04, .1, 18), new THREE.MeshStandardMaterial({ color: '#c8352b', roughness: .45 })); mug.add(body);
@@ -130,11 +135,13 @@ export async function makeRider(base, scene) {
     const M0 = rest.lerp(lips, sip);
     mug.position.copy(M0); mug.quaternion.setFromAxisAngle(Lf, -sip * .55);
     const side = Lf.clone();               // model left (her left hand side)
-    arm('Right', M0.clone().addScaledVector(side, -.07).addScaledVector(F, -.02).addScaledVector(Up, .005), wpos(B.RightArm).addScaledVector(Up, -.8).addScaledVector(side, -.6).addScaledVector(F, -.2));
-    arm('Left', M0.clone().addScaledVector(Up, -.1).addScaledVector(F, -.015).addScaledVector(side, .02), wpos(B.LeftArm).addScaledVector(Up, -.8).addScaledVector(side, .5).addScaledVector(F, -.1));
-    // right fingers curl around the front of the mug; left palm under the base, fingers forward
-    { const h = B.RightHand, hp = wpos(h); const kids = h.children.filter(c => c.isBone); const tip = kids.length ? wpos(kids[0]) : hp.clone().addScaledVector(Up, -.08); aim(h, tip, hp.clone().addScaledVector(F, .06).addScaledVector(side, .05)); }
-    { const h = B.LeftHand, hp = wpos(h); const kids = h.children.filter(c => c.isBone); const tip = kids.length ? wpos(kids[0]) : hp.clone().addScaledVector(Up, -.08); aim(h, tip, hp.clone().addScaledVector(F, .07).addScaledVector(side, -.02)); }
+    // both hands cup the mug: palms on its sides, fingers forward and up around it
+    for (const [s, sg] of [['Right', -1], ['Left', 1]]) {
+      const fW = F.clone().multiplyScalar(.75).addScaledVector(Up, .45).addScaledVector(side, -sg * .35).normalize(), nW = side.clone().multiplyScalar(-sg);
+      const palm = M0.clone().addScaledVector(side, sg * .1).addScaledVector(Up, -.01), wrist = palm.addScaledVector(fW, -.075);
+      arm(s, wrist, wpos(B[s + 'Arm']).addScaledVector(Up, -.8).addScaledVector(side, sg * .55).addScaledVector(F, -.15));
+      orientHand(s, fW, nW);
+    }
   }
   // ---------------- physics ----------------
   const tmp = new V3(), n = new V3(), fwd = new V3(), gS = new V3(), G = 9.81;

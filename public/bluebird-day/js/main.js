@@ -4,7 +4,7 @@ import { loadTerrain } from './terrain.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, cabinGeo, chairBody } from './world.js';
 import { makePeakPin, makePatrol } from './extras.js';
 import { makeRider } from './rider.js';
-import { makeNPCs } from './npc.js';
+import { makeNPCs, makeCrowd } from './npc.js';
 
 const BASE = document.querySelector('meta[name="game-base"]')?.content || './';
 const $ = id => document.getElementById(id);
@@ -60,6 +60,10 @@ progress(.6, 'Maya is putting her boots on…');
 const rider = await makeRider(BASE, scene);
 const npcs = makeNPCs(T, world, scene, MOBILE ? 9 : 14);
 const pin = makePeakPin(world, scene);
+// après-ski crowd around the café and the gondola base, kept clear of Maya's cocoa spot
+const crowd = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y)), l = new THREE.Vector3(-o.z, 0, o.x), fb = world.nodes.finish_gondola_base;
+  const P = (a, b, n) => [cf.x + o.x * a + l.x * b, cf.z + o.z * a + l.z * b, n];
+  return makeCrowd(T, scene, [P(22, -7, 4), P(25, 6, 3), P(10, 13, 4), P(8, -14, 3), [fb[0] - 18, fb[2] + 24, 4], [fb[0] + 6, fb[2] + 30, 3]]); })();
 progress(.9, 'Grooming the pistes…');
 
 // ---------- spray particles ----------
@@ -240,7 +244,8 @@ function finishRun() {
   blip(523, .3, 'triangle', .15); setTimeout(() => blip(659, .3, 'triangle', .15), 160); setTimeout(() => blip(784, .5, 'triangle', .15), 320);
 }
 $('up1').onclick = () => rideUp('yastrebets'); $('up2').onclick = () => rideUp('markudjik');
-function rideUp(which) { cam.clearViewOffset(); $('cocoa').classList.remove('on'); setMode('gondola'); rideT = 0; route = which; rider.root.visible = false; rider.mug.visible = false; $('gtxt').classList.add('on'); }
+let gFromMid = false;
+function rideUp(which, fromMid = false) { gFromMid = fromMid; cam.clearViewOffset(); $('cocoa').classList.remove('on'); setMode('gondola'); rideT = 0; route = which; rider.root.visible = false; rider.mug.visible = false; $('gtxt').classList.add('on'); }
 
 // ---------- lifts: stop at the bottom of a chair or drag lift and get on ----------
 const L3 = (a, b, t) => a.clone().lerp(b, t);
@@ -249,13 +254,18 @@ const myChair = new THREE.Group(); { const mat = new THREE.MeshStandardMaterial(
 function placeChair(c, seatY, F) { myChair.position.set(c.x, seatY, c.z); myChair.rotation.set(0, Math.atan2(F.x, F.z), 0); const h = Math.max(.1, c.y - seatY - 1.0); myChair.userData.hang.scale.y = h; myChair.userData.grip.position.set(0, c.y - seatY, -.15); }
 const myBar = new THREE.Group(); { const rod = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1, 5).translate(0, -.5, 0), new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: .5, roughness: .4 })); const tb = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .62, 6).rotateZ(Math.PI / 2).translate(.24, 0, 0), new THREE.MeshStandardMaterial({ color: '#2a2f37' })); myBar.add(rod, tb); myBar.userData = { rod, tb }; myBar.visible = false; scene.add(myBar); }
 const LIFT_TOAST = { yastrebets_express: 'Yastrebets Express · 4-seat chair', markudjik_1: 'Markudjik 1 · J-bar', markudjik_2: 'Markudjik 2 · 4-seat chair', markudjik_3: 'Markudjik 3 · J-bar', markudjik_0: 'Markudjik 0 · beginner drag' };
+const G0 = lifts.lifts.gondola, midN = world.nodes.gondola_mid, midSpot = (() => { let bi = 0, bd = 1e9; G0.U.c.forEach((p, i) => { const d = (p.x - midN[0]) ** 2 + (p.z - midN[2]) ** 2; if (d < bd) { bd = d; bi = i; } }); let rp = null, rd = 1e9; for (const r of runs) for (const q of r.pts) { const dd = (q[0] - midN[0]) ** 2 + (q[2] - midN[2]) ** 2; if (dd < rd) { rd = dd; rp = q; } }
+  const sg = Math.sign((rp[0] - midN[0]) * G0.side.x + (rp[2] - midN[2]) * G0.side.z) || 1, x = midN[0] + G0.side.x * sg * 12.5, z = midN[2] + G0.side.z * sg * 12.5; return { d: G0.U.s[bi] + 12, p: new THREE.Vector3(x, T.heightAt(x, z), z) }; })();
+{ const ring = new THREE.Group(); const disc = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), new THREE.MeshBasicMaterial({ color: '#FF8000', transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })), rim = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.4, 48), new THREE.MeshBasicMaterial({ color: '#FF8000', depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); for (const o of [disc, rim]) { o.rotation.x = -Math.PI / 2; ring.add(o); } ring.position.copy(midSpot.p).add(new THREE.Vector3(0, .1, 0)); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), T.normalAt(midSpot.p.x, midSpot.p.z, new THREE.Vector3(), 2)); scene.add(ring); }
+const gondolaMid = { key: 'gondola_mid', name: 'Gondola', mid: true };
 function checkLifts(S) {
   let best = null, bd = 16;
-  if (!S.air && S.wipe <= 0) for (const l of rideable) { const b = l.load ? l.load.p : l.U.c[0], d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z); if (d < bd) { bd = d; best = l; } }
+  if (!S.air && S.wipe <= 0) { for (const l of rideable) { const b = l.load ? l.load.p : l.U.c[0], d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z); if (d < bd) { bd = d; best = l; } } if (Math.hypot(S.pos.x - midSpot.p.x, S.pos.z - midSpot.p.z) < 20) best = gondolaMid; }
   if (best !== nearLift) { nearLift = best; const el = $('liftBtn'); el.style.display = best ? 'block' : 'none'; if (best) el.innerHTML = `Ride ${best.name} ↑<small>${MOBILE ? 'tap to get on' : 'press E to get on'}</small>`; }
 }
 $('liftBtn').onclick = () => { if (nearLift && mode === 'ride') rideLift(nearLift); };
 function rideLift(l) {
+  if (l.mid) { blip(660, .12, 'triangle', .12); rideUp(route, true); return; }
   const d0 = l.load ? l.load.d : 3;
   setMode('lift'); lr = { l, t: 0, wait: l.drag ? 0 : 3.4, dur: Math.max(12, Math.min(24, l.U.L / 18)), d0, d1: l.U.L - (l.drag ? 4 : 7) };
   rider.S.vel.set(0, 0, 0); rider.S.edge = 0; rider.S.air = false; rider.S.mode = l.drag ? 'drag' : 'ride';
@@ -386,8 +396,8 @@ function frame() {
     cam.lookAt(c.x, c.y + 1.3 + zoom * .16, c.z); if (innerWidth > innerHeight) { cam.setViewOffset(innerWidth, innerHeight, innerWidth * .18, 0, innerWidth, innerHeight); } cam.fov = 38; cam.updateProjectionMatrix();
     sun.position.copy(c).addScaledVector(sunDir, 200); sun.target.position.copy(c);
   } else if (mode === 'gondola') {
-    rideT += dt; const G = lifts.lifts.gondola, k = Math.min(1, rideT / 14), d = 70 + THREE.MathUtils.smootherstep(k, 0, 1) * (G.U.L - 140);
-    $('fade').style.opacity = String(Math.max(0, 1 - rideT / .8, (rideT - 13.2) / .8));
+    rideT += dt; const G = lifts.lifts.gondola, gdur = gFromMid ? 9 : 14, gd0 = gFromMid ? midSpot.d : 70, k = Math.min(1, rideT / gdur), d = gd0 + THREE.MathUtils.smootherstep(k, 0, 1) * (G.U.L - 70 - gd0);
+    $('fade').style.opacity = String(Math.max(0, 1 - rideT / .8, (rideT - gdur + .8) / .8));
     const p = G.at(G.U, d, new THREE.Vector3()), p2 = G.at(G.U, d + 2, new THREE.Vector3());
     cabin.visible = true; cabin.position.copy(p).add(new THREE.Vector3(0, -3.3, 0)); cabin.position.y -= 0; cabin.rotation.y = Math.atan2(p2.x - p.x, p2.z - p.z) + Math.PI / 2;
     const side = new THREE.Vector3(-(p2.z - p.z), 0, p2.x - p.x).normalize();
@@ -395,11 +405,11 @@ function frame() {
     cam.lookAt(cabin.position.x, cabin.position.y + .5, cabin.position.z); cam.fov = 55; cam.updateProjectionMatrix();
     sun.position.copy(p).addScaledVector(sunDir, 200); sun.target.position.copy(p);
     trees.update(p.x, p.z);
-    $('gclock').textContent = `${Math.round(k * 25)} / 25 min · 1,315 → 2,369 m`;
-    if (k >= 1) { $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
+    $('gclock').textContent = gFromMid ? `${Math.round(k * 12)} / 12 min · 1,836 → 2,369 m` : `${Math.round(k * 25)} / 25 min · 1,315 → 2,369 m`;
+    if (k >= 1) { $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); if (gFromMid) { const s = startPos('yastrebets'); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride'; rider.board.visible = true; camSnap = true; lastRun = -1; } else resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
   }
   sky.position.copy(cam.position); T.update(cam); pin && pin.update(T0);
-  npcs.update(dt, T0, rider.S.pos);
+  npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400);
   updSpray(dt);
   for (const f of furniture.flakes) if (!f.got) { f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
   R.render(scene, cam);
@@ -437,5 +447,5 @@ function sim(sec, ids, shotEvery = 0) {
   sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos);
   return { t: +t.toFixed(1), log, wipes: rider.S.events.filter(e => e === 'wipe').length, end: [rider.S.pos.x, rider.S.pos.z].map(Math.round), finish: Math.round(Math.hypot(rider.S.pos.x - finish.x, rider.S.pos.z - finish.z)) };
 }
-window.__ok = true; window.__game = { setCocoaT: v => cocoaT = v, rideLift: k => rideLift(lifts.lifts[k]), huts, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; } };
+window.__ok = true; window.__game = { setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; } };
 requestAnimationFrame(frame);

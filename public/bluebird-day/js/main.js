@@ -267,7 +267,7 @@ function finishRun(skip = false) {
   COC.face = out.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), .25);   // she faces the café terrace; camera sits on the terrace, mountain behind her
   trees.update(x, z, true);   // the forest streams in around the rider; after a jump to the café, load it here at once
   rider.root.position.set(x, T.heightAt(x, z), z); rider.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-COC.face.z, COC.face.x)); rider.tilt.rotation.set(0, 0, 0); rider.tilt.position.set(0, 0, 0);
-  $('cstats').innerHTML = `<div><b>${fmt(runT)}</b><span>time</span></div><div><b>${Math.round(topSpeed * 3.6)}</b><span>top km/h</span></div><div><b>${flakes}</b><span>flakes</span></div><div><b>${bigAir.toFixed(1)}s</b><span>big air</span></div><div><b>${trickPts}</b><span>trick pts</span></div>` + `<div class="best">Best time today: ${best ? fmt(best) : "–"}${bestTrick ? ' · best trick: ' + bestTrick.s : ''}</div>`;
+  $('cstats').innerHTML = `<div><b>${fmt(runT)}</b><span>time</span></div><div><b>${Math.round(topSpeed * 3.6)}</b><span>top km/h</span></div><div><b>${flakes}</b><span>flakes</span></div><div><b>${bigAir.toFixed(1)}s</b><span>big air</span></div><div><b>${Math.round(trickPts)}</b><span>trick pts</span></div>` + `<div class="best">Best time today: ${best ? fmt(best) : "–"}${bestTrick ? ' · best trick: ' + bestTrick.s : ''}</div>`;
   setTimeout(() => $('cocoa').classList.add('on'), 1200);
   blip(523, .3, 'triangle', .15); setTimeout(() => blip(659, .3, 'triangle', .15), 160); setTimeout(() => blip(784, .5, 'triangle', .15), 320);
 }
@@ -514,7 +514,7 @@ function frame() {
     if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); if (!heartFound) trickPts += 1000; setTimeout(showPhoto, 900); heartFound = true; $('hint').classList.remove('on'); }
     updViewBtn();
     // HUD
-    $('pts').textContent = trickPts; $('spd').textContent = Math.round(sp * 3.6); $('tim').textContent = fmt(runT); $('flk').textContent = flakes;
+    $('pts').textContent = Math.round(trickPts); $('spd').textContent = Math.round(sp * 3.6); $('tim').textContent = fmt(runT); $('flk').textContent = flakes;
     updateGuide(dt, S);
     treeT += dt; if (treeT > .3) { trees.update(S.pos.x, S.pos.z); treeT = 0; }
     if (!window.__camHold) updateCam(dt); drawMini();

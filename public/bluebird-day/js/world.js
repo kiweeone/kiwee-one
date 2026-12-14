@@ -241,10 +241,25 @@ export function makeLifts(T, world, scene) {
     for (const p of pts) p.y = T.heightAt(p.x, p.z);
     const midN = world.nodes.gondola_mid, isMid = p => k === 'gondola' && Math.hypot(p.x - midN[0], p.z - midN[2]) < 25;
     const top = pts.map((p, i) => new THREE.Vector3(p.x, p.y + (i === 0 || i === pts.length - 1 || isMid(p) ? bwH : tall), p.z));
+    // add towers where the ground bulges between supports (rounded summits), so cabins / chairs never touch the snow
+    if (!drag) {
+      const need = 3.3 + (k === 'gondola' ? 1.5 : 1.1), sagF = (a, b, t) => -Math.sin(t * Math.PI) * a.distanceTo(b) * .011;
+      for (let it = 0; it < 40; it++) {
+        let worst = null;
+        for (let i = 0; i < top.length - 1; i++) { if (k !== 'gondola' && (i === 0 || i === top.length - 2)) continue; for (let s = 1; s < 12; s++) {
+          const t = s / 12, q = top[i].clone().lerp(top[i + 1], t); q.y += sagF(top[i], top[i + 1], t);
+          for (const off of [R, -R]) { const x = q.x + side.x * off, z = q.z + side.z * off, def = T.heightAt(x, z) + need - q.y; if (def > .05 && (!worst || def > worst.def)) worst = { def, i, t }; }
+        } }
+        if (!worst) break;
+        const { i, t } = worst, p = pts[i].clone().lerp(pts[i + 1], t); p.y = T.heightAt(p.x, p.z);
+        const lo = Math.max(T.heightAt(p.x + side.x * R, p.z + side.z * R), T.heightAt(p.x - side.x * R, p.z - side.z * R), p.y);
+        pts.splice(i + 1, 0, p); top.splice(i + 1, 0, new THREE.Vector3(p.x, Math.max(p.y + Math.min(tall, 7.5), lo + need + 1.2), p.z));
+      }
+    }
     if (k !== 'markudjik_carpet') {
       const im = new THREE.InstancedMesh(towerGeo(tall), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35 }), pts.length);
       let c = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), side);
-      for (let i = 1; i < pts.length - 1; i++) if (!isMid(pts[i])) im.setMatrixAt(c++, m4.compose(pts[i], q, drag ? new THREE.Vector3(.55, 1, .55) : new THREE.Vector3(1, 1, 1)));
+      for (let i = 1; i < pts.length - 1; i++) if (!isMid(pts[i])) { const sy = (top[i].y - pts[i].y) / tall; im.setMatrixAt(c++, m4.compose(pts[i], q, drag ? new THREE.Vector3(.55, sy, .55) : new THREE.Vector3(1, sy, 1))); }
       im.count = c; im.castShadow = true; scene.add(im);
     }
     // terminals at both ends (open bay toward the line) + pass-through mid station

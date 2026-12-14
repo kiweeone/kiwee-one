@@ -364,13 +364,14 @@ function frozenPond(T, cx, cz, rx, rz, rot) {
 export function makeBuildings(T, world, scene) {
   const n = world.nodes, put = (o, x, z, ry = 0) => { o.position.set(x, T.heightAt(x, z) - .4, z); o.rotation.y = ry; scene.add(o); return o; };
   const out = {};
-  out.tea = put(chalet(16, 8, 5.5, '#7a5232', true, { sign: 'ЧАЙНА ЯСТРЕБЕЦ · TEAHOUSE', shutter: '#8a2b1f', roof: '#8d939b' }), -22, 129, -.3);
   out.hut = put(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ', roof: '#b0412c' }), n.yastrebets_hut[0] + 10, n.yastrebets_hut[2] + 20, .2);
   out.cafe = put(chalet(13, 10, 7, '#8a5a34', false, { sign: 'HOT COCOA ☕', shutter: '#8a2b1f' }), n.cocoa_spot[0] + 14, n.cocoa_spot[2] - 8, -.5);
   out.spin = [];
   // on-mountain huts & shops: positions from OpenStreetMap where mapped, else next to the lift they serve (resort's own list)
-  const L = world.lifts, off = (x, z, ox, oz) => { for (let i = 0; i < 12 && T.sample(T.groom, x, z) > 20; i++) { x += ox; z += oz; } return [x, z]; };
-  const spot = (x, z, ox, oz, o, ry) => { const [a, c] = off(x, z, ox, oz); return put(o, a, c, ry); };
+  const L = world.lifts, clearAt = (x, z, r) => { for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * .7, r * .7], [-r * .7, r * .7], [r * .7, -r * .7], [-r * .7, -r * .7]]) if (T.sample(T.groom, x + dx, z + dz) > 20) return false; return true; };
+  const off = (x, z, ox, oz, r = 6) => { for (let i = 0; i < 40 && !clearAt(x, z, r); i++) { x += ox; z += oz; } return [x, z]; };   // step sideways until the whole footprint is off the piste
+  const spot = (x, z, ox, oz, o, ry) => { o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o), r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * .55 + 2; const [a, c] = off(x, z, ox, oz, r); return put(o, a, c, ry); };
+  out.tea = spot(-22, 129, 2, 0, chalet(16, 8, 5.5, '#7a5232', true, { sign: 'ЧАЙНА ЯСТРЕБЕЦ · TEAHOUSE', shutter: '#8a2b1f', roof: '#8d939b' }), -.3);
   out.mk3 = spot(L.markudjik_3.path[0][0] + 14, L.markudjik_3.path[0][2] + 10, 4, 4, chalet(6, 5, 4, '#6b4a30', false, { sign: 'ЧАЙ · TEA' }), 2.4);
   out.hills = spot(63.5, -1900.2, -4, 0, hotel(30, 14, 6, '#e8dcc8', '#2e4156'), .9);
   out.chanovete = spot(45.3, -1864.8, -4, 2, chalet(12, 9, 6.5, '#6b4a30', true, { sign: 'CHANOVETE', shutter: '#8a2b1f' }), .6);
@@ -388,10 +389,10 @@ export function makeBuildings(T, world, scene) {
     const wm = weatherMast(out.spin); const [a, c] = off(t[0] - 22, t[2] + 4, -3, 0); wm.position.set(a, T.heightAt(a, c), c); scene.add(wm); }
   { const b = L.markudjik_2.path[0]; out.wc = spot(b[0] + 12, b[2] + 16, 3, 3, flatHouse(6, 4, 2.8, '#f2f2f0', { sign: 'WC · WiFi' }), 2.4);
     const wm = weatherMast(out.spin); wm.scale.setScalar(.7); const [a, c] = off(b[0] + 18, b[2] + 22, 3, 3); wm.position.set(a, T.heightAt(a, c), c); scene.add(wm); }
-  out.white = spot(-18, 78, -3, 0, flatHouse(14, 9, 4.6, '#f4f3ef', { sign: 'THE WHITE HOUSE', trim: '#9aa0a8' }), -.3);
-  out.white2 = spot(-4, 70, -3, 0, flatHouse(9, 7, 3.6, '#e9e6df', { trim: '#9aa0a8' }), -.3);
-  out.bonkers = spot(-35, 118, -3, 0, chalet(18, 7, 4.6, '#6e4b2e', false, { sign: 'BONKERS · HOT FOOD', shutter: '#c8352b', roof: '#8d939b' }), -.3);
-  out.bonkers2 = spot(-28, 104, -3, 0, chalet(14, 7, 4.2, '#6e4b2e', false, { roof: '#8d939b' }), -.3);
+  out.white = spot(-18, 78, 2, 0, flatHouse(14, 9, 4.6, '#f4f3ef', { sign: 'THE WHITE HOUSE', trim: '#9aa0a8' }), -.3);
+  out.white2 = spot(-4, 70, 2, 0, flatHouse(9, 7, 3.6, '#e9e6df', { trim: '#9aa0a8' }), -.3);
+  out.bonkers = spot(-35, 118, 2, 0, chalet(18, 7, 4.6, '#6e4b2e', false, { sign: 'BONKERS · HOT FOOD', shutter: '#c8352b', roof: '#8d939b' }), -.3);
+  out.bonkers2 = spot(-28, 104, 2, 0, chalet(14, 7, 4.2, '#6e4b2e', false, { roof: '#8d939b' }), -.3);
   // gondola top: rescue post next to the station
   out.rescueTop = spot(n.start_gondola_top[0] + 24, n.start_gondola_top[2] - 14, 3, -2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), -1.2);
   out.school = spot(n.start_gondola_top[0] - 22, n.start_gondola_top[2] - 10, -3, -2, chalet(7, 6, 4.6, '#c8352b', false, { sign: 'SKI SCHOOL' }), -.9);

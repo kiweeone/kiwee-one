@@ -220,6 +220,7 @@ $('go1').onclick = () => begin('yastrebets'); $('go2').onclick = () => begin('ma
 function togglePause(force) { paused = force ?? !paused; $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
 $('pauseBtn').onclick = () => togglePause(true); $('camBtn').onclick = () => toggleCam(); $('mResume').onclick = () => togglePause(false);
 $('mHow').onclick = () => { const h = $('howto'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; };
+$('mCocoa').onclick = () => { togglePause(false); finishRun(true); };
 $('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
 $('mSound').onclick = () => { muted = !muted; $('mSound').firstChild.textContent = muted ? 'Sound: off' : 'Sound: on'; if (A.master) A.master.gain.value = muted ? 0 : .8; };
 function quitToTitle() { togglePause(false); $('cocoa').classList.remove('on'); $('gtxt').classList.remove('on'); cam.clearViewOffset(); if (lr) { lr.l.hideD = null; myBar.visible = myChair.visible = false; } rider.root.visible = true; setMode('title'); $('title').classList.add('on'); if (AC) A.wg.gain.value = A.cg.gain.value = 0; }
@@ -231,15 +232,15 @@ async function begin(which) {
 }
 // finish → cocoa
 let cocoaT = 0, rideT = 0; const COC = {};
-function finishRun() {
+function finishRun(skip = false) {
   setMode('cocoa'); cocoaT = 0;
-  if (!best || runT < best) { best = runT; try { localStorage.setItem('bbd-best', String(best)); } catch (_) {} }
+  if (!skip && started && (!best || runT < best)) { best = runT; try { localStorage.setItem('bbd-best', String(best)); } catch (_) {} }
   const cf = huts.cafe.position, out = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y));
   const x = cf.x + out.x * 13, z = cf.z + out.z * 13;
   rider.S.mode = 'cocoa'; rider.S.vel.set(0, 0, 0); rider.board.visible = false; rider.binds.front.visible = rider.binds.rear.visible = false; rider.mug.visible = true;
   COC.face = out.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), .25);   // she faces the café terrace; camera sits on the terrace, mountain behind her
   rider.root.position.set(x, T.heightAt(x, z), z); rider.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-COC.face.z, COC.face.x)); rider.tilt.rotation.set(0, 0, 0); rider.tilt.position.set(0, 0, 0);
-  $('cstats').innerHTML = `<div><b>${fmt(runT)}</b><span>time</span></div><div><b>${Math.round(topSpeed * 3.6)}</b><span>top km/h</span></div><div><b>${flakes}</b><span>flakes</span></div><div><b>${bigAir.toFixed(1)}s</b><span>big air</span></div><div><b>${trickPts}</b><span>trick pts</span></div>` + `<div class="best">Best time today: ${fmt(best)}${bestTrick ? ' · best trick: ' + bestTrick.s : ''}</div>`;
+  $('cstats').innerHTML = `<div><b>${fmt(runT)}</b><span>time</span></div><div><b>${Math.round(topSpeed * 3.6)}</b><span>top km/h</span></div><div><b>${flakes}</b><span>flakes</span></div><div><b>${bigAir.toFixed(1)}s</b><span>big air</span></div><div><b>${trickPts}</b><span>trick pts</span></div>` + `<div class="best">Best time today: ${best ? fmt(best) : "–"}${bestTrick ? ' · best trick: ' + bestTrick.s : ''}</div>`;
   setTimeout(() => $('cocoa').classList.add('on'), 1200);
   blip(523, .3, 'triangle', .15); setTimeout(() => blip(659, .3, 'triangle', .15), 160); setTimeout(() => blip(784, .5, 'triangle', .15), 320);
 }
@@ -363,11 +364,11 @@ function frame() {
     const spray = (Math.abs(S.edge) * .8 + S.brake * 1.6) * Math.min(1, sp / 10);
     if (!S.air && sp > 3 && Math.random() < spray) { const back = new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)).multiplyScalar(-.6), side = new THREE.Vector3(Math.cos(S.h), 0, -Math.sin(S.h)).multiplyScalar(-Math.sign(S.edge || -1) * .3); emit(S.pos.clone().add(back).add(side), S.vel.clone().multiplyScalar(.25).add(side.multiplyScalar(6)).setY(1.2), 3 + Math.round(spray * 4), 1.5); }
     // flakes
-    for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); S.vel.addScaledVector(v, 5 / 3.6); showTrick('+5 km/h', 'golden flake'); } }
+    for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); S.vel.addScaledVector(v, 5 / 3.6); S.boost = 3.2; showTrick('+5 km/h', 'golden flake boost'); $('spd').parentElement.classList.remove('boost'); void $('spd').offsetWidth; $('spd').parentElement.classList.add('boost'); } }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
     if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg ? ' · ' + r.name_bg : ''); toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }
-    offT = S.onPiste ? 0 : offT + dt; if (offT > 2.5) { toast('Back to the piste – the forest is thick here', 1600); offT = -4; }
+    if (S.onPiste) offT = 0; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
     // finish
     if (Math.hypot(S.pos.x - finish.x, S.pos.z - finish.z) < 36 && started) finishRun();
     checkLifts(S);

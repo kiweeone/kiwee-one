@@ -112,7 +112,8 @@ export function dress(f, jacket, pants) { f.chest.children[0].material = M(jacke
 export function makeCrowd(T, scene, spots) {
   const R = rnd(4242), people = [];
   const cupM = M('#f3efe6', .5), bevM = M('#5a3221', .3);
-  for (const [gx, gz, n] of spots) {
+  for (let [gx, gz, n] of spots) {
+    for (let k = 0; k < 15 && T.sample(T.groom, gx, gz) > 20; k++) gx += 3;   // never stand on a piste
     const gy = T.heightAt(gx, gz), speaker0 = (R() * n) | 0;
     for (let i = 0; i < n; i++) {
       const board = R() < .5, f = figure(R, board); const gear = f.fig.children[1]; f.fig.remove(gear);

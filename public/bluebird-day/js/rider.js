@@ -59,7 +59,7 @@ export async function makeRider(base, scene) {
     const h = new THREE.Mesh(new THREE.TorusGeometry(.025, .007, 8, 14, Math.PI), body.material); h.rotation.z = -Math.PI / 2; h.position.x = .045; mug.add(h); }
   mug.scale.setScalar(1.35); mug.visible = false; scene.add(mug);
 
-  const S = { pos: new V3(), vel: new V3(), h: 0, edge: 0, crouch: 0, air: false, airT: 0, look: 0, charge: 0, wipe: 0, spin: 0, brake: 0, tuck: 0, grab: 0, grabT: 0, spinAcc: 0, switch: false, grounded: true, onPiste: true, mode: 'ride', sip: 0 };
+  const S = { boost: 0, pos: new V3(), vel: new V3(), h: 0, edge: 0, crouch: 0, air: false, airT: 0, look: 0, charge: 0, wipe: 0, spin: 0, brake: 0, tuck: 0, grab: 0, grabT: 0, spinAcc: 0, switch: false, grounded: true, onPiste: true, mode: 'ride', sip: 0 };
   const up = new V3(0, 1, 0);
 
   function pose(dt, input) {
@@ -69,7 +69,7 @@ export async function makeRider(base, scene) {
     if (K === 'cocoa') { poseCocoa(); return; }
     S.waveT = (S.waveT || 0) + dt;
     // crouch: lower hips (armature units are cm)
-    const cr = K === 'sit' ? .44 : K === 'wave' ? .03 : .07 + S.crouch * .1 + Math.abs(S.edge) * .08 + S.charge * .12 + S.tuck * .12 + S.grab * .16 + (S.air ? .03 : 0);
+    const cr = K === 'sit' ? .44 : K === 'wave' ? .03 : .045 + S.crouch * .07 + Math.abs(S.edge) * .055 + S.charge * .1 + S.tuck * .1 + S.grab * .14 + (S.air ? .02 : 0);
     B.Hips.position.y = hipY - cr * 100;
     B.Hips.position.x += S.edge * 6;      // hips toward the turn
     root.updateMatrixWorld(true);
@@ -178,8 +178,9 @@ export async function makeRider(base, scene) {
         let nv = v - (slip * 2.2 + S.brake * 7.5) * dt * Math.min(v, 12) * .35;
         // snow friction + air drag
         const mu = S.onPiste ? .032 : .09;
-        nv -= (mu * G * n.y + (S.tuck > .5 ? .0028 : .0042) * nv * nv) * dt;
-        S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, 27)));
+        const loss = (mu * G * n.y + (S.tuck > .5 ? .0028 : .0042) * nv * nv) * dt;
+        if (S.boost > 0) { S.boost -= dt; const k2 = Math.min(1, S.boost); nv += .25 * dt * k2 - loss * (1 - k2) * .6 - loss * .4; } else nv -= loss;
+        S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, S.boost > 0 ? 30 : 27)));
       }
       if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < 0) fp2.negate(); S.vel.addScaledVector(fp2, (speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;
       S.pos.addScaledVector(S.vel, dt);
@@ -233,7 +234,7 @@ export async function makeRider(base, scene) {
     if (S.wipe > 0) { tilt.rotation.x = Math.sin(S.spin) * .8; tilt.rotation.z = Math.cos(S.spin * .7) * 1.2; tilt.position.y = .3 * Math.abs(Math.sin(S.spin)); }
     else tilt.position.y = 0;
   }
-  function setStart(T, p, h) { S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
+  function setStart(T, p, h) { S.boost = 0; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
   S.events = [];
   return { S, root, tilt, model: m, board: b, binds, mug, pose, step, sync, setStart, bones: B, deckTop };
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, cabinGeo, chairBody } from './world.js';
-import { makePeakPin, makePatrol } from './extras.js';
+import { makePeakPin, makePatrol, makeBear, makeHeart } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeNPCs, makeCrowd } from './npc.js';
 
@@ -73,6 +73,7 @@ const pTex = (() => { const c = document.createElement('canvas'); c.width = c.he
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .32, map: pTex, transparent: true, depthWrite: false, opacity: .9 })); pts.frustumCulled = false; scene.add(pts);
 let pi = 0;
 const patrol = makePatrol(T, world, scene, (p, v, n, s) => emit(p, v, n, s));
+const bear = makeBear(T, world, scene), heart = makeHeart(T, world, scene);
 function emit(p, v, n, spread) { for (let k = 0; k < n; k++) { const i = pi++ % NP; pPos[i * 3] = p.x + (Math.random() - .5) * .4; pPos[i * 3 + 1] = p.y + .05; pPos[i * 3 + 2] = p.z + (Math.random() - .5) * .4; pVel[i * 3] = v.x + (Math.random() - .5) * spread; pVel[i * 3 + 1] = v.y + Math.random() * spread; pVel[i * 3 + 2] = v.z + (Math.random() - .5) * spread; pLife[i] = .5 + Math.random() * .5; } }
 function updSpray(dt) { for (let i = 0; i < NP; i++) if (pLife[i] > 0) { pLife[i] -= dt; pVel[i * 3 + 1] -= 6 * dt; pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt; if (pLife[i] <= 0) pPos[i * 3 + 1] = -1e4; } pGeo.attributes.position.needsUpdate = true; }
 
@@ -95,13 +96,13 @@ const chime = () => { blip(1318, .25, 'sine', .12); setTimeout(() => blip(1760, 
 const keys = {}, input = { steer: 0, brake: false, pop: false, tuck: false, grab: false };
 addEventListener('keydown', e => { keys[e.code] = 1; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = 0; if (e.code === 'Space' && mode === 'ride' && !paused && !rider.S.air) input.pop = true; });
-addEventListener('keydown', e => { if ((e.code === 'Escape' || e.code === 'KeyP') && mode === 'ride') togglePause(); if (e.code === 'KeyC' && mode === 'ride') toggleCam(); if ((e.code === 'KeyE' || e.code === 'Enter') && mode === 'ride' && nearLift && !paused) rideLift(nearLift); });
+addEventListener('keydown', e => { if ((e.code === 'Escape' || e.code === 'KeyP') && mode === 'ride') togglePause(); if (e.code === 'KeyC' && mode === 'ride') toggleCam(); if ((e.code === 'KeyE' || e.code === 'Enter') && mode === 'ride' && nearLift && !paused && !view.on) rideLift(nearLift); if (mode === 'ride' && !paused && (e.code === 'KeyV' || (e.code === 'Space' && view.on))) { view.on ? exitView() : view.near && enterView(); } });
 let tilt = null, tilt0 = null, drag = null;
 function onOrient(e) { if (e.gamma == null) return; const o = (screen.orientation?.angle ?? window.orientation ?? 0); let g = e.gamma, b = e.beta; const v = o === 90 ? b : o === -90 || o === 270 ? -b : g; tilt = v; if (tilt0 == null) tilt0 = v; }
 async function askTilt() { try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return; } addEventListener('deviceorientation', onOrient); } catch (_) {} }
 const cv = R.domElement;
-cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; drag = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: performance.now() }; });
-cv.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) drag.x = e.clientX; });
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; drag = { id: e.pointerId, x0: e.clientX, x: e.clientX, y0: e.clientY, y: e.clientY, t: performance.now() }; });
+cv.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) { drag.x = e.clientX; drag.y = e.clientY; } });
 const pup = e => { if (drag && e.pointerId === drag.id) { if (Math.abs(drag.x - drag.x0) < 10 && performance.now() - drag.t < 220 && mode === 'ride') input.pop = true; drag = null; } };
 cv.addEventListener('pointerup', pup); cv.addEventListener('pointercancel', pup);
 const hold = (el, on) => { el.addEventListener('pointerdown', e => { e.preventDefault(); on(true); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => on(false)); };
@@ -116,12 +117,15 @@ function readInput(dt) {
   input.tuck = !!(keys.ArrowUp || keys.KeyW);
   const charging = !!(keys.Space || bJump);
   input.grab = charging && rider.S.air;
+  const dy = drag && drag.y != null ? drag.y - drag.y0 : 0;
+  input.grabType = keys.ShiftLeft || keys.ShiftRight || dy > 45 ? 'method' : dy < -45 ? 'nose' : keys.ArrowUp || keys.KeyW ? 'nose' : keys.ArrowDown || keys.KeyS || bBrake ? 'tail' : 'indy';
   rider.S.charge = charging && !rider.S.air ? Math.min(1, rider.S.charge + dt * 1.6) : rider.S.air ? 0 : rider.S.charge * .8;
   if (bJumpWas && !bJump && mode === 'ride' && !rider.S.air) input.pop = true; bJumpWas = bJump;
 }
 
 // ---------- game state ----------
 let nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
+const view = { on: false, near: null, yaw: 0, pitch: .1, t: 0, planted: null, pd: null };
 const runs = world.runs, byId = Object.fromEntries(runs.map(r => [r.id, r]));
 const N = world.nodes, finish = new THREE.Vector3(N.finish_gondola_base[0], 0, N.finish_gondola_base[2]);
 function startPos(which) {
@@ -134,7 +138,7 @@ function resetRun(which) {
   rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false;
   for (const f of furniture.flakes) { f.got = false; f.s.visible = true; }
   flakes = 0; topSpeed = 0; bigAir = 0; wipes = 0; runT = 0; started = false; lastRun = -1; trickPts = 0; bestTrick = ''; guide.idx = -1;
-  trees.update(s.p.x, s.p.z, true); camSnap = true;
+  trees.update(s.p.x, s.p.z, true); camSnap = true; bear.reset(); heart.reset(); if (view.on) exitView(true);
 }
 function showTrick(t, sub) { const el = $('trick'); el.innerHTML = `${t}<small>${sub}</small>`; el.classList.add('on'); clearTimeout(showTrick.h); showTrick.h = setTimeout(() => el.classList.remove('on'), 1700); }
 function toast(html, ms = 1800) { const t = $('toast'); t.innerHTML = html; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms); }
@@ -212,18 +216,19 @@ function updateCam(dt) {
 function setMode(m) {
   mode = m; document.body.dataset.mode = m;
   $('hud').style.display = m === 'ride' ? '' : 'none'; $('pads').style.display = m === 'ride' && MOBILE ? '' : 'none';
-  if (m !== 'ride') { nearLift = null; $('liftBtn').style.display = 'none'; }
+  if (m !== 'ride') { nearLift = null; $('liftBtn').style.display = 'none'; if (view.on) exitView(true); view.near = null; $('viewBtn').style.display = 'none'; }
   if (m === 'title') { rider.root.visible = true; rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false; rider.S.mode = 'wave'; const w = waveSpot(); rider.setStart(T, w.p, w.h); }
 }
 setMode('title');
 $('go1').onclick = () => begin('yastrebets'); $('go2').onclick = () => begin('markudjik');
 function togglePause(force) { paused = force ?? !paused; $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
 $('pauseBtn').onclick = () => togglePause(true); $('camBtn').onclick = () => toggleCam(); $('mResume').onclick = () => togglePause(false);
-$('mHow').onclick = () => { const h = $('howto'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; };
+$('mHow').onclick = () => { const h = $('howto'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; $('tricks').style.display = 'none'; };
+$('mTricks').onclick = () => { const h = $('tricks'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; $('howto').style.display = 'none'; };
 $('mCocoa').onclick = () => { togglePause(false); finishRun(true); };
 $('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
 $('mSound').onclick = () => { muted = !muted; $('mSound').firstChild.textContent = muted ? 'Sound: off' : 'Sound: on'; if (A.master) A.master.gain.value = muted ? 0 : .8; };
-function quitToTitle() { togglePause(false); $('cocoa').classList.remove('on'); $('gtxt').classList.remove('on'); cam.clearViewOffset(); if (lr) { lr.l.hideD = null; myBar.visible = myChair.visible = false; } rider.root.visible = true; setMode('title'); $('title').classList.add('on'); if (AC) A.wg.gain.value = A.cg.gain.value = 0; }
+function quitToTitle() { togglePause(false); $('cocoa').classList.remove('on'); $('gtxt').classList.remove('on'); cam.clearViewOffset(); lifts.lifts.gondola.lock = lifts.lifts.gondola.hideD = null; if (lr) { lr.l.hideD = null; lr.l.lock = null; myBar.visible = myChair.visible = false; } rider.root.visible = true; setMode('title'); $('title').classList.add('on'); if (AC) A.wg.gain.value = A.cg.gain.value = 0; }
 $('mQuit').onclick = quitToTitle; $('cQuit').onclick = quitToTitle;
 async function begin(which) {
   startAudio(); if (MOBILE) await askTilt(); tilt0 = null;
@@ -288,7 +293,7 @@ function updateLift(dt) {
   if (lr.glide || lr.wait > 0) {   // standing in the circle; the chair swings round the bullwheel and scoops her up
     if (!lr.glide) lr.wait -= dt; const u = 1 - Math.max(0, lr.wait) / 3.4, dc = l.LOOP.L + lr.d0 - 34 * (1 - THREE.MathUtils.smoothstep(u, 0, 1));
     const c = l.at(l.LOOP, dc, new THREE.Vector3()), c2 = l.at(l.LOOP, dc + 1, new THREE.Vector3()), Fc = c2.clone().sub(c).setY(0).normalize();
-    if (!l.drag) { placeChair(c, lr.gy + .44, Fc); myChair.visible = true; l.hideD = dc; }
+    if (!l.drag) { placeChair(c, lr.gy + .44, Fc); myChair.visible = true; l.hideD = dc; l.lock = dc; }
     rider.sync(dt, T); rider.pose(dt, input);
     const P = S.pos, side = new THREE.Vector3(-lr.F.z, 0, lr.F.x), es = l.load ? -Math.sign((l.load.entry.x - l.load.p.x) * side.x + (l.load.entry.z - l.load.p.z) * side.z) || 1 : 1, want = P.clone().addScaledVector(lr.F, 7.5).addScaledVector(side, 3.6 * es).add(new THREE.Vector3(0, 2.3, 0));
     want.y = Math.max(want.y, T.heightAt(want.x, want.z) + 1.6); if (camSnap) camPos.copy(want); camPos.lerp(want, Math.min(1, dt * 6)); camSnap = false;
@@ -299,7 +304,7 @@ function updateLift(dt) {
   }
   lr.t += dt; const k = Math.min(1, lr.t / lr.dur), d = lr.d0 + THREE.MathUtils.smootherstep(k, 0, 1) * (lr.d1 - lr.d0);
   const c = l.at(l.U, d, new THREE.Vector3()), c2 = l.at(l.U, d + 2, new THREE.Vector3()), F = c2.clone().sub(c).setY(0).normalize();
-  l.hideD = d;
+  l.hideD = d; l.lock = d;
   if (l.drag) { myBar.visible = true;
     S.pos.set(c.x, T.heightAt(c.x, c.z), c.z); S.h = Math.atan2(F.x, F.z); S.vel.copy(F).multiplyScalar(4); S.crouch = .5; rider.sync(dt, T);
     const hip = S.pos.clone().addScaledVector(F, -.25).add(new THREE.Vector3(0, .62, 0)), top = c.clone(), len = top.distanceTo(hip);
@@ -318,7 +323,7 @@ function updateLift(dt) {
   sun.position.copy(P).addScaledVector(sunDir, 200); sun.target.position.copy(P);
   trees.update(P.x, P.z); drawMini();
   if (k >= 1) {
-    l.hideD = null; myBar.visible = myChair.visible = false; S.barP = null; S.mode = 'ride';
+    l.hideD = null; l.lock = null; myBar.visible = myChair.visible = false; S.barP = null; S.mode = 'ride';
     const e = l.U.c[l.U.c.length - 1].clone().addScaledVector(F, 10); let best = null, bd = 1e9;
     for (const r of runs) if (!r.link || r.w >= 14) for (let i = 0; i < r.pts.length - 6; i++) { const p = r.pts[i], dd = (p[0] - e.x) ** 2 + (p[2] - e.z) ** 2; if (dd < bd) { bd = dd; best = [r, i]; } }
     const [r, i] = best, a = r.pts[i], b = r.pts[i + 3]; rider.setStart(T, new THREE.Vector3(a[0], 0, a[2]), Math.atan2(b[0] - a[0], b[2] - a[2])); camSnap = true; lastRun = -1;
@@ -331,6 +336,60 @@ function waveSpot() {
   const p = s.p.clone().addScaledVector(toM, 6); return { p, toM, h: Math.atan2(toM.z, -toM.x) };   // chest (toe side) faces away from Musala → toward the camera
 }
 
+// ---------- viewpoints: stop, step off the board, look around ----------
+const VIEWS = (() => {
+  const v = [], add = (name, p) => p && p.x != null && v.push({ name, p: new THREE.Vector3(p.x, 0, p.z) });
+  add('Yastrebets · 2,369 m', startPos('yastrebets').p); add('Markudjik · 2,550 m', startPos('markudjik').p);
+  const mp = byId.musala_pathway; if (mp) add('Musala pathway', { x: mp.pts[2][0], z: mp.pts[2][2] });
+  for (const k of ['yastrebets_express', 'markudjik_2']) { const l = lifts.lifts[k], e = l && l.pts[l.pts.length - 1]; if (e && v.every(o => Math.hypot(o.p.x - e.x, o.p.z - e.z) > 60)) add(l.name + ' top', e); }
+  return v;
+})();
+function enterView() {
+  const S = rider.S; view.on = true; view.t = 0; S.vel.set(0, 0, 0); S.edge = 0; S.charge = 0; S.mode = 'stand';
+  const chest = new THREE.Vector3(1, 0, 0).applyQuaternion(rider.root.quaternion), pk = world.peaks.find(p => p.name === 'Musala'); view.yaw = pk ? Math.atan2(pk.x - S.pos.x, pk.z - S.pos.z) : Math.atan2(chest.x, chest.z); view.pitch = .08; $('spd').textContent = 0;
+  if (!view.planted) { view.planted = rider.board.clone(true); scene.add(view.planted); }
+  const ws = new THREE.Vector3(); rider.board.getWorldScale(ws); view.planted.scale.copy(ws);
+  const side = new THREE.Vector3(Math.cos(view.yaw), 0, -Math.sin(view.yaw)), bp = S.pos.clone().addScaledVector(new THREE.Vector3(chest.z, 0, -chest.x), .75).addScaledVector(chest, -.2);
+  bp.y = T.heightAt(bp.x, bp.z) + .45; view.planted.position.copy(bp); view.planted.rotation.set(0, view.yaw, Math.PI / 2 - .12); view.planted.visible = true;
+  rider.board.visible = false; rider.binds.front.visible = rider.binds.rear.visible = false;
+  blip(660, .12, 'triangle', .1); toast(`${view.near ? view.near.name : 'Viewpoint'} · drag${MOBILE ? '' : ' or A/D'} to look around`, 2400); updViewBtn(true);
+}
+function exitView(quiet) {
+  const S = rider.S; view.on = false; S.mode = 'ride'; S.lookAt = 0; S.vel.set(0, 0, 0); keys.Space = 0; S.charge = 0;
+  if (view.planted) view.planted.visible = false; rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; camSnap = true;
+  if (!quiet) blip(520, .12, 'triangle', .1); updViewBtn(true);
+}
+function updViewBtn(force) {
+  const S = rider.S, sp = S.vel.length(); let near = null;
+  if (mode === 'ride' && !view.on && !S.air && sp < 5 && !nearLift) for (const v of VIEWS) if (Math.hypot(S.pos.x - v.p.x, S.pos.z - v.p.z) < 28) near = v;
+  if (near === view.near && !force) return; view.near = near;
+  const el = $('viewBtn'); el.style.display = view.on || near ? 'block' : 'none';
+  el.innerHTML = view.on ? `Strap in & ride<small>${MOBILE ? 'tap' : 'press V'}</small>` : `Take in the view<small>${MOBILE ? 'tap to step off the board' : 'press V to step off the board'}</small>`;
+}
+$('viewBtn').onclick = () => { if (mode !== 'ride' || paused) return; view.on ? exitView() : view.near && enterView(); };
+let vdrag = null;
+cv.addEventListener('pointerdown', e => { if (view.on) vdrag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', e => { if (vdrag && e.pointerId === vdrag.id) { view.yaw -= (e.clientX - vdrag.x) * .006; view.pitch = clamp(view.pitch + (e.clientY - vdrag.y) * .004, -.35, .7); vdrag.x = e.clientX; vdrag.y = e.clientY; view.t = 0; } });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => vdrag = null);
+function updateView(dt) {
+  const S = rider.S; view.t += dt;
+  const k = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0), kp = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  if (k || kp) view.t = 0;
+  view.yaw += k * dt * 1.1 + (view.t > 4 ? dt * .08 : 0); view.pitch = clamp(view.pitch - kp * dt * .7, -.35, .7);
+  const look = new THREE.Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw));
+  // she turns her head toward where we look, and her whole body once it's too far round
+  const chest = new THREE.Vector3(1, 0, 0).applyQuaternion(rider.root.quaternion);
+  let a = Math.atan2(chest.x * look.z - chest.z * look.x, chest.x * look.x + chest.z * look.z);
+  if (Math.abs(a) > 1.1) { const turn = Math.sign(a) * Math.min(Math.abs(a) - 1.1 + .4, dt * 2.2); S.h -= turn; a -= turn; }
+  S.lookAt = (S.lookAt || 0) + (-a - (S.lookAt || 0)) * Math.min(1, dt * 5);
+  rider.sync(dt, T); rider.pose(dt, input);
+  const c = S.pos.clone(); c.y += 1.45;
+  const want = c.clone().addScaledVector(look, -4.2 * Math.cos(view.pitch)); want.y = Math.max(c.y + .2 + Math.sin(view.pitch) * 2.6, T.heightAt(want.x, want.z) + 1.2);
+  camPos.lerp(want, Math.min(1, dt * 6)); cam.position.copy(camPos);
+  cam.lookAt(c.clone().addScaledVector(look, 6).add(new THREE.Vector3(0, -Math.sin(view.pitch) * 6 + .9, 0)));
+  cam.fov += (58 - cam.fov) * Math.min(1, dt * 2); cam.updateProjectionMatrix();
+}
+
 // ---------- main loop ----------
 const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
 const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
@@ -338,6 +397,7 @@ function frame() {
   const dt = Math.min(.05, clock.getDelta()); T0 += dt;
   lifts.update(dt); for (const s of huts.spin) s.rotation.y += dt * 7;
   if (mode === 'ride' && (window.__pause || paused)) { rider.pose(dt, input); }
+  else if (mode === 'ride' && view.on) { updateView(dt); updViewBtn(); trees.update(rider.S.pos.x, rider.S.pos.z); drawMini(); sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos); }
   else if (mode === 'ride') {
     readInput(dt); input.steer *= rider.S.wipe > 0 ? 0 : 1;
     rider.S.tuck = input.tuck ? 1 : 0;
@@ -354,8 +414,9 @@ function frame() {
       else if (e === 'wipe') { wipes++; thump(.6); toast('Wipeout! Shake it off…', 1400); setTimeout(() => respawnNear(), 1500); }
       else if (e.land) {
         thump(Math.min(.6, .2 + e.hard * .05)); if (e.land > bigAir) bigAir = e.land; emit(S.pos, new THREE.Vector3(0, 1.5, 0), 40, 3);
-        const name = [e.spin ? (S.switch ? 'Switch ' : '') + (e.spin >= 180 ? (e.dir > 0 ? 'Frontside ' : 'Backside ') + e.spin : '') : '', e.grab ? 'Indy' : ''].filter(Boolean).join(' · ') || 'Air';
-        const pts = Math.round((e.spin / 180) * 120 + (e.grab ? 150 : 0) + e.land * 80) * (e.clean ? 1 : .5);
+        const GN = { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' }, GP = { indy: 150, nose: 180, tail: 180, method: 250 };
+        const name = [e.spin ? (S.switch ? 'Switch ' : '') + (e.spin >= 180 ? (e.dir > 0 ? 'Frontside ' : 'Backside ') + e.spin : '') : '', e.grab ? GN[e.grab] : ''].filter(Boolean).join(' · ') || 'Air';
+        const pts = Math.round((e.spin / 180) * 120 + (e.grab ? GP[e.grab] : 0) + e.land * 80) * (e.clean ? 1 : .5);
         trickPts += pts; if (e.spin > (bestTrick.n || 0) || (!bestTrick && e.grab)) bestTrick = { n: e.spin, s: name };
         showTrick(name, `${e.land.toFixed(1)} s air · +${pts}${e.clean ? '' : ' · sketchy'}`);
         blip(e.clean ? 880 : 440, .18, 'triangle', .14); if (e.clean && e.spin >= 360) setTimeout(() => blip(1320, .25, 'triangle', .12), 90);
@@ -380,6 +441,12 @@ function frame() {
       if (AC && pr.phase !== 'help' && pr.dist < 260) { patrol.sT = (patrol.sT || 0) - dt; if (patrol.sT < 0) { patrol.sT = .42; patrol.hi = !patrol.hi; blip(patrol.hi ? 960 : 720, .38, 'square', .05 * (1 - pr.dist / 260)); } }
       if (pr.dist < 2.2 && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
     }
+    // the bear on the Musala pathway, the hidden birthday heart on Yastrebets 1
+    const br = bear.update(dt, T0, S, rid >= 0 && runs[rid]?.id === 'musala_pathway');
+    if (br === 'spawn') { toast('🐻 A big brown bear is crossing the path ahead – give it room!', 2800); blip(110, .5, 'sawtooth', .08); }
+    else if (br === 'bump' && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
+    if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); toast('❤️ Love you! Happy Birthday!', 4000); chime(); setTimeout(chime, 220); setTimeout(chime, 440); trickPts += 1000; }
+    updViewBtn();
     // HUD
     $('pts').textContent = trickPts; $('spd').textContent = Math.round(sp * 3.6); $('tim').textContent = fmt(runT); $('flk').textContent = flakes;
     updateGuide(dt, S);
@@ -410,6 +477,7 @@ function frame() {
     rideT += dt; const G = lifts.lifts.gondola, gdur = gFromMid ? 9 : 14, gd0 = gFromMid ? midSpot.d : 70, k = Math.min(1, rideT / gdur), d = gd0 + THREE.MathUtils.smootherstep(k, 0, 1) * (G.U.L - 70 - gd0);
     $('fade').style.opacity = String(Math.max(0, 1 - rideT / .8, (rideT - gdur + .8) / .8));
     const p = G.at(G.U, d, new THREE.Vector3()), p2 = G.at(G.U, d + 2, new THREE.Vector3());
+    G.lock = d; G.hideD = d;
     cabin.visible = true; cabin.position.copy(p).add(new THREE.Vector3(0, -3.3, 0)); cabin.position.y -= 0; cabin.rotation.y = Math.atan2(p2.x - p.x, p2.z - p.z) + Math.PI / 2;
     const side = new THREE.Vector3(-(p2.z - p.z), 0, p2.x - p.x).normalize();
     cam.position.copy(cabin.position).addScaledVector(side, 11).add(new THREE.Vector3(0, 3.5, 0)).addScaledVector(new THREE.Vector3(p2.x - p.x, 0, p2.z - p.z).normalize(), -7); cam.position.y = Math.max(cam.position.y, T.heightAt(cam.position.x, cam.position.z) + 3);
@@ -417,7 +485,7 @@ function frame() {
     sun.position.copy(p).addScaledVector(sunDir, 200); sun.target.position.copy(p);
     trees.update(p.x, p.z);
     $('gclock').textContent = gFromMid ? `${Math.round(k * 12)} / 12 min · 1,836 → 2,369 m` : `${Math.round(k * 25)} / 25 min · 1,315 → 2,369 m`;
-    if (k >= 1) { $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); if (gFromMid) { const s = startPos('yastrebets'); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride'; rider.board.visible = true; camSnap = true; lastRun = -1; } else resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
+    if (k >= 1) { G.lock = null; G.hideD = null; $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); if (gFromMid) { const s = startPos('yastrebets'); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride'; rider.board.visible = true; camSnap = true; lastRun = -1; } else resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
   }
   sky.position.copy(cam.position); T.update(cam); pin && pin.update(T0);
   if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400);
@@ -458,5 +526,5 @@ function sim(sec, ids, shotEvery = 0) {
   sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos);
   return { t: +t.toFixed(1), log, wipes: rider.S.events.filter(e => e === 'wipe').length, end: [rider.S.pos.x, rider.S.pos.z].map(Math.round), finish: Math.round(Math.hypot(rider.S.pos.x - finish.x, rider.S.pos.z - finish.z)) };
 }
-window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; } };
+window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun };
 requestAnimationFrame(frame);

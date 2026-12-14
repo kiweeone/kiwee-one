@@ -197,6 +197,70 @@ function hotel(w, d, floors, wall, win) {
   return g;
 }
 // lift terminal: open bay facing the line, big roof, bullwheel the cabins/chairs swing around
+// Yastrebets top station, after the photos: a long cream box with ribbed cladding and olive stripe bands on steel stilts,
+// flat roof with railings and antennas, lattice-block wall + teahouse under it, open steel bay for the cabins, portal tower outside.
+function canvasTex(w, h, draw, rx = 1, ry = 1) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; }
+function gondolaTop(T, p, yaw) {
+  const g = new THREE.Group(); g.position.copy(p); g.rotation.y = yaw; g.updateMatrixWorld();
+  const clad = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#e8e1c9'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { c.fillStyle = 'rgba(80,70,40,.14)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x + 3, 0, 1, h); }
+    for (const x of [90, 300, 420]) { c.fillStyle = 'rgba(110,112,82,.55)'; c.fillRect(x, 0, 46, h); for (let y = 0; y < h; y += 6) { c.fillStyle = 'rgba(60,60,40,.18)'; c.fillRect(x, y, 46, 2); } } }, 4, 1);
+  const lattice = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#efeee9'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2a2a'; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.beginPath(); c.arc(16 + x * 32, 16 + y * 32, 10, 0, 7); c.fill(); } }, 6, 1);
+  const cladM = MT({ map: clad, roughness: .7 }), steel = MT({ color: '#8b9198', metalness: .55, roughness: .45 }), dark = MT({ color: '#2a2f36', roughness: .6 }), white = MT({ color: '#f4f5f7', roughness: .8 });
+  const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const FX = -1, W = 14, Z0 = -32, Z1 = -4, Y0 = 2.8, Y1 = 10.6, cz = (Z0 + Z1) / 2, L = Z1 - Z0;
+  // main body: four clad walls (front textured), floor, roof + snow, roof railings, antennas
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W, Y1 - Y0, L), [cladM, cladM, white, dark, cladM, cladM]); body.position.set(0, (Y0 + Y1) / 2, cz); body.castShadow = body.receiveShadow = true; g.add(body);
+  box(W + .6, .3, L + .6, MT({ color: '#c9ccd0' }), 0, Y1 + .15, cz); box(W + .2, .35, L + .2, white, 0, Y1 + .45, cz);
+  for (const s of [-1, 1]) for (let z = Z0 + 2; z < Z0 + 16; z += 2) box(.06, 1.1, .06, steel, s * (W / 2 - .3), Y1 + 1.1, z);
+  for (const s of [-1, 1]) box(.05, .05, 14, steel, s * (W / 2 - .3), Y1 + 1.6, Z0 + 9);
+  for (const [x, z, h] of [[-4, -28, 4.5], [3, -24, 6], [5.5, -8, 3.5], [-5, -12, 5]]) { box(.12, h, .12, steel, x, Y1 + .6 + h / 2, z); const d = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), white); d.rotation.x = Math.PI / 2; d.position.set(x + .3, Y1 + h * .7, z); g.add(d); }
+  // banners on the long side facing the snow (+x) and the station name by the bay
+  const banner = (txt, sub, bg, fg, wdt, z, y) => { const t = canvasTex(1024, 320, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = '#d8d8d8'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 120px Inter, sans-serif'; c.fillText(txt, w / 2, sub ? 130 : h / 2, w - 80); if (sub) { c.font = '800 64px Inter, sans-serif'; c.fillText(sub, w / 2, 240, w - 80); } });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(wdt, wdt * .3125), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); m.position.set(FX * (W / 2 + .05), y, z); m.rotation.y = FX * Math.PI / 2; g.add(m); };
+  banner('BOROVETS', 'RILA MOUNTAIN', '#f2f3f5', '#1f2a44', 11, -22, 7.2);
+  banner('ЗАРЕДИ ЛИФТ КАРТА', 'ОНЛАЙН · MY BOROVETS', '#1d2b3a', '#ffffff', 9, -11, 7.2);
+  banner('YASTREBETZ', 'GONDOLA · 2369 m', '#e9ecef', '#2a3a5a', 5.4, -5.6, 8.6);
+  // ground floor: steel stilts to the slope, lattice-block wall, teahouse entrance and terrace
+  const toWorld = v => v.clone().applyMatrix4(g.matrixWorld), toLocalY = (x, z) => { const wv = toWorld(new THREE.Vector3(x, 0, z)); return T.heightAt(wv.x, wv.z) - p.y; };
+  for (const s of [-1, 1]) for (let z = Z0 + 1; z <= Z1; z += 4.6) { const gy = Math.min(toLocalY(s * (W / 2 - .4), z), Y0 - .3), h = Y0 - gy + .4; box(.3, h, .3, steel, s * (W / 2 - .4), gy + h / 2 - .2, z); }
+  const latt = new THREE.Mesh(new THREE.PlaneGeometry(14, Y0), MT({ map: lattice, roughness: .9 })); latt.position.set(FX * (W / 2 - .6), Y0 / 2, -24); latt.rotation.y = FX * Math.PI / 2; g.add(latt);
+  box(.3, 2.4, 3.2, white, FX * (W / 2 - .3), 1.2, -14.5); box(.3, 2.4, 3.2, white, FX * (W / 2 - .3), 1.2, -10.5);
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), MT({ color: '#1c2026', roughness: .2, metalness: .4 })); door.position.set(FX * (W / 2 - .45), 1.1, -12.5); door.rotation.y = FX * Math.PI / 2; g.add(door);
+  const tea = canvasTex(512, 96, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f3d8a'; c.font = '900 40px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TEA HOUSE · GONDOLA YASTREBETS', w / 2, h / 2, w - 20); });
+  const ts = new THREE.Mesh(new THREE.PlaneGeometry(4.2, .8), new THREE.MeshStandardMaterial({ map: tea })); ts.position.set(FX * (W / 2 - .1), 2.5, -12.5); ts.rotation.y = FX * Math.PI / 2; g.add(ts);
+  const wood = MT({ color: '#8a5a32', roughness: .9 });
+  for (let i = 0; i < 6; i++) { const x = FX * (W / 2 + 2.4 + (i % 2) * 2.6), z = -19 - ((i / 2) | 0) * 3.4, gy = toLocalY(x, z);
+    box(.8, .07, 1.9, wood, x, gy + .76, z); for (const s of [-1, 1]) { box(.28, .06, 1.9, wood, x + s * .65, gy + .44, z); for (const e of [-1, 1]) { box(.06, .76, .06, wood, x + s * .3, gy + .38, z + e * .8); box(.05, .44, .05, wood, x + s * .65, gy + .22, z + e * .8); } } }
+  // open steel bay at the line end: roof, side frames, dark back, platform, bullwheel inside
+  box(W, .5, 11, MT({ color: '#c9ccd0' }), 0, 9.3, 1.5); box(W - .4, .3, 10.8, white, 0, 9.7, 1.5);
+  for (const s of [-1, 1]) { for (const z of [-3.6, 1, 6.6]) box(.35, 9.2, .35, steel, s * (W / 2 - .2), 4.6, z); box(.25, .25, 10.6, steel, s * (W / 2 - .2), 8.6, 1.5); box(.2, .2, 10.6, steel, s * (W / 2 - .2), 2.2, 1.5);
+    for (const z of [-1.3, 3.8]) { const br = box(.15, 6.8, .15, steel, s * (W / 2 - .2), 5.4, z); br.rotation.x = .55; }
+    const up = new THREE.Mesh(new THREE.BoxGeometry(.2, 3, 10.6), cladM); up.position.set(s * (W / 2 - .15), 7.2, 1.5); g.add(up); }
+  box(W - .6, 6.2, .3, dark, 0, 5.6, -3.9);
+  box(W - 1, .25, 8.5, MT({ color: '#6b7178' }), 0, 1.6, .8); for (const s of [-1, 1]) box(.05, 1, 8.5, steel, s * 2.2, 2.2, .8);
+  const bw = new THREE.Group(); bw.position.set(0, 5.6 + .35, 0); g.add(bw);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.6, .12, 8, 40), MT({ color: '#ffd23a', metalness: .3 })); rim.rotation.x = Math.PI / 2; bw.add(rim);
+  for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(5.2, .08, .12), steel); sp.rotation.y = i * Math.PI / 6; bw.add(sp); }
+  // portal tower outside the bay: two lattice legs, cross beam with sheaves, concrete counterweight
+  const PZ = 15, PY = toLocalY(0, PZ), top = 7.4;
+  for (const s of [-1, 1]) { for (const dz of [-1.1, 1.1]) { const leg = box(.22, top - PY + .4, .22, steel, s * 3.4, (top + PY) / 2, PZ + dz); leg.rotation.x = -dz * .06; }
+    for (let y = PY + 1; y < top; y += 1.3) { const d = box(.08, .08, 2.6, steel, s * 3.4, y, PZ); d.rotation.x = .5 * (Math.round(y) % 2 ? 1 : -1); } }
+  box(8, .45, .6, steel, 0, top + .2, PZ); box(8, .08, 1.6, steel, 0, top + 1.1, PZ);
+  for (const x of [-3.2, -2.6, -2, 2, 2.6, 3.2]) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, .1, 14), MT({ color: '#d8dde2', metalness: .6 })); sh.rotation.z = Math.PI / 2; sh.position.set(x, top + .55, PZ); g.add(sh); }
+  box(3.2, 2.4, 1.2, MT({ map: concTex(), roughness: .95 }), 0, PY + 3.5, PZ);
+  // the red Ambulanz snowcat parked on the plateau
+  const cat = new THREE.Group(); cat.position.set(FX * (W / 2 + 9), toLocalY(FX * (W / 2 + 9), -18), -18); cat.rotation.y = .4; g.add(cat);
+  const red = MT({ color: '#c8251c', roughness: .45 }), C = (gw, gh, gd, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), m); o.position.set(x, y, z); o.castShadow = true; cat.add(o); return o; };
+  for (const s of [-1, 1]) C(.9, .9, 5.2, MT({ color: '#1b1b1b', roughness: .9 }), s * 1.25, .45, 0);
+  C(2.8, 1.1, 4.6, red, 0, 1.3, -.1); C(2.6, 1.3, 2.2, red, 0, 2.5, -1.1); C(2.4, 1.1, 1.6, red, 0, 2.4, 1.1);
+  const glass = MT({ color: '#1e2a36', roughness: .1, metalness: .5 }); C(2.62, .6, 1.6, glass, 0, 2.7, -1.1); C(2.42, .6, 1.1, glass, 0, 2.55, 1.2);
+  C(3.4, .7, .25, MT({ color: '#f2c200' }), 0, .6, 3.1);
+  const amb = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#c8251c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 40px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Ambulanz', w / 2, h / 2); });
+  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65), new THREE.MeshStandardMaterial({ map: amb })); pl.position.set(s * 1.32, 2.4, -1.1); pl.rotation.y = s * Math.PI / 2; cat.add(pl); }
+  C(.5, .15, .2, MT({ color: '#2a5bff', emissive: '#2a5bff', emissiveIntensity: .6 }), 0, 3.25, -1.1);
+  g.userData = { bw, L: 0 };
+  return g;
+}
 function terminal(kind, label) {
   const big = kind === 'gondola', W = big ? 13 : 9, L = big ? 16 : 10, H = big ? 6.4 : 5.3;
   const g = new THREE.Group(), conc = concTex().clone(); conc.needsUpdate = true; conc.repeat.set(3, 2);
@@ -266,6 +330,7 @@ export function makeLifts(T, world, scene) {
     const terms = [];
     if (!drag) {
       for (const [i, sgn] of [[0, 1], [pts.length - 1, -1]]) {
+        if (k === 'gondola' && sgn < 0) { const p = pts[i], t = gondolaTop(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(-dir.x, -dir.z)); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: -.35 }); continue; }
         const t = terminal(k === 'gondola' ? 'gondola' : 'chair', k === 'markudjik_2' ? 'МАРКУДЖИК 2 · MARKUDJIK 2' : null), p = pts[i];
         t.position.set(p.x - dir.x * sgn * t.userData.L * .12, p.y - .6, p.z - dir.z * sgn * t.userData.L * .12);
         t.rotation.y = Math.atan2(dir.x * sgn, dir.z * sgn); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: sgn * (k === 'gondola' ? .35 : .5) });
@@ -327,7 +392,7 @@ export function makeLifts(T, world, scene) {
   function update(dt) {
     for (const s of spin) s.bw.rotation.y += dt * s.s;
     for (const l of Object.values(lifts)) {
-      if (!l.veh) continue; const { n, spacing, drop, gondola, drag } = l.veh.userData; l.t += dt * (gondola ? 4.5 : drag ? 2.2 : 5);
+      if (!l.veh) continue; const { n, spacing, drop, gondola, drag } = l.veh.userData; if (l.lock != null) l.t = l.lock; else l.t += dt * (gondola ? 4.5 : drag ? 2.2 : 5);   // while Maya rides, the whole chain moves with her chair (no overtaking)
       for (let i = 0; i < n; i++) {
         const d = i * spacing + l.t; l.at(l.LOOP, d, p); l.at(l.LOOP, d + 1, p2);
         q.setFromAxisAngle(Y, Math.atan2(p2.x - p.x, p2.z - p.z) + (gondola ? Math.PI / 2 : 0));
@@ -474,7 +539,7 @@ export function makePisteStuff(T, world, scene) {
     const r = world.runs.find(rr => rr.id === key); if (!r) continue;
     const i = Math.floor(r.pts.length * f), a = r.pts[i - 1], b = r.pts[i + 1]; if (!a || !b) continue;
     const dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, cx = r.pts[i][0], cz = r.pts[i][2];
-    const len = 9, wid = 3.6, hgt = 1.15;
+    const len = 11, wid = 4.2, hgt = 1.55;
     const f2 = (x, z) => { const s = (x - cx) * ux + (z - cz) * uz, t = (x - cx) * -uz + (z - cz) * ux; if (s < -len || s > .6 || Math.abs(t) > wid) return 0; const ramp = s < 0 ? (1 + s / len) ** 1.6 * hgt : hgt * (1 - s / .6); const side = 1 - THREE.MathUtils.smoothstep(Math.abs(t), wid - 1.2, wid); return Math.max(0, ramp) * side; };
     T.bumps.push({ f: f2 });
     const g = new THREE.PlaneGeometry(len + 2.6, wid * 2 + 2, 22, 10); g.rotateX(-Math.PI / 2);

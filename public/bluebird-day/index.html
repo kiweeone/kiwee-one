@@ -64,6 +64,8 @@ button{font-family:var(--font);cursor:pointer}
 #pauseBtn,#camBtn{pointer-events:auto;width:50px;height:50px;border:0;background:var(--ink);color:#fff;font:900 16px var(--font);cursor:pointer}
 #camBtn{margin-left:auto;background:#fff;color:var(--ink);font-size:22px}#camBtn.front{background:var(--lime)}
 #liftBtn{position:fixed;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 96px);transform:translateX(-50%);z-index:15;display:none;border:0;background:var(--gold);color:var(--ink);padding:14px 22px;font:900 20px var(--font);letter-spacing:-.02em;cursor:pointer;box-shadow:0 8px 0 var(--ink)}
+#viewBtn{position:fixed;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 96px);transform:translateX(-50%);z-index:15;display:none;border:0;background:#b6f03c;color:var(--ink);padding:12px 20px;font:900 18px var(--font);letter-spacing:-.02em;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+#viewBtn small{display:block;font:800 11px var(--font);letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-top:2px}
 #liftBtn small{display:block;font:800 11px var(--font);letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-top:2px}
 #trick{position:absolute;left:50%;top:27%;transform:translateX(-50%);font:900 clamp(30px,6vw,64px)/1 var(--font);letter-spacing:-.04em;color:#fff;text-shadow:0 3px 0 var(--deep),0 10px 30px rgba(0,20,80,.35);opacity:0;transition:opacity .2s;white-space:nowrap;text-align:center}
 #trick small{display:block;font:800 16px var(--font);letter-spacing:0;margin-top:6px}
@@ -79,7 +81,9 @@ button{font-family:var(--font);cursor:pointer}
 #pause{background:rgba(26,26,26,.55);justify-content:flex-end;z-index:45}
 #pause .head{padding:clamp(18px,4vw,48px);color:#fff}
 #howto{display:none;background:var(--snow);padding:clamp(16px,3vw,32px) clamp(18px,4vw,48px);font:600 15px/1.55 var(--font);max-height:46vh;overflow:auto}
-#howto h3{margin:0 0 8px;font:900 22px var(--font);letter-spacing:-.02em}
+#tricks{display:none;background:var(--snow);padding:clamp(16px,3vw,32px) clamp(18px,4vw,48px);font:600 15px/1.55 var(--font);max-height:46vh;overflow:auto}
+#tricks table{border-collapse:collapse;width:100%;margin:6px 0 12px}#tricks td{padding:5px 8px;border-bottom:1px solid #0001;vertical-align:top}#tricks td:last-child{text-align:right;font-weight:900;white-space:nowrap}
+#tricks h3,#howto h3{margin:0 0 8px;font:900 22px var(--font);letter-spacing:-.02em}
 #howto ul{margin:0 0 12px;padding-left:18px}
 #cocoa{justify-content:flex-end;background:linear-gradient(180deg,rgba(26,26,26,0) 50%,rgba(26,26,26,.3))}
 .cardhead{background:var(--gold);padding:clamp(16px,2.6vw,26px) clamp(18px,4vw,48px)}
@@ -128,6 +132,7 @@ button{font-family:var(--font);cursor:pointer}
 <div id="pads" style="display:none"><button class="pad" id="bBrake">BRAKE</button><button class="pad" id="bJump">JUMP</button></div>
 <div id="toast"></div>
 <button id="liftBtn"></button>
+<button id="viewBtn"></button>
 <div id="fade" style="position:fixed;inset:0;z-index:25;background:#fff;opacity:0;pointer-events:none"></div>
 
 <div id="pause" class="overlay"><div class="wrap">
@@ -136,6 +141,8 @@ button{font-family:var(--font);cursor:pointer}
     <button class="band b-lime" id="mResume">Keep riding<span class="arr">→</span></button>
     <button class="band b-blue" id="mHow">How to ride<span class="arr">?</span></button>
     <div id="howto"></div>
+    <button class="band b-violet" id="mTricks">Tricks<span class="arr">★</span></button>
+    <div id="tricks" class="howlike"></div>
     <button class="band b-gold" id="mCocoa" style="background:var(--orange);color:#fff">Go for hot cocoa now<span class="arr">☕</span></button>
     <button class="band b-gold" id="mR1">Restart · Yastrebets<span class="arr">↻</span></button>
     <button class="band b-violet" id="mR2">Restart · Markudjik<span class="arr">↻</span></button>
@@ -164,12 +171,24 @@ button{font-family:var(--font);cursor:pointer}
     ? '<b>Tilt</b> your phone (or swipe) to carve · hold <b>BRAKE</b> to skid · hold &amp; let go of <b>JUMP</b> to ollie · in the air: <b>tilt</b> to spin, hold <b>JUMP</b> to grab · <b>❚❚</b> for the menu'
     : '<span class="kbd">←</span> <span class="kbd">→</span> carve · <span class="kbd">↓</span> brake · <span class="kbd">↑</span> tuck · hold &amp; release <span class="kbd">Space</span> to ollie · in the air: <span class="kbd">←</span><span class="kbd">→</span> spin, hold <span class="kbd">Space</span> grab · <span class="kbd">E</span> lift · <span class="kbd">C</span> camera · <span class="kbd">Esc</span> menu';
   document.getElementById('how').innerHTML = how;
+  const J = touch ? 'JUMP' : 'Space';
+  document.getElementById('tricks').innerHTML = `<h3>Grabs</h3><p style="margin:0 0 4px">Pop off a kicker or a roller, then while in the air:</p><table>
+   <tr><td><b>Indy</b></td><td>rear hand grabs the toe edge between the feet · hold ${J}</td><td>150</td></tr>
+   <tr><td><b>Nose grab</b></td><td>front hand to the nose · hold ${J} + ${touch ? 'swipe up' : 'W'}</td><td>180</td></tr>
+   <tr><td><b>Tail grab</b></td><td>rear hand to the tail · hold ${J} + ${touch ? 'BRAKE' : 'S'}</td><td>180</td></tr>
+   <tr><td><b>Method</b></td><td>front hand on the heel edge, board tweaked behind · hold ${J} + ${touch ? 'swipe down' : 'Shift'}</td><td>250</td></tr></table>
+   <h3>Spins</h3><table>
+   <tr><td><b>180 / 360 / 540 / 720 …</b></td><td>${touch ? 'tilt or swipe' : 'hold A or D'} in the air; land with the board in line with your direction</td><td>120 per 180°</td></tr>
+   <tr><td><b>Frontside / Backside</b></td><td>which way you spin</td><td></td></tr>
+   <tr><td><b>Switch</b></td><td>land a 180 and ride backwards, then spin again</td><td></td></tr></table>
+   <h3>Bonus</h3><table><tr><td><b>Hang time</b></td><td>longer in the air = more points</td><td>80 / s</td></tr><tr><td><b>Combos</b></td><td>spin + grab in one jump add up</td><td></td></tr><tr><td><b>Sketchy landing</b></td><td>board not in line on touchdown</td><td>½</td></tr></table>`;
   document.getElementById('howto').innerHTML = `<h3>How to ride</h3><ul>
-   <li><b>Carve</b>: ${touch ? 'tilt the phone, or swipe left/right' : '← / → (or A / D)'}. Bigger lean, tighter turn.</li>
-   <li><b>Brake</b>: ${touch ? 'hold BRAKE' : 'hold ↓'}. Maya swings the board across and skids on her heel edge.</li>
-   <li><b>Tuck</b>: ${touch ? 'she tucks by herself on the straights' : 'hold ↑ to go faster'}.</li>
+   <li><b>Carve</b>: ${touch ? 'tilt the phone, or swipe left/right' : 'A / D (or ← / →)'}. Bigger lean, tighter turn.</li>
+   <li><b>Brake</b>: ${touch ? 'hold BRAKE' : 'hold S (or ↓)'}. Maya swings the board across and skids on her heel edge.</li>
+   <li><b>Tuck</b>: ${touch ? 'she tucks by herself on the straights' : 'hold W (or ↑) to go faster'}.</li>
    <li><b>Ollie</b>: ${touch ? 'hold JUMP to load up, let go to pop' : 'hold Space to load up, release to pop'}. Kickers on Haramiya, Yastrebets 1 &amp; 3, Popangelov, Markudjik 1 and Suhar send you higher.</li>
-   <li><b>Tricks</b>: in the air ${touch ? 'tilt' : 'hold ← or →'} to spin (180 to 1080) and ${touch ? 'hold JUMP' : 'hold Space'} to grab. Land with the board in line with your direction (regular or switch) or you wipe out.</li>
+   <li><b>Tricks</b>: in the air ${touch ? 'tilt / swipe' : 'hold A or D'} to spin and ${touch ? 'hold JUMP' : 'hold Space'} to grab – full list under <b>Tricks</b> in this menu.</li>
+   <li><b>Take in the view</b>: at a viewpoint (the gondola top, Yastrebets Express top, Markudjik 2 top, the Musala pathway) stop and ${touch ? 'tap the green button' : 'press V'} – Maya steps off the board and you can look around.</li>
    <li><b>Lifts</b>: ride up to the bottom of a chairlift or drag lift (Yastrebets Express, Markudjik 1, 2, 3, 0) and ${touch ? 'tap the yellow button' : 'press E'} to get on.</li>
    <li><b>Camera</b>: ${touch ? 'tap 👀' : 'press C or tap 👀'} to swap between behind Maya and in front of her.</li>
    <li><b>Ski patrol</b>: the red-cross snowmobile goes up the piste in a hurry. Keep out of its way.</li>

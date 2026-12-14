@@ -123,3 +123,100 @@ export function makePatrol(T, world, scene, emit) {
   }
   return { update, sm, down, st };
 }
+
+// ---------- a brown bear ambling across the Musala pathway (upper forest) ----------
+function taper(r1, r2, len, mat) {
+  const pts = [], N = 6;
+  for (let i = 0; i <= N; i++) { const a = -Math.PI / 2 + i / N * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r2, -len + Math.sin(a) * r2)); }
+  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r1, Math.sin(a) * r1)); }
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), mat); m.castShadow = true; return m;
+}
+function bearModel() {
+  const g = new THREE.Group(), fur = M('#4e3320', .95), fur2 = M('#3d2717', .95), muzzle = M('#8a6a48', .9), dark = M('#141010', .6);
+  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+  const body = new THREE.Group(); body.position.y = .95; g.add(body);
+  const B = (geo, mat, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; body.add(m); return m; };
+  B(new THREE.SphereGeometry(.5, 20, 14), fur, 0, 0, -.05, .95, .9, 1.55);      // barrel
+  B(new THREE.SphereGeometry(.42, 18, 12), fur2, 0, .2, .42, 1.05, .95, 1.0);   // shoulder hump
+  B(new THREE.SphereGeometry(.44, 18, 12), fur, 0, .02, -.6, 1.0, .9, .9);      // rump
+  B(new THREE.SphereGeometry(.08, 8, 6), fur2, 0, .12, -.98, 1, 1, 1);          // stub tail
+  const head = new THREE.Group(); head.position.set(0, .12, .9); body.add(head);
+  const H = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; head.add(m); return m; };
+  H(new THREE.SphereGeometry(.27, 18, 14), fur, 0, 0, 0, 1.05, .95, 1.05);
+  const sn = H(new THREE.CylinderGeometry(.1, .15, .3, 14), muzzle, 0, -.06, .26); sn.rotation.x = Math.PI / 2;
+  H(new THREE.SphereGeometry(.055, 10, 8), dark, 0, -.03, .42, 1.2, .8, .8);    // nose
+  for (const s of [-1, 1]) { H(new THREE.SphereGeometry(.075, 10, 8), fur2, s * .17, .21, -.02, 1, 1, .6); H(new THREE.SphereGeometry(.03, 8, 6), dark, s * .11, .07, .22); }
+  // legs: shoulders/hips thick, paws dark; pivots for the walk cycle
+  const legs = [];
+  for (const [x, z, fr] of [[-.27, .45, 1], [.27, .45, 1], [-.28, -.58, 0], [.28, -.58, 0]]) {
+    const piv = new THREE.Group(); piv.position.set(x, .95 - .05, z); g.add(piv);
+    piv.add(taper(.17, .11, .72, fur));
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), fur2); paw.scale.set(1, .55, 1.35); paw.position.set(0, -.84, .05); paw.castShadow = true; piv.add(paw);
+    legs.push({ piv, fr, ph: (x < 0) === !!fr ? 0 : Math.PI });
+  }
+  g.userData = { legs, body, head };
+  return g;
+}
+export function makeBear(T, world, scene) {
+  const r = world.runs.find(r => r.id === 'musala_pathway'); if (!r) return { update() {} };
+  // first stretch of real forest along the pathway, a little way in
+  let i0 = r.pts.findIndex(p => T.sample(T.dens, p[0], p[2]) > 120); if (i0 < 0) i0 = r.pts.length >> 2; const ic = Math.min(r.pts.length - 2, i0 + 18);
+  const c = r.pts[ic], c2 = r.pts[ic + 1], dx = c2[0] - c[0], dz = c2[2] - c[2], L = Math.hypot(dx, dz) || 1, across = new THREE.Vector3(-dz / L, 0, dx / L);
+  const center = new THREE.Vector3(c[0], 0, c[2]), bear = bearModel(); bear.visible = false; scene.add(bear);
+  const st = { phase: 'wait', t: 0, s: -16 };
+  return {
+    center, bear,
+    reset() { st.phase = 'wait'; bear.visible = false; },
+    update(dt, t, S, onPathway) {
+      const toC = Math.hypot(S.pos.x - center.x, S.pos.z - center.z);
+      if (st.phase === 'wait') { if (onPathway && toC < 150 && toC > 25) { st.phase = 'walk'; st.s = -16; st.t = 0; bear.visible = true; return 'spawn'; } return null; }
+      st.t += dt; const near = toC < 14, speed = near ? 0 : 1.55;   // stops and stares if Maya comes close
+      st.s += speed * dt;
+      const p = center.clone().addScaledVector(across, st.s); p.y = T.heightAt(p.x, p.z);
+      bear.position.copy(p); bear.rotation.y = Math.atan2(across.x, across.z);
+      const { legs, body, head } = bear.userData, w = t * 4.2;
+      for (const l of legs) l.piv.rotation.x = speed ? Math.sin(w + l.ph) * .45 : 0;
+      body.position.y = .95 + (speed ? Math.abs(Math.sin(w)) * .04 : 0); body.rotation.z = speed ? Math.sin(w) * .04 : 0;
+      head.rotation.y = near ? Math.atan2(S.pos.x - p.x, S.pos.z - p.z) - bear.rotation.y : Math.sin(t * .7) * .25; head.rotation.x = .12 + Math.sin(t * 1.3) * .05;
+      if (st.s > 18 || toC > 400) { bear.visible = false; st.phase = 'done'; }
+      return toC < 2.4 ? 'bump' : null;
+    }
+  };
+}
+
+// ---------- the birthday heart, tucked into the forest on Yastrebets 1 ----------
+export function makeHeart(T, world, scene) {
+  const r = world.runs.find(r => r.id === 'yastrebets_1'); if (!r) return { update() {} };
+  const idx = r.pts.map((p, i) => i).filter(i => i > r.pts.length * .3 && T.sample(T.dens, r.pts[i][0], r.pts[i][2]) > 150);
+  const ic = idx.length ? idx[(idx.length * .5) | 0] : (r.pts.length * .55) | 0, c = r.pts[ic], c2 = r.pts[Math.min(r.pts.length - 1, ic + 1)];
+  const dx = c2[0] - c[0], dz = c2[2] - c[2], L = Math.hypot(dx, dz) || 1, side = r.w * .32;
+  const pos = new THREE.Vector3(c[0] - dz / L * side, 0, c[2] + dx / L * side); pos.y = T.heightAt(pos.x, pos.z);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const g = cv.getContext('2d');
+  const heart = (cx, cy, s) => { g.beginPath(); g.moveTo(cx, cy + s * .35); g.bezierCurveTo(cx, cy, cx - s * .5, cy - s * .1, cx - s * .5, cy + s * .3); g.bezierCurveTo(cx - s * .5, cy + s * .62, cx - s * .1, cy + s * .8, cx, cy + s); g.bezierCurveTo(cx + s * .1, cy + s * .8, cx + s * .5, cy + s * .62, cx + s * .5, cy + s * .3); g.bezierCurveTo(cx + s * .5, cy - s * .1, cx, cy, cx, cy + s * .35); g.closePath(); };
+  heart(256, 30, 470); g.fillStyle = '#e10600'; g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 74px Inter, sans-serif'; g.fillText('Love you!', 256, 225, 330);
+  g.font = '900 50px Inter, sans-serif'; g.fillText('Happy', 256, 300, 300); g.fillText('Birthday!', 256, 355, 300);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true })); s.scale.set(4.2, 4.2, 1); s.center.set(.5, 0); scene.add(s);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 3, 8), M('#e8c66a', .3, .6)); pole.position.copy(pos).add(new THREE.Vector3(0, 1.5, 0)); pole.castShadow = true; scene.add(pole);
+  // little hearts that burst out when she passes
+  const pc = document.createElement('canvas'); pc.width = pc.height = 64; const pg = pc.getContext('2d'); const h2 = (cx, cy, sz) => { pg.beginPath(); pg.moveTo(cx, cy + sz * .35); pg.bezierCurveTo(cx, cy, cx - sz * .5, cy - sz * .1, cx - sz * .5, cy + sz * .3); pg.bezierCurveTo(cx - sz * .5, cy + sz * .62, cx - sz * .1, cy + sz * .8, cx, cy + sz); pg.bezierCurveTo(cx + sz * .1, cy + sz * .8, cx + sz * .5, cy + sz * .62, cx + sz * .5, cy + sz * .3); pg.bezierCurveTo(cx + sz * .5, cy - sz * .1, cx, cy, cx, cy + sz * .35); pg.fill(); };
+  pg.fillStyle = '#ff2d55'; h2(32, 4, 56);
+  const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace; const bits = [];
+  for (let i = 0; i < 26; i++) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: ptex, transparent: true, depthWrite: false })); b.visible = false; scene.add(b); bits.push({ b, v: new THREE.Vector3(), t: 9 }); }
+  let shown = false;
+  return {
+    pos,
+    reset() { shown = false; },
+    update(dt, t, S) {
+      s.position.copy(pos).add(new THREE.Vector3(0, 3 + Math.sin(t * 1.6) * .25, 0)); const k = 1 + Math.sin(t * 4) * .05; s.scale.set(4.2 * k, 4.2 * k, 1);
+      for (const p of bits) if (p.t < 2.2) { p.t += dt; p.v.y -= 2.5 * dt; p.b.position.addScaledVector(p.v, dt); p.b.material.opacity = 1 - p.t / 2.2; } else p.b.visible = false;
+      if (!shown && Math.hypot(S.pos.x - pos.x, S.pos.z - pos.z) < 14) {
+        shown = true;
+        for (const p of bits) { p.t = 0; p.b.visible = true; p.b.position.copy(pos).add(new THREE.Vector3(0, 4, 0)); p.v.set((Math.random() - .5) * 7, 3 + Math.random() * 4, (Math.random() - .5) * 7); const sz = .35 + Math.random() * .4; p.b.scale.set(sz, sz, 1); }
+        return true;
+      }
+      return false;
+    }
+  };
+}

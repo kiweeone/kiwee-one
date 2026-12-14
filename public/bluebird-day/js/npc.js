@@ -4,35 +4,56 @@ const M = (c, r = .7, m = 0) => new THREE.MeshStandardMaterial({ color: c, rough
 const PALETTE = [['#1f6fd1', '#1b1b22'], ['#f2c230', '#2a2f3a'], ['#2fb38a', '#20252c'], ['#7a3fd0', '#e8e8ee'], ['#e8e3d8', '#2d3d5a'], ['#ff6f91', '#1b1b22'], ['#2b2b2f', '#8c2f2f'], ['#13a3c9', '#efefef'], ['#c4511f', '#2b3a2a'], ['#ffffff', '#1f6fd1']];
 const SKIN = ['#e8bfa0', '#d9a27a', '#c48a63', '#f0cdb4', '#a86e4b'];
 
-function capsule(r, len, mat) { const g = new THREE.CapsuleGeometry(r, len, 4, 10); g.translate(0, -len / 2 - r * .6, 0); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; }
+// tapered limb: rounded ends, radius r1 at the joint (top) to r2 at the far end, hanging down by len
+function limb(r1, r2, len, mat) {
+  const pts = [], N = 6;
+  for (let i = 0; i <= N; i++) { const a = -Math.PI / 2 + i / N * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r2, -len + Math.sin(a) * r2)); }
+  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r1, Math.sin(a) * r1)); }
+  const g = new THREE.LatheGeometry(pts, 12); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m;
+}
+const lathe = (prof, mat, sz = 1, seg = 16) => { const g = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), seg); g.scale(1, 1, sz); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; };
 function figure(R, board) {
-  const [jc, pc] = PALETTE[(R() * PALETTE.length) | 0], skin = M(SKIN[(R() * SKIN.length) | 0], .8), jm = M(jc, .65), pm = M(pc, .75), dark = M('#141418', .5), helmet = M(['#f4f4f4', '#151515', jc, '#ffcf3a'][(R() * 4) | 0], .35, .1);
-  const lens = new THREE.MeshStandardMaterial({ color: ['#ff8a1e', '#2d7cff', '#c33cff', '#ffd23a'][(R() * 4) | 0], roughness: .15, metalness: .8 });
-  const fig = new THREE.Group(), pelvis = new THREE.Group(); pelvis.position.y = .92; fig.add(pelvis);
-  // torso: lathe jacket shape
-  const prof = [[0, -.08], [.17, -.06], [.19, .05], [.2, .2], [.21, .38], [.17, .46], [.07, .5], [0, .5]].map(([x, y]) => new THREE.Vector2(x, y));
-  const tg = new THREE.LatheGeometry(prof, 14); tg.scale(1, 1, .72); const torso = new THREE.Mesh(tg, jm); torso.castShadow = true;
-  const chest = new THREE.Group(); chest.add(torso); pelvis.add(chest);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(.09, .035, 8, 14), jm); collar.rotation.x = Math.PI / 2; collar.position.y = .5; chest.add(collar);
-  const head = new THREE.Group(); head.position.y = .62; chest.add(head);
-  const face = new THREE.Mesh(new THREE.SphereGeometry(.105, 14, 10), skin); face.scale.set(.95, 1.05, 1); head.add(face);
-  const hel = new THREE.Mesh(new THREE.SphereGeometry(.132, 16, 10, 0, Math.PI * 2, 0, Math.PI * .58), helmet); hel.position.y = .02; hel.castShadow = true; head.add(hel);
-  const gog = new THREE.Mesh(new THREE.CylinderGeometry(.122, .122, .065, 16, 1, true, -1.1, 2.2), lens); gog.position.set(0, .01, 0); gog.rotation.y = Math.PI / 2 * 0; head.add(gog);
-  const strap = new THREE.Mesh(new THREE.CylinderGeometry(.124, .124, .04, 16, 1, true, 1.1, 4.1), dark); strap.position.y = .01; head.add(strap);
-  // arms
+  const [jc, pc] = PALETTE[(R() * PALETTE.length) | 0], skin = M(SKIN[(R() * SKIN.length) | 0], .75), jm = M(jc, .62), pm = M(pc, .78), dark = M('#141418', .5), helmet = M(['#f4f4f4', '#151515', jc, '#ffcf3a', '#2a6ad6'][(R() * 5) | 0], .3, .1);
+  const lens = new THREE.MeshStandardMaterial({ color: ['#ff8a1e', '#2d7cff', '#c33cff', '#ffd23a', '#9fe8ff'][(R() * 5) | 0], roughness: .1, metalness: .85 });
+  const tag = (m, part) => { m.userData.part = part; return m; };
+  const slim = .9 + R() * .2, tall = .94 + R() * .12;
+  const fig = new THREE.Group(), pelvis = new THREE.Group(); pelvis.position.y = .87; fig.add(pelvis); fig.scale.set(slim, tall, slim);
+  // pelvis / seat of the ski pants
+  pelvis.add(tag(lathe([[0, -.13], [.11, -.12], [.155, -.06], [.16, .03], [.15, .1], [0, .1]], pm, .72), 'pants'));
+  // jacket: waist → chest → square-ish shoulders, a bit of hem flare, flatter front-to-back
+  const chest = new THREE.Group(); pelvis.add(chest);
+  const jacket = tag(lathe([[0, -.03], [.178, -.02], [.185, .04], [.168, .17], [.172, .28], [.19, .38], [.2, .45], [.185, .5], [.125, .545], [.06, .56], [0, .56]], jm, .66), 'jacket'); chest.add(jacket);
+  for (const s of [-1, 1]) { const cap = tag(new THREE.Mesh(new THREE.SphereGeometry(.068, 12, 8), jm), 'jacket'); cap.scale.set(1, .85, .9); cap.position.set(s * .19, .47, 0); cap.castShadow = true; chest.add(cap); }
+  const zip = new THREE.Mesh(new THREE.BoxGeometry(.012, .42, .01), dark); zip.position.set(0, .27, .118); chest.add(zip);
+  const collar = tag(lathe([[.06, .51], [.078, .55], [.072, .6], [.056, .605]], jm, 1, 14), 'jacket'); chest.add(collar);
+  if (R() < .35) { const hood = tag(new THREE.Mesh(new THREE.TorusGeometry(.085, .035, 8, 16, Math.PI * 1.2), jm), 'jacket'); hood.rotation.set(Math.PI / 2 + .3, 0, Math.PI * .9); hood.position.set(0, .53, -.06); chest.add(hood); }
+  if (R() < .3) { const bp = new THREE.Mesh(new THREE.BoxGeometry(.24, .3, .1), M(['#1a1a1a', '#2f5f9e', '#6b4a30'][(R() * 3) | 0], .7)); bp.position.set(0, .3, -.16); bp.castShadow = true; chest.add(bp); }
+  // neck + head: skin face, helmet shell, goggle band + lens
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.042, .048, .08, 10), M('#1a1a1a', .8)); neck.position.y = .62; chest.add(neck);
+  const head = new THREE.Group(); head.position.y = .72; chest.add(head);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(.088, 16, 12), skin); face.scale.set(.86, 1.08, .95); face.position.set(0, -.01, .01); head.add(face);
+  const hel = new THREE.Mesh(new THREE.SphereGeometry(.112, 18, 12, 0, Math.PI * 2, 0, Math.PI * .56), helmet); hel.scale.set(.95, 1, 1.08); hel.position.y = .012; hel.castShadow = true; head.add(hel);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.103, .103, .045, 20, 1, true), dark); band.position.y = .02; head.add(band);
+  const gog = new THREE.Mesh(new THREE.CylinderGeometry(.106, .104, .05, 20, 1, true, -1.05, 2.1), lens); gog.position.y = .02; head.add(gog);
+  // arms: tapered sleeves, elbow joint, gloves with a thumb
   const arms = [];
   for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(s * .2, .43, 0); chest.add(sh);
-    const ua = capsule(.055, .22, jm); sh.add(ua); const el = new THREE.Group(); el.position.y = -.32; sh.add(el);
-    const fa = capsule(.048, .2, jm); el.add(fa); const glove = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), dark); glove.position.y = -.3; glove.scale.set(.9, 1.1, .8); el.add(glove);
+    const sh = new THREE.Group(); sh.position.set(s * .2, .47, 0); chest.add(sh);
+    sh.add(tag(limb(.056, .047, .27, jm), 'jacket')); const el = new THREE.Group(); el.position.y = -.28; sh.add(el);
+    el.add(tag(limb(.048, .043, .24, jm), 'jacket'));
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .04, 10), dark); cuff.position.y = -.25; el.add(cuff);
+    const glove = new THREE.Mesh(new THREE.BoxGeometry(.075, .1, .05), dark); glove.position.y = -.31; glove.castShadow = true; el.add(glove);
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(.025, .05, .03), dark); thumb.position.set(-s * .045, -.29, .015); el.add(thumb);
     arms.push({ sh, el, s });
   }
-  // legs
+  // legs: baggy ski pants, knee, boot cuff, chunky boot
   const legs = [];
   for (const s of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(s * .1, -.04, 0); pelvis.add(hip);
-    const th = capsule(.085, .3, pm); hip.add(th); const kn = new THREE.Group(); kn.position.y = -.44; hip.add(kn);
-    const sn = capsule(.072, .3, pm); kn.add(sn); const boot = new THREE.Mesh(new THREE.BoxGeometry(.13, .14, .3), dark); boot.position.set(0, -.44, .04); boot.castShadow = true; kn.add(boot);
+    const hip = new THREE.Group(); hip.position.set(s * .088, -.05, 0); pelvis.add(hip);
+    hip.add(tag(limb(.09, .076, .37, pm), 'pants')); const kn = new THREE.Group(); kn.position.y = -.39; hip.add(kn);
+    kn.add(tag(limb(.076, .08, .31, pm), 'pants'));
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(.12, .15, .29), dark); boot.position.set(0, -.4, .035); boot.castShadow = true; kn.add(boot);
+    const toe = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .12, 10, 1, false, 0, Math.PI), dark); toe.rotation.z = Math.PI / 2; toe.position.set(0, -.44, .18); kn.add(toe);
     legs.push({ hip, kn, s });
   }
   // equipment
@@ -51,13 +72,13 @@ function figure(R, board) {
 function poseFig(f, lean, flex, t) {
   const { pelvis, chest, head, arms, legs, board } = f;
   if (board) {
-    pelvis.rotation.set(0, Math.PI / 2 - .5, 0); pelvis.position.y = .9 - flex * .14;
+    pelvis.rotation.set(0, Math.PI / 2 - .5, 0); pelvis.position.y = .84 - flex * .13;
     chest.rotation.set(.18, -.35, lean * .2);
     head.rotation.set(0, -.9, 0);
     legs.forEach(({ hip, kn, s }) => { hip.rotation.set(-.35 - flex * .5, 0, s * .32); kn.rotation.set(.75 + flex * .8, 0, 0); hip.position.z = 0; });
     arms.forEach(({ sh, el, s }) => { sh.rotation.set(-.4, 0, s * (.5 + flex * .2)); el.rotation.set(-.4, 0, 0); });
   } else {
-    pelvis.rotation.set(0, 0, 0); pelvis.position.y = .88 - flex * .16;
+    pelvis.rotation.set(0, 0, 0); pelvis.position.y = .83 - flex * .15;
     chest.rotation.set(.32 + flex * .15, 0, lean * .25); head.rotation.set(-.25, 0, 0);
     legs.forEach(({ hip, kn, s }) => { hip.rotation.set(-.55 - flex * .4, 0, s * .03); kn.rotation.set(.85 + flex * .7, 0, 0); });
     arms.forEach(({ sh, el, s, pole }) => { sh.rotation.set(-.55 + Math.sin(t * 2 + s) * .08, 0, s * .22); el.rotation.set(-.75, 0, 0); });
@@ -106,7 +127,7 @@ export function makeNPCs(T, world, scene, count = 14) {
 
 export { figure, rnd };
 // recolour a figure's jacket (used for the ski patrol and the injured skier)
-export function dress(f, jacket, pants) { f.chest.children[0].material = M(jacket, .6); f.chest.traverse(o => { if (o.isMesh && o.material.color && o.geometry.type === 'TorusGeometry') o.material = f.chest.children[0].material; }); f.arms.forEach(a => a.sh.traverse(o => { if (o.isMesh && o.geometry.type === 'CapsuleGeometry') o.material = f.chest.children[0].material; })); if (pants) { const pm = M(pants, .75); f.legs.forEach(l => l.hip.traverse(o => { if (o.isMesh && o.geometry.type === 'CapsuleGeometry') o.material = pm; })); } }
+export function dress(f, jacket, pants) { const jm = M(jacket, .6), pm = pants ? M(pants, .75) : null; f.fig.traverse(o => { if (!o.isMesh) return; if (o.userData.part === 'jacket') o.material = jm; else if (pm && o.userData.part === 'pants') o.material = pm; }); }
 
 // ---------- après-ski crowd: little groups standing and chatting at the bottom ----------
 export function makeCrowd(T, scene, spots) {
@@ -121,7 +142,7 @@ export function makeCrowd(T, scene, spots) {
       const a = i / n * Math.PI * 2 + R() * .4, r = .85 + R() * .25, x = gx + Math.cos(a) * r, z = gz + Math.sin(a) * r;
       f.fig.position.set(x, T.heightAt(x, z), z); f.fig.rotation.y = Math.atan2(gx - x, gz - z) + (R() - .5) * .3; scene.add(f.fig);
       // stand-up pose
-      f.pelvis.rotation.set(0, 0, 0); f.pelvis.position.y = .9; f.chest.rotation.set(.04, 0, 0);
+      f.pelvis.rotation.set(0, 0, 0); f.pelvis.position.y = .86; f.chest.rotation.set(.04, 0, 0);
       f.legs.forEach(({ hip, kn, s }) => { hip.rotation.set(-.05, 0, s * .06); kn.rotation.set(.08, 0, 0); });
       // gear planted in the snow beside them
       const gm = M(['#e43b2c', '#1d1d1d', '#2a6ad6', '#f6d64a', '#ffffff'][(R() * 5) | 0], .4), side = R() < .5 ? -1 : 1;

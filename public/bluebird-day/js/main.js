@@ -131,7 +131,7 @@ const LOOK = { name: 'Look around' }, view = { on: false, near: null, yaw: 0, pi
 const runs = world.runs, byId = Object.fromEntries(runs.map(r => [r.id, r]));
 const N = world.nodes, finish = new THREE.Vector3(N.finish_gondola_base[0], 0, N.finish_gondola_base[2]);
 function startPos(which) {
-  const r = which === 'markudjik' ? byId['link_997278'] || byId.suhar : byId.haramia;
+  const r = which === 'markudjik' ? byId['link_646083'] || byId.suhar : byId.haramia;
   const a = r.pts[1], b = r.pts[5] || r.pts[r.pts.length - 1];
   return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) };
 }

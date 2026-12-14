@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
-import { makeTrees, makeLifts, makeBuildings, makePisteStuff, cabinGeo, chairBody } from './world.js';
+import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, cabinGeo, chairBody } from './world.js';
 import { makePeakPin, makePatrol, makeBear, makeHeart } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeNPCs, makeCrowd } from './npc.js';
@@ -56,6 +56,7 @@ const furniture = makePisteStuff(T, world, scene);
 const trees = makeTrees(T, scene, MOBILE);
 const lifts = makeLifts(T, world, scene);
 const huts = makeBuildings(T, world, scene);
+const roads = makeRoads(T, world, scene);
 progress(.6, 'Maya is putting her boots on…');
 const rider = await makeRider(BASE, scene);
 const npcs = makeNPCs(T, world, scene, MOBILE ? 9 : 14);

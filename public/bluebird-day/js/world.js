@@ -602,7 +602,7 @@ export function makeBuildings(T, world, scene) {
   out.rent = spot(n.finish_gondola_base[0] - 26, n.finish_gondola_base[2] + 18, -3, 3, chalet(9, 7, 5.5, '#3f6fa8', false, { sign: 'SKI RENT · SHOP', shutter: '#1a1a1a' }), 2.6);
   const eb = n.express_base, E = world.lifts.yastrebets_express.path, ed = [E[1][0] - E[0][0], E[1][2] - E[0][2]], el = Math.hypot(ed[0], ed[1]), ex = [ed[0] / el, ed[1] / el];   // up-line direction at the express base
   out.hotelY = spot(124, -1745, -4, 0, chalet(34, 13, 11, '#efe6d6', true, { sign: 'ХОТЕЛ ЯСТРЕБЕЦ · HOTEL YASTREBETS', roof: '#b0412c', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI);
-  out.hotelY2 = spot(112, -1722, -4, 2, chalet(22, 11, 9, '#e8dcc8', true, { roof: '#a8432e', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI + .3);
+  out.hotelY2 = put(chalet(22, 11, 9, '#e8dcc8', true, { roof: '#a8432e', shutter: '#5a3a24' }), 90, -1741, Math.PI / 2 - .25);   // annex just above the road, by the tunnel under Yastrebets 3
   const sd = [ex[1], -ex[0]], at = (al, sl) => [eb[0] + ex[0] * al + sd[0] * sl, eb[2] + ex[1] * al + sd[1] * sl];   // sd: the side away from the queue
   out.ticketsY = put(woodKiosk(), ...at(-3, 13.5), Math.atan2(-sd[0], -sd[1]));
   { const bb = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 768; cv.height = 384; const c = cv.getContext('2d'); const gr = c.createLinearGradient(0, 0, 0, 384); gr.addColorStop(0, '#2457b8'); gr.addColorStop(1, '#8fb8ea'); c.fillStyle = gr; c.fillRect(0, 0, 768, 384);
@@ -658,6 +658,7 @@ export function makePisteStuff(T, world, scene) {
   const placed = new Map(), cellK = (x, z) => ((x / 14) | 0) + ',' + ((z / 14) | 0);
   const markerOk = (r, x, z) => {
     for (const o of world.runs) { if (o === r || (o.link && o.w < 14)) continue; const lim = (o.w * 1.08) ** 2; for (let i = 0; i < o.pts.length; i += 2) { const q = o.pts[i]; if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < lim) return false; } }
+    for (const rd of world.roads || []) for (const pc of rd.pieces) for (const q of pc) if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < 64) return false;   // keep the road clear
     const ci = (x / 14) | 0, cj = (z / 14) | 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of placed.get((ci + a) + ',' + (cj + b)) || []) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 14 * 14) return false;
     const k = cellK(x, z); (placed.get(k) || placed.set(k, []).get(k)).push([x, z]); return true;
@@ -720,4 +721,51 @@ export function makePisteStuff(T, world, scene) {
     }
   }
   return { kickers, flakes };
+}
+
+// ---------- the car road that runs below the pistes, through small tunnels ----------
+export function makeRoads(T, world, scene) {
+  const out = { roads: [] }; if (!world.roads) return out;
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const c = cv.getContext('2d');
+  c.fillStyle = '#d9dee4'; c.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 900; i++) { const v = 200 + Math.random() * 40; c.fillStyle = `rgba(${v},${v + 3},${v + 8},.5)`; c.fillRect(Math.random() * 128, Math.random() * 256, 2, 3); }
+  for (const x of [30, 44, 84, 98]) { c.fillStyle = 'rgba(120,128,138,.45)'; c.fillRect(x, 0, 7, 256); }            // packed tyre tracks
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2 }), bank = MT({ color: '#f7f9fc', roughness: .95 });
+  const berms = [];
+  for (const r of world.roads) {
+    for (const piece of r.pieces) {
+      if (piece.length < 2) continue;
+      const pos = [], uv = [], idx = []; let acc = 0;
+      for (let i = 0; i < piece.length; i++) {
+        const p = piece[i], a = piece[Math.max(0, i - 1)], b = piece[Math.min(piece.length - 1, i + 1)], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1, nx = -dz / L * r.w / 2, nz = dx / L * r.w / 2;
+        if (i) acc += Math.hypot(p[0] - piece[i - 1][0], p[2] - piece[i - 1][2]);
+        const y = Math.max(p[1], T.heightAt(p[0], p[2]) - .02) + .06;
+        pos.push(p[0] + nx, y, p[2] + nz, p[0] - nx, y, p[2] - nz); uv.push(0, acc / 6, 1, acc / 6);
+        if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+        // snow berms thrown up by the plough
+        if (i % 2 === 0 && !r.portals.some(q => Math.hypot(q.x - p[0], q.z - p[2]) < 7)) for (const s of [-1, 1]) { const bx = p[0] + nx * s * 1.12, bz = p[2] + nz * s * 1.12; berms.push(new THREE.Matrix4().compose(new THREE.Vector3(bx, T.heightAt(bx, bz) + .05, bz), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz)), new THREE.Vector3(1.3, .45, 1.6))); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);
+    }
+    // tunnel portals: concrete headwall with a dark opening, wing walls, snow on top
+    const conc = MT({ map: concTex(), color: '#c9ccd0', roughness: .85 }), dark = new THREE.MeshBasicMaterial({ color: '#0d0f12' }), snow = MT({ color: '#fbfcfe', roughness: .95 });
+    for (const pt of r.portals) {
+      const P = new THREE.Group(); P.position.set(pt.x, pt.y, pt.z); P.rotation.y = pt.yaw; scene.add(P);
+      const B = (w, h, d, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; P.add(o); return o; };
+      const H = Math.max(6.4, pt.top - pt.y + .8);
+      B(12, H, 1.1, conc, 0, H / 2 - .5, 0);                                            // headwall up to the piste above
+      const hole = new THREE.Shape(); hole.moveTo(-3.1, 0); hole.lineTo(3.1, 0); hole.lineTo(3.1, 2.3); hole.absarc(0, 2.3, 3.1, 0, Math.PI); hole.lineTo(-3.1, 0);
+      const hm = new THREE.Mesh(new THREE.ShapeGeometry(hole, 16), dark); hm.position.set(0, -.05, .57); P.add(hm);
+      const rimG = new THREE.Shape(); rimG.absarc(0, 2.3, 3.55, 0, Math.PI); rimG.lineTo(-3.1, 2.3); rimG.absarc(0, 2.3, 3.1, Math.PI, 0, true); rimG.lineTo(3.55, 2.3);
+      const rm = new THREE.Mesh(new THREE.ShapeGeometry(rimG, 16), MT({ color: '#a9adb2', roughness: .8 })); rm.position.set(0, -.05, .565); P.add(rm);
+      for (const s of [-1, 1]) { const wg = B(.8, Math.min(H, 4), 7, conc, s * 6.4, Math.min(H, 4) / 2 - .5, 3.3, s * -.4); }
+      B(12.4, .5, 1.7, snow, 0, H - .25, 0);
+      const ln = new THREE.Mesh(new THREE.PlaneGeometry(5.6, .3), MT({ color: '#ffcc00' })); ln.position.set(0, 5.75, .57); P.add(ln);
+    }
+    out.roads.push(r);
+  }
+  const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(.9, 8, 5), bank, berms.length); berms.forEach((m, i) => bm.setMatrixAt(i, m)); bm.receiveShadow = true; scene.add(bm);
+  return out;
 }

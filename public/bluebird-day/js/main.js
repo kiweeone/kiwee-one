@@ -334,7 +334,7 @@ const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
 const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
 function frame() {
   const dt = Math.min(.05, clock.getDelta()); T0 += dt;
-  lifts.update(dt);
+  lifts.update(dt); for (const s of huts.spin) s.rotation.y += dt * 7;
   if (mode === 'ride' && (window.__pause || paused)) { rider.pose(dt, input); }
   else if (mode === 'ride') {
     readInput(dt); input.steer *= rider.S.wipe > 0 ? 0 : 1;

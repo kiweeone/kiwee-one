@@ -147,7 +147,7 @@ function chalet(w, d, h, wall = '#6b4a30', stone = false, opts = {}) {
   const up = new THREE.Mesh(new THREE.BoxGeometry(w - .3, top, d - .3), MT({ map: wood, color: wall })); up.position.y = base + top / 2; g.add(up);
   // gabled roof with big overhang + snow cap
   const ov = 1.4, rh = Math.min(w, d) * .38, sh = new THREE.Shape(); sh.moveTo(-w / 2 - ov, 0); sh.lineTo(0, rh); sh.lineTo(w / 2 + ov, 0); sh.lineTo(w / 2 + ov, -.35); sh.lineTo(0, rh - .35); sh.lineTo(-w / 2 - ov, -.35); sh.closePath();
-  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d + ov * 2, bevelEnabled: false }), MT({ color: '#4a3424', roughness: .8 })); roof.position.set(0, h, -d / 2 - ov); g.add(roof);
+  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d + ov * 2, bevelEnabled: false }), MT({ color: opts.roof || '#4a3424', roughness: .8 })); roof.position.set(0, h, -d / 2 - ov); g.add(roof);
   const ss = new THREE.Shape(); ss.moveTo(-w / 2 - ov - .05, .02); ss.lineTo(0, rh + .32); ss.lineTo(w / 2 + ov + .05, .02); ss.lineTo(0, rh - .02); ss.closePath();
   const snow = new THREE.Mesh(new THREE.ExtrudeGeometry(ss, { depth: d + ov * 2 + .1, bevelEnabled: true, bevelSize: .12, bevelThickness: .12, bevelSegments: 2 }), MT({ color: '#f7f9fc', roughness: .95 })); snow.position.set(0, h, -d / 2 - ov - .05); g.add(snow);
   // gable end: dark timber triangle with a window
@@ -326,24 +326,73 @@ export function makeLifts(T, world, scene) {
 }
 
 // ---------- buildings: huts at the top, café at the base, village blocks ----------
+// flat-roofed mountain block (concrete / painted), with a window band and a snow-capped roof
+function flatHouse(w, d, h, wall, opts = {}) {
+  const g = new THREE.Group(), wm = MT({ color: wall, roughness: .85 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wm); body.position.y = h / 2; g.add(body);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(w * .86, h * .3, d + .06), new THREE.MeshStandardMaterial({ color: '#27333f', roughness: .2, metalness: .4, emissive: '#ffb75a', emissiveIntensity: .08 })); band.position.y = h * .6; g.add(band);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(w + .8, .35, d + .8), MT({ color: opts.trim || '#8d939b' })); roof.position.y = h + .17; g.add(roof);
+  const snow = new THREE.Mesh(new THREE.BoxGeometry(w + .6, .4, d + .6), MT({ color: '#f6f8fb', roughness: .95 })); snow.position.y = h + .55; g.add(snow);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.1, .1), MT({ color: '#2a2d33' })); door.position.set(-w * .3, 1.05, d / 2 + .05); g.add(door);
+  if (opts.sign) { const cv = document.createElement('canvas'), c2 = cv.getContext('2d'), font = '800 64px Inter, sans-serif'; c2.font = font; cv.width = Math.ceil(c2.measureText(opts.sign).width) + 96; cv.height = 128;
+    c2.fillStyle = opts.signBg || '#1a1a1a'; c2.fillRect(0, 0, cv.width, 128); c2.font = font; c2.fillStyle = '#fff'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(opts.sign, cv.width / 2, 68);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; let sh = .9, sw = sh * cv.width / 128; if (sw > w * .8) { sw = w * .8; sh = sw * 128 / cv.width; }
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); sg.position.set(0, h * .88, d / 2 + .06); g.add(sg); }
+  if (opts.cross) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c2 = cv.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, 128, 128); c2.fillStyle = '#e10600'; c2.fillRect(44, 14, 40, 100); c2.fillRect(14, 44, 100, 40); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshStandardMaterial({ map: t })); p.position.set(s * (w / 2 + .04), h * .6, 0); p.rotation.y = s * Math.PI / 2; g.add(p); } }
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  return g;
+}
+function weatherMast(spin) {
+  const g = new THREE.Group(), st = MT({ color: '#c9ced6', metalness: .6, roughness: .35 });
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.06, .09, 7, 8), st); mast.position.y = 3.5; g.add(mast);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, .06, .06), st); arm.position.y = 6.4; g.add(arm);
+  const cups = new THREE.Group(); cups.position.set(.75, 6.75, 0); g.add(cups);
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, rod = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .5, 5), st); rod.rotation.z = Math.PI / 2; rod.position.set(Math.cos(a) * .25, 0, Math.sin(a) * .25); rod.rotation.y = -a; cups.add(rod); const c = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), MT({ color: '#1a1a1a' })); c.position.set(Math.cos(a) * .5, 0, Math.sin(a) * .5); c.rotation.z = Math.PI / 2; cups.add(c); }
+  const vane = new THREE.Mesh(new THREE.BoxGeometry(.04, .3, .7), MT({ color: '#e10600' })); vane.position.set(-.75, 6.65, 0); g.add(vane);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(.5, .6, .3), MT({ color: '#f1f1f1' })); box.position.set(0, 2.2, .2); g.add(box);
+  const solar = new THREE.Mesh(new THREE.BoxGeometry(.9, .04, .6), new THREE.MeshStandardMaterial({ color: '#1d2b4a', metalness: .5, roughness: .25 })); solar.position.set(0, 4.2, .3); solar.rotation.x = -.7; g.add(solar);
+  const cam = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .45), MT({ color: '#ffffff' })); cam.position.set(0, 5.6, .25); g.add(cam);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); spin.push(cups); return g;
+}
+function frozenPond(T, cx, cz, rx, rz, rot) {
+  const geo = new THREE.CircleGeometry(1, 48); geo.rotateX(-Math.PI / 2); const P = geo.attributes.position, c = Math.cos(rot), s = Math.sin(rot);
+  let y0 = 1e9; for (let i = 0; i < P.count; i++) { const x = P.getX(i) * rx, z = P.getZ(i) * rz, X = cx + x * c - z * s, Z = cz + x * s + z * c; y0 = Math.min(y0, T.heightAt(X, Z)); P.setXYZ(i, X, 0, Z); }
+  for (let i = 0; i < P.count; i++) P.setY(i, y0 + .08);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#b9d6ec', roughness: .08, metalness: .1 })); m.receiveShadow = true; return m;
+}
 export function makeBuildings(T, world, scene) {
   const n = world.nodes, put = (o, x, z, ry = 0) => { o.position.set(x, T.heightAt(x, z) - .4, z); o.rotation.y = ry; scene.add(o); return o; };
   const out = {};
-  out.tea = put(chalet(10, 8, 6.5, '#7a5232', false, { sign: 'TEA HOUSE', shutter: '#8a2b1f' }), n.tea_house_top[0] + 16, n.tea_house_top[2] + 6, .4);
-  out.hut = put(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ' }), n.yastrebets_hut[0] + 10, n.yastrebets_hut[2] + 20, .2);
+  out.tea = put(chalet(10, 8, 6.5, '#7a5232', false, { sign: 'TEA HOUSE', shutter: '#8a2b1f', roof: '#a8432e' }), n.tea_house_top[0] + 16, n.tea_house_top[2] + 6, .4);
+  out.hut = put(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ', roof: '#b0412c' }), n.yastrebets_hut[0] + 10, n.yastrebets_hut[2] + 20, .2);
   out.cafe = put(chalet(13, 10, 7, '#8a5a34', false, { sign: 'HOT COCOA ☕', shutter: '#8a2b1f' }), n.cocoa_spot[0] + 14, n.cocoa_spot[2] - 8, -.5);
-  out.expressHut = put(chalet(12, 9, 6.5, '#6e4b2e', false, { sign: 'ПОПАНГЕЛОВ PUB' }), n.express_base[0] - 26, n.express_base[2] + 10, .3);
+  out.spin = [];
   // on-mountain huts & shops: positions from OpenStreetMap where mapped, else next to the lift they serve (resort's own list)
   const L = world.lifts, off = (x, z, ox, oz) => { for (let i = 0; i < 12 && T.sample(T.groom, x, z) > 20; i++) { x += ox; z += oz; } return [x, z]; };
   const spot = (x, z, ox, oz, o, ry) => { const [a, c] = off(x, z, ox, oz); return put(o, a, c, ry); };
-  out.white = spot(L.markudjik_2.path[0][0] + 22, L.markudjik_2.path[0][2] - 14, 5, -3, chalet(12, 9, 6.5, '#efeae0', true, { sign: 'THE WHITE HOUSE', shutter: '#2f4f7a' }), 2.1);
+  out.white = spot(L.markudjik_2.path[0][0] + 22, L.markudjik_2.path[0][2] - 14, 5, -3, flatHouse(14, 9, 4.6, '#f4f3ef', { sign: 'THE WHITE HOUSE', trim: '#b9bec5' }), 2.1);
   out.bonkers = spot(L.markudjik_1.path[0][0] + 20, L.markudjik_1.path[0][2] - 18, 4, -4, chalet(10, 8, 6, '#7a4a2a', false, { sign: 'BONKERS BAR', shutter: '#c8352b' }), 1.7);
   out.mk3 = spot(L.markudjik_3.path[0][0] + 14, L.markudjik_3.path[0][2] + 10, 4, 4, chalet(6, 5, 4, '#6b4a30', false, { sign: 'ЧАЙ · TEA' }), 2.4);
   out.hills = spot(63.5, -1900.2, -4, 0, hotel(30, 14, 6, '#e8dcc8', '#2e4156'), .9);
   out.chanovete = spot(45.3, -1864.8, -4, 2, chalet(12, 9, 6.5, '#6b4a30', true, { sign: 'CHANOVETE', shutter: '#8a2b1f' }), .6);
   out.rent = spot(n.finish_gondola_base[0] - 26, n.finish_gondola_base[2] + 18, -3, 3, chalet(9, 7, 5.5, '#3f6fa8', false, { sign: 'SKI RENT · SHOP', shutter: '#1a1a1a' }), 2.6);
+  const eb = n.express_base, E = world.lifts.yastrebets_express.path, ed = [E[1][0] - E[0][0], E[1][2] - E[0][2]], el = Math.hypot(ed[0], ed[1]), ex = [ed[0] / el, ed[1] / el];   // up-line direction at the express base
+  out.hotelY = spot(eb[0] - 38, eb[2] - 6, -4, 0, chalet(34, 13, 11, '#efe6d6', true, { sign: 'ХОТЕЛ ЯСТРЕБЕЦ · HOTEL YASTREBETS', roof: '#b0412c', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI);
+  out.hotelY2 = spot(eb[0] - 46, eb[2] + 18, -4, 2, chalet(22, 11, 9, '#e8dcc8', true, { roof: '#a8432e', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI + .3);
+  out.ticketsY = spot(eb[0] - ex[0] * 18 + 10, eb[2] - ex[1] * 18, 3, 0, flatHouse(6, 4, 3, '#3f6fa8', { sign: 'LIFT TICKETS · КАРТИ' }), Math.atan2(ex[0], ex[1]));
+  { const px = eb[0] + 26, pz = eb[2] + 8; const [a, c] = off(px, pz, 4, 0); scene.add(frozenPond(T, a, c, 14, 8, .4)); }
+  // Yastrebets Express top (2,049 m): rescue post, webcam + weather station
+  { const t = E[E.length - 1]; out.rescueY = spot(t[0] + 16, t[2] - 10, 3, -2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), Math.atan2(ex[0], ex[1]) + Math.PI);
+    const wm = weatherMast(out.spin); const [a, c] = off(t[0] + 24, t[2] - 4, 3, 0); wm.position.set(a, T.heightAt(a, c), c); scene.add(wm); }
+  // Markudjik 2 top (~2,550 m): rescue post + weather station; bottom: white flat-roofed huts where the roads meet
+  { const t = L.markudjik_2.path[L.markudjik_2.path.length - 1]; out.rescueM = spot(t[0] - 14, t[2] + 12, -3, 2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), 1.2);
+    const wm = weatherMast(out.spin); const [a, c] = off(t[0] - 22, t[2] + 4, -3, 0); wm.position.set(a, T.heightAt(a, c), c); scene.add(wm); }
+  { const b = L.markudjik_2.path[0]; out.wc = spot(b[0] + 12, b[2] + 16, 3, 3, flatHouse(6, 4, 2.8, '#f2f2f0', { sign: 'WC · WiFi' }), 2.4);
+    const wm = weatherMast(out.spin); wm.scale.setScalar(.7); const [a, c] = off(b[0] + 18, b[2] + 22, 3, 3); wm.position.set(a, T.heightAt(a, c), c); scene.add(wm); }
+  // gondola top: rescue post next to the station
+  out.rescueTop = spot(n.start_gondola_top[0] + 24, n.start_gondola_top[2] - 14, 3, -2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), -1.2);
   out.school = spot(n.start_gondola_top[0] - 22, n.start_gondola_top[2] - 10, -3, -2, chalet(7, 6, 4.6, '#c8352b', false, { sign: 'SKI SCHOOL' }), -.9);
-  out.midkiosk = spot(n.gondola_mid[0] + 30, n.gondola_mid[2] + 16, 3, 3, chalet(7, 6, 4.8, '#6b4a30', false, { sign: 'SITNYAKOVO BBQ' }), 2.8);
   // village: a few hotels near the base
   const R = rnd(9);
   for (let i = 0; i < 14; i++) {

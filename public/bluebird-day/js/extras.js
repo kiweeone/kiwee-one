@@ -14,9 +14,9 @@ export function makePeakPin(world, scene) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, fog: false, sizeAttenuation: false, transparent: true }));
   s.center.set(.5, .02); s.scale.set(.15, .15 * 300 / 512, 1); s.renderOrder = 10;
-  const sm = scene.children.find(o => o.userData && o.userData.musala)?.userData.musala, top = sm ? sm.summit : [pk.x, (pk.ele - world.Y0) * world.WS, pk.z];
+  const sm = scene.children.find(o => o.userData && o.userData.musala)?.userData.musala, top = world.musala ? world.musala.summit : sm ? sm.summit : [pk.x, (pk.ele - world.Y0) * world.WS, pk.z];
   s.position.set(top[0], top[1] + 8, top[2]); scene.add(s);
-  return { s, update(t) { s.position.y = top[1] + 8 + Math.sin(t * 2) * 3; } };
+  return { s, update(t, cam) { s.position.y = top[1] + 14 + Math.sin(t * 2) * 3; if (cam) s.visible = Math.hypot(cam.x - top[0], cam.z - top[2]) > 700 && cam.z < 1150; } };   // hidden once you're up there
 }
 
 // ---------- ski patrol: a rogue Red Cross snowmobile racing up to a fallen skier ----------
@@ -99,7 +99,7 @@ export function makePatrol(T, world, scene, emit) {
   const pathOf = r => { const s = [0]; for (let i = 1; i < r.pts.length; i++) s.push(s[i - 1] + Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][2] - r.pts[i - 1][2])); return { r, s, L: s[s.length - 1] }; };
   const at = (P, d, out, lat = 0) => { d = Math.max(0, Math.min(P.L - .01, d)); let i = 1; while (i < P.s.length - 1 && P.s[i] < d) i++; const a = P.r.pts[i - 1], b = P.r.pts[i], t = (d - P.s[i - 1]) / ((P.s[i] - P.s[i - 1]) || 1), dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1; out.set(a[0] + dx * t - dz / L * lat, 0, a[2] + dz * t + dx / L * lat); out.y = T.heightAt(out.x, out.z); return Math.atan2(dx, dz); };
   function spawn(S) {
-    const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1, r = runs[rid]; if (!r || r.link || r.w < 16) return false;
+    const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1, r = runs[rid]; if (!r || r.link || r.free || r.w < 16) return false;
     const P = pathOf(r); let bi = 0, bd = 1e9; P.r.pts.forEach((p, i) => { const d = (p[0] - S.pos.x) ** 2 + (p[2] - S.pos.z) ** 2; if (d < bd) { bd = d; bi = i; } });
     const dMe = P.s[bi], dDown = dMe + 170; if (dDown > P.L - 120) return false;
     st.path = P; st.dTarget = dDown; st.side = r.w * .45 * (Math.random() < .5 ? -1 : 1); st.d = Math.min(P.L - 1, dDown + 260); st.phase = 'up'; st.t = 0;

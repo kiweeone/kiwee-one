@@ -4,6 +4,7 @@ import { loadTerrain } from './terrain.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, cabinGeo, chairBody } from './world.js';
 import { makePeakPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
 import { makeRider } from './rider.js';
+import { makeMusala } from './musala.js';
 import { makeNPCs, makeCrowd, makeDiners } from './npc.js';
 
 const BASE = document.querySelector('meta[name="game-base"]')?.content || './';
@@ -57,6 +58,7 @@ const trees = makeTrees(T, scene, MOBILE);
 const lifts = makeLifts(T, world, scene);
 const huts = makeBuildings(T, world, scene); let waveCache = null;
 const roads = makeRoads(T, world, scene);
+const mus = makeMusala(T, world, scene);
 const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
 progress(.6, 'Maya is putting her boots on…');
 const rider = await makeRider(BASE, scene);
@@ -74,6 +76,11 @@ const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE
 const pTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .32, map: pTex, transparent: true, depthWrite: false, opacity: .9 })); pts.frustumCulled = false; scene.add(pts);
 let pi = 0;
+// powder: bigger, slower clouds that hang in the air (the Musala freeride)
+const NQ = 800, qPos = new Float32Array(NQ * 3).fill(-1e4), qVel = new Float32Array(NQ * 3), qLife = new Float32Array(NQ), qGeo = new THREE.BufferGeometry(); qGeo.setAttribute('position', new THREE.BufferAttribute(qPos, 3));
+const qPts = new THREE.Points(qGeo, new THREE.PointsMaterial({ size: 1.05, map: pTex, transparent: true, depthWrite: false, opacity: .8, color: '#dfe9f7' })); qPts.frustumCulled = false; scene.add(qPts); let qi = 0;
+function puff(p, v, n, spread, life = 1.3) { for (let k = 0; k < n; k++) { const i = qi++ % NQ; qPos[i * 3] = p.x + (Math.random() - .5) * .6; qPos[i * 3 + 1] = p.y + .1; qPos[i * 3 + 2] = p.z + (Math.random() - .5) * .6; qVel[i * 3] = v.x + (Math.random() - .5) * spread; qVel[i * 3 + 1] = v.y + Math.random() * spread * .8; qVel[i * 3 + 2] = v.z + (Math.random() - .5) * spread; qLife[i] = life * (.6 + Math.random() * .6); } }
+function updPuff(dt) { const k = Math.max(0, 1 - dt * 1.6); for (let i = 0; i < NQ; i++) if (qLife[i] > 0) { qLife[i] -= dt; qVel[i * 3] *= k; qVel[i * 3 + 2] *= k; qVel[i * 3 + 1] -= 2.4 * dt; qPos[i * 3] += qVel[i * 3] * dt; qPos[i * 3 + 1] += qVel[i * 3 + 1] * dt; qPos[i * 3 + 2] += qVel[i * 3 + 2] * dt; if (qLife[i] <= 0) qPos[i * 3 + 1] = -1e4; } qGeo.attributes.position.needsUpdate = true; }
 const patrol = makePatrol(T, world, scene, (p, v, n, s) => emit(p, v, n, s));
 const HBD = !!window.HBD;   // birthday edition (/bluebird-day/hbd): the heart, the photo and the hint
 const bear = makeBear(T, world, scene), heart = HBD ? makeHeart(T, world, scene) : { update: () => false, reset() {}, pos: new THREE.Vector3() }, squirrels = makeSquirrels(T, world, scene);
@@ -126,6 +133,7 @@ function pump() {
   const b = $('bPush'); b.classList.add('hot'); setTimeout(() => b.classList.remove('hot'), 90);
 }
 addEventListener('keydown', e => { if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat) pump(); });
+addEventListener('keydown', e => { if (e.code !== 'KeyM' || e.repeat) return; if (mode === 'hike') arriveSummit(); else if (mode === 'ride' && !paused && !photoOpen) { if (hikeShown) startHike(); else toast('⛰ Ride the Markudjik 3 J-bar to the top, then M to hike up Musala', 2400); } });
 $('bPush').addEventListener('pointerdown', e => { e.preventDefault(); pump(); });
 function readInput(dt) {
   let s = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
@@ -146,10 +154,12 @@ function readInput(dt) {
 
 // ---------- game state ----------
 let nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
+let hikeShown = false; const seenMu = new Set();
 const LOOK = { name: 'Look around' }, view = { on: false, near: null, yaw: 0, pitch: .1, t: 0, planted: null, pd: null };
 const runs = world.runs, byId = Object.fromEntries(runs.map(r => [r.id, r]));
 const N = world.nodes, finish = new THREE.Vector3(N.finish_gondola_base[0], 0, N.finish_gondola_base[2]);
 function startPos(which) {
+  if (which === 'musala' && byId.musala_freeride) { const r = byId.musala_freeride, a = r.pts[1], b = r.pts[4]; return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) }; }
   const r = which === 'markudjik' ? byId['link_646083'] || byId.suhar : byId.haramia;
   const a = r.pts[1], b = r.pts[5] || r.pts[r.pts.length - 1];
   return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) };
@@ -159,12 +169,12 @@ function resetRun(which) {
   rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false;
   for (const f of furniture.flakes) { f.got = false; f.s.visible = true; }
   flakes = 0; topSpeed = 0; bigAir = 0; wipes = 0; runT = 0; started = false; lastRun = -1; trickPts = 0; bestTrick = ''; guide.idx = -1;
-  trees.update(s.p.x, s.p.z, true); camSnap = true; bear.reset(); heart.reset(); squirrels.reset(); if (view.on) exitView(true);
+  trees.update(s.p.x, s.p.z, true); camSnap = true; bear.reset(); heart.reset(); squirrels.reset(); seenMu.clear(); if (view.on) exitView(true);
 }
 function showTrick(t, sub) { const el = $('trick'); el.innerHTML = `${t}<small>${sub}</small>`; el.classList.add('on'); clearTimeout(showTrick.h); showTrick.h = setTimeout(() => el.classList.remove('on'), 1700); }
 function toast(html, ms = 1800) { const t = $('toast'); t.innerHTML = html; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms); }
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${String(Math.floor(s * 10 % 10))}`;
-const COL = { green: '#2e9e44', blue: '#3447e8', red: '#e10600', black: '#111' };
+const COL = { green: '#2e9e44', blue: '#3447e8', red: '#e10600', black: '#111', orange: '#f08a00' };
 
 // ---------- guidance: chevrons on the snow ahead, in the run's colour ----------
 const guide = { idx: -1, run: null, flash: 0, meshes: [] };
@@ -200,20 +210,28 @@ function updateGuide(dt, S) {
 }
 // ---------- minimap ----------
 const mm = $('mini'), mg = mm.getContext('2d'), mmBase = document.createElement('canvas');
-const MB = { x0: T.G.x0, z0: T.G.z0, w: T.W, d: T.D };
+const MB = { x0: T.G.x0, z0: T.G.z0, w: T.W, d: T.D }; let mapReg = 'resort';
 function drawMiniBase() {
+  const muR = mapReg === 'mu', sel = r => muR ? r.free || r.id === 'markudjik_3' || r.id === 'link_992158' : !r.free;
   const dpr = Math.min(2, devicePixelRatio || 1), cw = mm.clientWidth || 170, ch = mm.clientHeight || 240;
   const W = mm.width = mmBase.width = Math.round(cw * dpr), H = mm.height = mmBase.height = Math.round(ch * dpr), g = mmBase.getContext('2d');
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-  for (const r of runs) for (const p of r.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
+  for (const r of runs) if (sel(r)) for (const p of r.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
+  if (muR && world.musala) for (const p of world.musala.hike) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
   const pad = 14 * dpr, s = Math.min((W - pad * 2) / (x1 - x0), (H - pad * 2) / (z1 - z0)), ox = (W - (x1 - x0) * s) / 2, oz = (H - (z1 - z0) * s) / 2;
   const X = x => ox + (x - x0) * s, Z = z => oz + (z - z0) * s;
   g.clearRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
   for (const [k, l] of Object.entries(world.lifts)) { if (k === 'markudjik_carpet') continue; g.strokeStyle = k === 'gondola' ? '#FF8000' : '#777'; g.lineWidth = (k === 'gondola' ? 2 : 1.2) * dpr; g.setLineDash(k === 'gondola' ? [] : [3 * dpr, 3 * dpr]); g.beginPath(); l.path.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); g.setLineDash([]); }
+  if (muR && mus) {   // the frozen lakes, the hike up the ridge, Musala Hut and the summit
+    g.fillStyle = '#9fd0f0'; for (const L of mus.lakes) { g.beginPath(); g.ellipse(X(L.c[0]), Z(L.c[1]), Math.max(2, L.cols * T.G.step * .42 * s), Math.max(2, L.rows * T.G.step * .42 * s), 0, 0, 7); g.fill(); }
+    g.strokeStyle = '#7a4fd0'; g.lineWidth = 1.6 * dpr; g.setLineDash([4 * dpr, 3 * dpr]); g.beginPath(); world.musala.hike.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); g.setLineDash([]);
+  }
   for (const r of runs) { g.strokeStyle = COL[r.color]; g.lineWidth = (r.link ? 2.2 : 3.4) * dpr; g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); }
   const fx = X(N.finish_gondola_base[0]), fz = Z(N.finish_gondola_base[2]);
   g.fillStyle = '#E8C66A'; g.strokeStyle = '#1a1a1a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(fx, fz, 6 * dpr, 0, 7); g.fill(); g.stroke();
   const sx = X(N.start_gondola_top[0]), sz = Z(N.start_gondola_top[2]); g.fillStyle = '#C8F169'; g.beginPath(); g.arc(sx, sz, 5 * dpr, 0, 7); g.fill(); g.stroke();
+  if (muR && world.musala) { const h = world.musala.hut, [mx, , mz] = world.musala.summit; g.fillStyle = '#fff'; g.fillRect(X(h.x) - 4 * dpr, Z(h.z) - 4 * dpr, 8 * dpr, 8 * dpr); g.strokeRect(X(h.x) - 4 * dpr, Z(h.z) - 4 * dpr, 8 * dpr, 8 * dpr);
+    g.fillStyle = '#f08a00'; g.beginPath(); g.moveTo(X(mx), Z(mz) - 7 * dpr); g.lineTo(X(mx) + 6 * dpr, Z(mz) + 4 * dpr); g.lineTo(X(mx) - 6 * dpr, Z(mz) + 4 * dpr); g.closePath(); g.fill(); g.stroke(); }
   MB.X = X; MB.Z = Z; MB.dpr = dpr;
 }
 document.body.classList.toggle('touch', MOBILE);
@@ -221,9 +239,10 @@ drawMiniBase(); addEventListener('resize', () => setTimeout(drawMiniBase, 50));
 // tap the map to open it big, tap again (or anywhere on it) to close
 $('mini').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); document.body.classList.toggle('mapbig', $('mini').classList.toggle('big')); requestAnimationFrame(() => { drawMiniBase(); drawMini(); }); setTimeout(() => { drawMiniBase(); drawMini(); }, 300); });
 function drawMini() {
+  const reg = rider.S.pos.z > 1150 || mode === 'hike' ? 'mu' : 'resort'; if (reg !== mapReg) { mapReg = reg; drawMiniBase(); }
   const g = mg; g.clearRect(0, 0, mm.width, mm.height); g.drawImage(mmBase, 0, 0);
   const x = MB.X(rider.S.pos.x), z = MB.Z(rider.S.pos.z);
-  const d = MB.dpr || 1; g.save(); g.translate(x, z); g.rotate(-rider.S.h + Math.PI); g.scale(d, d); g.fillStyle = '#e10600'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 7); g.lineTo(-7, 7); g.closePath(); g.stroke(); g.fill(); g.restore();
+  const d = MB.dpr || 1; g.save(); g.translate(x, z); g.rotate(-(rider.S.h + (mode === 'hike' ? Math.PI / 2 : 0)) + Math.PI); g.scale(d, d); g.fillStyle = '#e10600'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 7); g.lineTo(-7, 7); g.closePath(); g.stroke(); g.fill(); g.restore();
 }
 
 // ---------- camera ----------
@@ -246,7 +265,7 @@ function updateCam(dt) {
 function setMode(m) {
   mode = m; document.body.dataset.mode = m;
   $('hud').style.display = m === 'ride' ? '' : 'none'; $('pads').style.display = m === 'ride' && MOBILE ? '' : 'none';
-  if (m !== 'ride') { nearLift = null; $('liftBtn').style.display = 'none'; if (view.on) exitView(true); view.near = null; $('viewBtn').style.display = 'none'; }
+  if (m !== 'ride') { nearLift = null; $('liftBtn').style.display = 'none'; hikeShown = false; $('hikeBtn').style.display = 'none'; if (view.on) exitView(true); view.near = null; $('viewBtn').style.display = 'none'; }
   if (m === 'title') { rider.root.visible = true; rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false; rider.S.mode = 'wave'; const w = waveSpot(); rider.setStart(T, w.p, w.h); }
 }
 setMode('title');
@@ -256,7 +275,7 @@ $('pauseBtn').onclick = () => togglePause(true); $('camBtn').onclick = () => tog
 $('mHow').onclick = () => { const h = $('howto'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; $('tricks').style.display = 'none'; };
 $('mTricks').onclick = () => { const h = $('tricks'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; $('howto').style.display = 'none'; };
 $('mCocoa').onclick = () => { togglePause(false); finishRun(true); };
-$('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
+$('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR3').onclick = () => { togglePause(false); if (world.musala) arriveSummit(); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
 $('mSound').onclick = () => { muted = !muted; $('mSound').firstChild.textContent = muted ? 'Sound: off' : 'Sound: on'; if (A.master) A.master.gain.value = muted ? 0 : .8; };
 function quitToTitle() { togglePause(false); $('cocoa').classList.remove('on'); $('gtxt').classList.remove('on'); cam.clearViewOffset(); lifts.lifts.gondola.lock = lifts.lifts.gondola.hideD = null; if (lr) { lr.l.hideD = null; lr.l.lock = null; myBar.visible = myChair.visible = false; } rider.root.visible = true; setMode('title'); $('title').classList.add('on'); if (AC) A.wg.gain.value = A.cg.gain.value = 0; }
 $('mQuit').onclick = quitToTitle; $('cQuit').onclick = quitToTitle;
@@ -358,7 +377,7 @@ function updateLift(dt) {
     const e = l.U.c[l.U.c.length - 1].clone().addScaledVector(F, 10); let best = null, bd = 1e9;
     for (const r of runs) if (!r.link || r.w >= 14) for (let i = 0; i < r.pts.length - 6; i++) { const p = r.pts[i], dd = (p[0] - e.x) ** 2 + (p[2] - e.z) ** 2; if (dd < bd) { bd = dd; best = [r, i]; } }
     const [r, i] = best, a = r.pts[i], b = r.pts[i + 3]; rider.setStart(T, new THREE.Vector3(a[0], 0, a[2]), Math.atan2(b[0] - a[0], b[2] - a[2])); camSnap = true; lastRun = -1;
-    setMode('ride'); toast(`Top of ${l.name} → ${r.name || 'piste'}`, 1700);
+    setMode('ride'); if (l.key === 'markudjik_3' && world.musala) toast(`Top of Markudjik 3 · ${MOBILE ? 'tap ⛰' : 'press M'} to hike up Musala`, 3200); else toast(`Top of ${l.name} → ${r.name || 'piste'}`, 1700);
   }
 }
 // title: Maya waves hello at the gondola top, Musala on the horizon behind her
@@ -384,6 +403,7 @@ const VIEWS = (() => {
   const v = [], add = (name, p) => p && p.x != null && v.push({ name, p: new THREE.Vector3(p.x, 0, p.z) });
   add('Yastrebets · 2,369 m', startPos('yastrebets').p); add('Markudjik · 2,550 m', startPos('markudjik').p);
   const mp = byId.musala_pathway; if (mp) add('Musala pathway', { x: mp.pts[2][0], z: mp.pts[2][2] });
+  const mf = byId.musala_freeride; if (mf) add('Musala · 2,925 m', { x: mf.pts[1][0], z: mf.pts[1][2] });
   for (const k of ['yastrebets_express', 'markudjik_2']) { const l = lifts.lifts[k], e = l && l.pts[l.pts.length - 1]; if (e && v.every(o => Math.hypot(o.p.x - e.x, o.p.z - e.z) > 60)) add(l.name + ' top', e); }
   return v;
 })();
@@ -441,6 +461,58 @@ function updateView(dt) {
   }
   cam.fov += (58 - cam.fov) * Math.min(1, dt * 2); cam.updateProjectionMatrix();
 }
+
+// ---------- the hike to Musala: M at the top of Markudjik 3, a time-lapse up the ridge, then the view from the top ----------
+const HK = (() => { const H = world.musala?.hike; if (!H) return null; const s = [0]; for (let i = 1; i < H.length; i++) s.push(s[i - 1] + Math.hypot(H[i][0] - H[i - 1][0], H[i][2] - H[i - 1][2])); const sh = world.musala.shelter; let bi = 0, bd = 1e9; H.forEach((p, i) => { const d = Math.hypot(p[0] - sh.x, p[2] - sh.z); if (d < bd) { bd = d; bi = i; } }); return { H, s, L: s[s.length - 1], dShelter: s[bi] }; })();
+const M3TOP = world.lifts.markudjik_3.path[world.lifts.markudjik_3.path.length - 1], UP = new THREE.Vector3(0, 1, 0);
+const ICE = mus && mus.lakes.find(l => l.name === 'Ice Lake'), CIRQ = mus && mus.lakes[2] ? new THREE.Vector3(150, mus.lakes[2].y, 1950) : null, SUMMIT = world.musala ? new THREE.Vector3(...world.musala.summit) : null;
+const BEATS = [
+  { f: .014, len: 13, T: 6.5, cap: 'Off to Musala', sub: 'Markudjik ridge · 2,550 m · board strapped to the pack', shot: 'behind' },
+  { f: .3, len: 13, T: 6.5, cap: 'Along the ridge', sub: '2,600 m · Musala up ahead, Markudjik behind', shot: 'front' },
+  { f: .69, len: 15, T: 7, cap: 'The Musala lakes', sub: 'seven glacial lakes in the cirque below – frozen and snowed over', shot: 'side' },
+  { at: 'shelter', len: 14, T: 7, cap: 'Ice Lake · 2,709 m', sub: 'the highest lake in the Balkans, and the little Everest shelter', shot: 'crane' },
+  { f: 1, len: 17, T: 8, cap: 'Musala · 2,925 m', sub: 'the roof of the Balkans', shot: 'summit' }];
+const HT = BEATS.reduce((a, b) => a + b.T, 0), hike = { t: 0, bi: -1 }, hP = new THREE.Vector3(), hF = new THREE.Vector3(), hSd = new THREE.Vector3();
+function hikeXZ(d) { d = clamp(d, 0, HK.L - .01); let i = 1; while (i < HK.s.length - 1 && HK.s[i] < d) i++; const a = HK.H[i - 1], b = HK.H[i], t = (d - HK.s[i - 1]) / ((HK.s[i] - HK.s[i - 1]) || 1); return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t]; }
+function hikeAt(d) { const [x, z] = hikeXZ(d), a = hikeXZ(d - 6), b = hikeXZ(d + 6); hP.set(x, T.heightAt(x, z), z); hF.set(b[0] - a[0], 0, b[1] - a[1]).normalize(); hSd.set(hF.z, 0, -hF.x); if (hSd.x < 0) hSd.negate(); }
+function startHike() {
+  if (!HK || mode !== 'ride') return; if (view.on) exitView(true);
+  setMode('hike'); hike.t = 0; hike.bi = -1; const S = rider.S; S.mode = 'walk'; S.vel.set(0, 0, 0); S.edge = 0; S.lookAt = 0; S.air = false; S.gnd = (x, z) => T.heightAt(x, z);
+  rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; blip(660, .12, 'triangle', .1); setTimeout(() => blip(880, .15, 'triangle', .1), 120);
+}
+function updateHike(dt) {
+  hike.t += dt; if (hike.t >= HT) { arriveSummit(); return; }
+  let t = hike.t, bi = 0; while (bi < BEATS.length - 1 && t >= BEATS[bi].T) { t -= BEATS[bi].T; bi++; }
+  const B = BEATS[bi], u = t / B.T;
+  if (bi !== hike.bi) { hike.bi = bi; $('hkCap').textContent = B.cap; $('hkSub').textContent = B.sub; }
+  $('hkBar').style.width = (hike.t / HT * 100).toFixed(1) + '%';
+  $('fade').style.opacity = String(Math.max(0, 1 - t / (bi ? .45 : .6), (t - B.T + .45) / .45));
+  const d0 = B.at === 'shelter' ? HK.dShelter - B.len * .6 : B.f >= 1 ? HK.L - B.len : Math.min(B.f * HK.L, HK.L - B.len - 30); hikeAt(d0 + B.len * THREE.MathUtils.smoothstep(u, -.15, 1.05));
+  const S = rider.S; S.pos.copy(hP); S.h = Math.atan2(hF.x, hF.z) - Math.PI / 2; S.walkPh = (S.walkPh || 0) + dt * Math.PI * 2 * 1.75;
+  S.lean = clamp((T.heightAt(hP.x + hF.x * 4, hP.z + hF.z * 4) - hP.y) / 4 * .6 + .08, 0, .32);
+  rider.root.position.copy(hP); rider.root.quaternion.setFromAxisAngle(UP, S.h); rider.tilt.rotation.set(0, 0, 0); rider.tilt.position.set(0, 0, 0); rider.pose(dt, input);
+  const P = hP, cp = new THREE.Vector3(), lk = new THREE.Vector3();
+  if (B.shot === 'behind') { cp.copy(P).addScaledVector(hF, -(5.6 - 1.4 * u)).addScaledVector(hSd, 1.5).addScaledVector(UP, 2.1 + .6 * u); lk.copy(P).addScaledVector(hF, 14).addScaledVector(UP, 1.2); }
+  else if (B.shot === 'side') { const to = CIRQ.clone().sub(P), dl = Math.hypot(to.x, to.z), dir = new THREE.Vector3(to.x / dl, 0, to.z / dl), sd = new THREE.Vector3(dir.z, 0, -dir.x);   // over her shoulder, down into the cirque: the lakes and Musala Hut
+    const k = THREE.MathUtils.smoothstep(u, .1, .9); cp.copy(P).addScaledVector(dir, -(6 + 3 * k)).addScaledVector(sd, 2 - 4 * u).addScaledVector(UP, 3 + 8 * k); lk.copy(P).addScaledVector(dir, 70); lk.y = cp.y - 70 * Math.tan(.33 + .1 * k); }   // crane up: Maya first, then the lakes below
+  else if (B.shot === 'front') { cp.copy(P).addScaledVector(hF, 6.4).addScaledVector(hSd, 2.3).addScaledVector(UP, 1.05); lk.copy(P).addScaledVector(UP, 1.15).addScaledVector(hF, -1.5); }
+  else if (B.shot === 'crane') { const L = new THREE.Vector3(ICE.c[0], ICE.y, ICE.c[1]), to = L.clone().sub(P).setY(0).normalize();   // high behind her, the frozen lake and the shelter ahead
+    cp.copy(P).addScaledVector(to, -7).addScaledVector(new THREE.Vector3(to.z, 0, -to.x), 3 - 3 * u).addScaledVector(UP, 5.2 - 1.2 * u); lk.copy(P).lerp(L, .3).setY(P.y - 1); }
+  else { cp.copy(P).addScaledVector(hF, -(5.2 + 1.6 * u)).addScaledVector(hSd, 1.4).addScaledVector(UP, 2 + .7 * u); lk.copy(P).addScaledVector(hF, 9).addScaledVector(UP, 1.8); }
+  cp.y = Math.max(cp.y, T.heightAt(cp.x, cp.z) + 1.2);
+  if (!window.__camHold) { cam.position.copy(cp); cam.lookAt(lk); cam.fov = 52; cam.updateProjectionMatrix(); }
+  sun.position.copy(P).addScaledVector(sunDir, 200); sun.target.position.copy(P); trees.update(P.x, P.z);
+}
+function arriveSummit() {
+  if (!world.musala) return; const f = $('fade'); f.style.transition = 'opacity .9s'; requestAnimationFrame(() => { f.style.opacity = '0'; setTimeout(() => f.style.transition = '', 1000); });
+  rider.S.gnd = null; setMode('ride'); resetRun('musala'); camSnap = true;
+  const r = byId.musala_freeride, a = r.pts[1], b = r.pts[10];
+  $('runchip').style.background = COL.orange; $('runname').textContent = 'Musala freeride'; lastRun = world.musala.run;
+  view.near = VIEWS.find(v => v.name.startsWith('Musala ·')) || null; enterView(); view.yaw = Math.atan2(b[0] - a[0], b[2] - a[2]); view.pitch = .05;
+  toast(`⛰ Musala · 2,925 m · look around, then ${MOBILE ? 'tap “Strap in & ride”' : 'press V'} to drop in`, 4200); chime(); setTimeout(chime, 200);
+}
+$('hikeBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode === 'ride' && !paused) startHike(); });
+$('hkSkip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode === 'hike') arriveSummit(); });
 
 // ---------- the photo that pops up at the birthday heart ----------
 let photoOpen = false, heartFound = false;
@@ -502,7 +574,7 @@ function frame() {
       if (e === 'pop') { thump(.25); }
       else if (e === 'wipe') { wipes++; thump(.6); toast('Wipeout! Shake it off…', 1400); setTimeout(() => respawnNear(), 1500); }
       else if (e.land) {
-        thump(Math.min(.6, .2 + e.hard * .05)); if (e.land > bigAir) bigAir = e.land; emit(S.pos, new THREE.Vector3(0, 1.5, 0), 40, 3);
+        thump(Math.min(.6, .2 + e.hard * .05)); if (e.land > bigAir) bigAir = e.land; emit(S.pos, new THREE.Vector3(0, 1.5, 0), 40, 3); if (S.pow > .5) puff(S.pos, new THREE.Vector3(S.vel.x * .2, 1.6, S.vel.z * .2), 60, 3.2, 1.6);
         const GN = { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' }, GP = { indy: 150, nose: 180, tail: 180, method: 250 };
         const name = [e.spin ? (S.switch ? 'Switch ' : '') + (e.spin >= 180 ? (e.dir > 0 ? 'Frontside ' : 'Backside ') + e.spin : '') : '', e.grab ? GN[e.grab] : ''].filter(Boolean).join(' · ') || 'Air';
         const pts = Math.round((e.spin / 180) * 120 + (e.grab ? GP[e.grab] : 0) + e.land * 80) * (e.clean ? 1 : .5);
@@ -514,6 +586,14 @@ function frame() {
     // spray from the edge
     const spray = (Math.abs(S.edge) * .8 + S.brake * 1.6) * Math.min(1, sp / 10);
     if (!S.air && sp > 3 && Math.random() < spray) { const back = new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)).multiplyScalar(-.6), side = new THREE.Vector3(Math.cos(S.h), 0, -Math.sin(S.h)).multiplyScalar(-Math.sign(S.edge || -1) * .3); emit(S.pos.clone().add(back).add(side), S.vel.clone().multiplyScalar(.25).add(side.multiplyScalar(6)).setY(1.2), 3 + Math.round(spray * 4), 1.5); }
+    // powder: clouds off the tail and the edge, more the harder you turn
+    if (S.pow > .5 && !S.air && sp > 2.5) { const n = Math.floor(sp * (.16 + Math.abs(S.edge) * .7 + S.brake * .6) * .6 + Math.random()); if (n) { const tv = new THREE.Vector3(S.vel.x, 0, S.vel.z).normalize(), sd = new THREE.Vector3(tv.z, 0, -tv.x).multiplyScalar(Math.sign(S.edge || (Math.random() - .5)));
+      puff(S.pos.clone().addScaledVector(tv, -.55).addScaledVector(sd, -.25), tv.clone().multiplyScalar(sp * .18).addScaledVector(sd, -(1.2 + Math.abs(S.edge) * 4)).setY(1.4 + Math.abs(S.edge) * 1.8), n, 1.8); } }
+    // Musala: the hike button at the top of Markudjik 3, landmarks on the way down
+    const nearM3 = !!HK && !S.air && sp < 7 && !view.on && Math.hypot(S.pos.x - M3TOP[0], S.pos.z - M3TOP[2]) < 45;
+    if (nearM3 !== hikeShown) { hikeShown = nearM3; const b = $('hikeBtn'); b.style.display = nearM3 ? 'block' : 'none'; b.innerHTML = `⛰ Hike to Musala<small>${MOBILE ? 'tap' : 'press M'} · to the summit, 2,925 m</small>`; }
+    if (mus && S.pos.z > 1300) { for (const L of mus.lakes) if (L.name && !seenMu.has(L.name) && Math.hypot(S.pos.x - L.c[0], S.pos.z - L.c[1]) < 80) { seenMu.add(L.name); toast(`🧊 ${L.name}${L.ele ? ' · ' + L.ele.toLocaleString('en-US') + ' m' : ''}`, 2200); }
+      const h = world.musala.hut; if (!seenMu.has('hut') && Math.hypot(S.pos.x - h.x, S.pos.z - h.z) < 80) { seenMu.add('hut'); toast('🏠 Musala Hut · 2,389 m', 2200); } }
     // flakes
     for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); if (f.trail) { const sp0 = S.vel.length(); S.vel.addScaledVector(v, Math.max(0, Math.min(3 / 3.6, 36 / 3.6 - sp0)));   /* +3 km/h each, up to 36 km/h */ S.boost = Math.max(S.boost, 1.6); } else { S.vel.addScaledVector(v, 5 / 3.6); S.boost = 3.2; showTrick('+5 km/h', 'golden flake boost'); } $('spd').parentElement.classList.remove('boost'); void $('spd').offsetWidth; $('spd').parentElement.classList.add('boost'); } }
     // run name + off-piste nudge
@@ -547,6 +627,7 @@ function frame() {
     if (AC) { const t = AC.currentTime; A.wg.gain.setTargetAtTime(Math.min(.5, sp * .022), t, .1); A.wind.frequency.setTargetAtTime(250 + sp * 55, t, .1); A.cg.gain.setTargetAtTime(S.air ? 0 : Math.min(.45, (Math.abs(S.edge) * .5 + S.brake * .7) * sp * .03), t, .05); }
     // sun & shadow follow the rider
     sun.position.copy(S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(S.pos);
+  } else if (mode === 'hike') { updateHike(dt); if (mode === 'hike') drawMini();
   } else if (mode === 'lift') { updateLift(dt); patrol.update(dt, T0, rider.S, false);
   } else if (mode === 'title') {
     const w = waveSpot(), P = rider.S.pos, wide = innerWidth > innerHeight, a = Math.sin(T0 * .2) * .22;
@@ -580,9 +661,9 @@ function frame() {
     $('gclock').textContent = gFromMid ? `${Math.round(k * 12)} / 12 min · 1,836 → 2,369 m` : `${Math.round(k * 25)} / 25 min · 1,315 → 2,369 m`;
     if (k >= 1) { G.lock = null; G.hideD = null; $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); if (gFromMid) { const s = startPos('yastrebets'); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride'; rider.board.visible = true; camSnap = true; lastRun = -1; } else resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
   }
-  sky.position.copy(cam.position); T.update(cam); pin && pin.update(T0);
+  sky.position.copy(cam.position); T.update(cam); pin && pin.update(T0, cam.position);
   if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
-  updSpray(dt);
+  updSpray(dt); updPuff(dt);
   for (const f of furniture.flakes) if (!f.got) { f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
   R.render(scene, cam);
   requestAnimationFrame(frame);
@@ -598,8 +679,9 @@ progress(1, 'Ready');
 $('loading').classList.remove('on'); if (mode === 'title') $('title').classList.add('on');
 function autopilot(ids) {
   const pts = []; for (const id of ids) { const r = byId[id]; if (r) pts.push(...r.pts); }
-  let idx = 0;
+  let idx = -1;
   return S => {
+    if (idx < 0) { let bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p[0] - S.pos.x, p[2] - S.pos.z); if (d < bd) { bd = d; idx = i; } }); }
     while (idx < pts.length - 2 && Math.hypot(pts[idx][0] - S.pos.x, pts[idx][2] - S.pos.z) < 14) idx++;
     for (let k = idx; k < Math.min(pts.length, idx + 40); k++) if (Math.hypot(pts[k][0] - S.pos.x, pts[k][2] - S.pos.z) < Math.hypot(pts[idx][0] - S.pos.x, pts[idx][2] - S.pos.z)) idx = k;
     const tg = pts[Math.min(pts.length - 1, idx + 4)], want = Math.atan2(tg[0] - S.pos.x, tg[2] - S.pos.z); let d = want - S.h; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -619,5 +701,5 @@ function sim(sec, ids, shotEvery = 0) {
   sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos);
   return { t: +t.toFixed(1), log, wipes: rider.S.events.filter(e => e === 'wipe').length, end: [rider.S.pos.x, rider.S.pos.z].map(Math.round), finish: Math.round(Math.hypot(rider.S.pos.x - finish.x, rider.S.pos.z - finish.z)) };
 }
-window.__ok = true; window.__game = { crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto, squirrels, HBD };
+window.__ok = true; window.__game = { snapCam() { camSnap = true; }, get puffs() { let n = 0; for (let i = 0; i < NQ; i++) if (qLife[i] > 0) n++; return n; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

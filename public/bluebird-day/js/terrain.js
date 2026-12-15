@@ -42,14 +42,14 @@ export async function loadTerrain(base, world) {
   }
 
   // ---------- snow material ----------
-  const uniforms = { uMap: { value: mapTex }, uGrid: { value: new THREE.Vector4(G.x0, G.z0, W, D) }, uCam: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
+  const uniforms = { uAlp: { value: G.z0 + ((G.base_rows || G.rows) - 1) * G.step }, uMap: { value: mapTex }, uGrid: { value: new THREE.Vector4(G.x0, G.z0, W, D) }, uCam: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
   const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .78, metalness: 0 });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying vec3 vNw;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vNw=normalize(mat3(modelMatrix)*objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW;varying vec3 vNw;uniform sampler2D uMap;uniform vec4 uGrid;uniform vec3 uCam;uniform vec3 uSun;
+varying vec3 vW;varying vec3 vNw;uniform sampler2D uMap;uniform vec4 uGrid;uniform float uAlp;uniform vec3 uCam;uniform vec3 uSun;
 float h21(vec2 p){p=fract(p*vec2(233.34,851.73));p+=dot(p,p+23.45);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -67,6 +67,13 @@ float dist=length(vW-uCam);
 col=mix(col,vec3(.24,.32,.29),dens*smoothstep(520.,900.,dist)*.85); // far forest canopy tint
 float rock=smoothstep(.5,.72,slope+n1*.12)*(1.-groom);
 col=mix(col,mix(vec3(.42,.42,.44),vec3(.55,.53,.52),n1),rock*.85);
+{ float alp=smoothstep(uAlp-60.,uAlp+60.,vW.z)*(1.-groom)*(1.-step(.5/255.,M.b));
+  float n3=vn(vW.xz*.045)*.5+vn(vW.xz*.09)*.3+vn(vW.xz*.2)*.2;
+  float rk2=smoothstep(.15,.3,slope+(n3-.5)*.24)*alp;
+  vec3 rc=mix(vec3(.36,.34,.33),vec3(.58,.55,.52),vn(vW.xz*.35+vW.y*.2));
+  rc=mix(rc,vec3(.92,.94,.99),smoothstep(.45,.75,vn(vW.xz*.12+vW.y*.05)*.7+vn(vW.xz*.5)*.3)*(1.-smoothstep(.3,.6,slope)));   // snow lying on the ledges
+  col=mix(col,rc,rk2*.92);
+  col=mix(col,col*vec3(.95,.97,1.02),alp*smoothstep(.45,.8,vn(vW.xz*.03))*.6); }   // wind-pressed snow
 diffuseColor.rgb*=col;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec2 p=vW.xz; float e=.35; float b0=vn(p*.9)+vn(p*2.7)*.35, bx=vn((p+vec2(e,0.))*.9)+vn((p+vec2(e,0.))*2.7)*.35, bz=vn((p+vec2(0.,e))*.9)+vn((p+vec2(0.,e))*2.7)*.35;
@@ -150,7 +157,10 @@ diffuseColor.rgb*=c;`);
   if (mu) {
     const k = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 2 : 1;
     const C = Math.floor((mu.cols - 1) / k) + 1, R = Math.floor((mu.rows - 1) / k) + 1, pos = new Float32Array(C * R * 3), idx = [];
-    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const o = (i * C + j) * 3; pos[o] = mu.x0 + j * k * mu.step; pos[o + 1] = mu.h[i * k * mu.cols + j * k] * mu.yq; pos[o + 2] = mu.z0 + i * k * mu.step; }
+    const gx1 = G.x0 + W, gz1 = G.z0 + D;   // where the rideable grid covers the massif (the Musala freeride), tuck the scenery patch under it
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const o = (i * C + j) * 3, x = mu.x0 + j * k * mu.step, z = mu.z0 + i * k * mu.step; let y = mu.h[i * k * mu.cols + j * k] * mu.yq;
+      if (x > G.x0 + .5 && x < gx1 - .5 && z > G.z0 + .5 && z < gz1 - .5) { const e = Math.min(x - G.x0, gx1 - x, gz1 - z); y = e < 25 ? Math.min(y, rawH(x, z)) - 1.5 : rawH(x, z) - 30; }
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; }
     for (let i = 0; i < R - 1; i++) for (let j = 0; j < C - 1; j++) { const a = i * C + j; idx.push(a, a + C, a + 1, a + 1, a + C, a + C + 1); }
     const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setIndex(idx); mg.computeVertexNormals();
     const mm = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .82 });
@@ -193,5 +203,8 @@ diffuseColor.rgb*=c;`);
     rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setIndex(ri); rg.computeVertexNormals();
     ring.add(new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#c9d9ee', side: THREE.DoubleSide, fog: true })));
   }
-  return { heightAt, rawH, normalAt, sample, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat };
+  const zPow = G.z0 + ((G.base_rows || G.rows) - 1) * G.step - 90;
+  const powRun = world.musala ? world.musala.run + 1 : -1;
+  const powAt = (x, z) => sample(groom, x, z) >= 64 ? 0 : sample(runId, x, z) === powRun ? 1 : z < zPow ? 0 : Math.min(1, (z - zPow) / 60);
+  return { heightAt, rawH, normalAt, sample, powAt, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat };
 }

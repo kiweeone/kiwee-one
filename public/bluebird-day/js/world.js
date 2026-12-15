@@ -727,7 +727,7 @@ export function makeBuildings(T, world, scene) {
 }
 
 // ---------- piste furniture: marker poles, signs, kickers, flakes ----------
-const RUNCOL = { green: '#2e9e44', blue: '#1f5fd6', red: '#d42b2b', black: '#111111' };
+const RUNCOL = { green: '#2e9e44', blue: '#1f5fd6', red: '#d42b2b', black: '#111111', orange: '#f08a00' };
 export function makePisteStuff(T, world, scene) {
   const poles = [], pm = new THREE.Matrix4(), q = new THREE.Quaternion();
   const poleGeo = mergeGeometries([colorGeo(new THREE.CylinderGeometry(.06, .07, 2.4, 6).translate(0, 1.2, 0), '#f4f4f4').toNonIndexed(), colorGeo(new THREE.CylinderGeometry(.075, .075, .9, 6).translate(0, 2.05, 0), '#ffffff').toNonIndexed(), colorGeo(new THREE.CylinderGeometry(.32, .32, .06, 18).rotateX(Math.PI / 2).translate(0, 2.65, 0), '#ffffff').toNonIndexed()]);
@@ -735,14 +735,14 @@ export function makePisteStuff(T, world, scene) {
   // no poles inside another run's piste (where runs merge), and never two poles closer than ~14 m
   const placed = new Map(), cellK = (x, z) => ((x / 14) | 0) + ',' + ((z / 14) | 0);
   const markerOk = (r, x, z) => {
-    for (const o of world.runs) { if (o === r || (o.link && o.w < 14)) continue; const lim = (o.w * 1.08) ** 2; for (let i = 0; i < o.pts.length; i += 2) { const q = o.pts[i]; if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < lim) return false; } }
+    for (const o of world.runs) { if (o === r || o.free || (o.link && o.w < 14)) continue; const lim = (o.w * 1.08) ** 2; for (let i = 0; i < o.pts.length; i += 2) { const q = o.pts[i]; if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < lim) return false; } }
     for (const rd of world.roads || []) for (const pc of rd.pieces) for (const q of pc) if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < 64) return false;   // keep the road clear
     const ci = (x / 14) | 0, cj = (z / 14) | 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of placed.get((ci + a) + ',' + (cj + b)) || []) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 14 * 14) return false;
     const k = cellK(x, z); (placed.get(k) || placed.set(k, []).get(k)).push([x, z]); return true;
   };
   for (const r of world.runs) {
-    if (r.link && r.w < 14) continue;
+    if (r.free || (r.link && r.w < 14)) continue;   // the Musala freeride is unmarked
     const pts = r.pts; let acc = 0;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[2] - a[2]); acc += d; if (acc < 26) continue; acc = 0;
@@ -758,7 +758,7 @@ export function makePisteStuff(T, world, scene) {
   }
   // run name signs at run starts
   for (const r of world.runs) {
-    if (!r.name || r.id.includes('_1') && r.key !== 'yastrebets_1' && r.key !== 'markudjik_1') continue;
+    if (!r.name || r.free || r.id.includes('_1') && r.key !== 'yastrebets_1' && r.key !== 'markudjik_1') continue;
     const p = r.pts[Math.min(3, r.pts.length - 1)], a = r.pts[0], b = r.pts[Math.min(6, r.pts.length - 1)];
     const nx = -(b[2] - a[2]), nz = b[0] - a[0], L = Math.hypot(nx, nz) || 1, x = p[0] + nx / L * (r.w + 4), z = p[2] + nz / L * (r.w + 4);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const g = cv.getContext('2d');

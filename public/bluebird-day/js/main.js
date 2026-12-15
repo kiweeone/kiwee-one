@@ -6,6 +6,7 @@ import { makePeakPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './e
 import { makeRider } from './rider.js';
 import { makeMusala } from './musala.js';
 import { makePark } from './park.js';
+import { addSolids } from './solids.js';
 import { makeNPCs, makeCrowd, makeDiners } from './npc.js';
 
 const BASE = document.querySelector('meta[name="game-base"]')?.content || './';
@@ -60,16 +61,25 @@ const lifts = makeLifts(T, world, scene);
 const huts = makeBuildings(T, world, scene); let waveCache = null;
 const roads = makeRoads(T, world, scene);
 const mus = makeMusala(T, world, scene);
+{ const t = performance.now(); addSolids(T, T.buildings || []); window.__solidMs = Math.round(performance.now() - t);
+  // a piste never runs into a wall: carve each run's corridor out of any building that pokes into it
+  for (const r of world.runs) { const rad = String(r.id).startsWith('link') ? 12.5 : Math.max(6.5, (r.w || 8) * .7), dense = []; r.pts.forEach((p, i) => { const q = r.pts[i + 1]; if (!q) return dense.push(p); const n = Math.ceil(Math.hypot(q[0] - p[0], q[2] - p[2]) / 2); for (let k = 0; k < n; k++) dense.push([p[0] + (q[0] - p[0]) * k / n, 0, p[2] + (q[2] - p[2]) * k / n]); });
+    for (const p of dense) for (const w of T.solidHash.get(Math.floor(p[0] / 64) + ',' + Math.floor(p[2] / 64)) || []) {
+    if (w.top || w.off) continue; if (Math.hypot(p[0] - w.cx, p[2] - w.cz) > Math.hypot(w.hu, w.hv) + rad) continue; if (w.clear) w.clear(p[0], p[2], rad); else if (T.wallAt(p[0], p[2], T.heightAt(p[0], p[2]) + .05) === w) w.off = true; } } }   // every building: rideable roof, solid walls
 const park = makePark(T, world, scene);
 const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
 progress(.6, 'Maya is putting her boots on…');
 const rider = await makeRider(BASE, scene);
-const npcs = makeNPCs(T, world, scene, MOBILE ? 9 : 14);
+const npcs = makeNPCs(T, world, scene, MOBILE ? 16 : 30);
 const pin = makePeakPin(world, scene);
 // après-ski crowd around the café and the gondola base, kept clear of Maya's cocoa spot
 const crowd = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y)), l = new THREE.Vector3(-o.z, 0, o.x), fb = world.nodes.finish_gondola_base;
   const P = (a, b, n) => [cf.x + o.x * a + l.x * b, cf.z + o.z * a + l.z * b, n];
   return makeCrowd(T, scene, [P(22, -7, 4), P(25, 6, 3), P(10, 13, 4), P(8, -14, 3), [fb[0] - 18, fb[2] + 24, 4], [fb[0] + 6, fb[2] + 30, 3]]); })();
+const moreCrowd = (() => { const sp = [...(park.spect || [])], N = world.nodes, L = world.lifts;
+  const side = (k, i, d, n) => { const P = L[k].path, a = P[i], b = P[i ? i - 1 : 1], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz); return [a[0] - dz / l * d + dx / l * 6, a[2] + dx / l * d + dz / l * 6, n]; };
+  sp.push(side('yastrebets_express', 0, -16, 4), side('markudjik_2', 0, -15, 3), side('markudjik_2', L.markudjik_2.path.length - 1, 14, 3), side('markudjik_1', 0, -12, 3), [N.start_gondola_top[0] - 18, N.start_gondola_top[2] + 26, 4]);
+  return makeCrowd(T, scene, sp); })();
 progress(.9, 'Grooming the pistes…');
 
 // ---------- spray particles ----------
@@ -124,6 +134,11 @@ let bSpin = false, bGrab = false; hold($('bSpin'), v => bSpin = v);
 // GRAB pad: each new press does the next grab in the list; the button shows which one is coming
 const GRABS = [['indy', 'Indy'], ['nose', 'Nose'], ['tail', 'Tail'], ['method', 'Method']]; let grabIdx = 0, touchGrab = 'indy';
 const grabLabel = () => { $('bGrab').innerHTML = `GRAB<small>${GRABS[grabIdx][1]}</small>`; }; grabLabel();
+let bFlip = false, flipBack = true, touchFlip = 1; const flipLabel = () => { $('bFlip').innerHTML = `FLIP<small>${flipBack ? 'back' : 'front'}</small>`; };
+hold($('bFlip'), v => { if (v && !bFlip) { touchFlip = flipBack ? 1 : -1; flipBack = !flipBack; } else if (!v && bFlip) flipLabel(); bFlip = v; });
+let keyFlip = 0;   // ↓/↑ pressed while airborne (held from before take-off does not count: that is braking / tucking)
+addEventListener('keydown', e => { if (e.repeat || !rider.S.air || keys.Space) return; if (e.code === 'ArrowDown' || e.code === 'KeyS') keyFlip = 1; else if (e.code === 'ArrowUp' || e.code === 'KeyW') keyFlip = -1; });
+addEventListener('keyup', e => { if ((keyFlip === 1 && (e.code === 'ArrowDown' || e.code === 'KeyS')) || (keyFlip === -1 && (e.code === 'ArrowUp' || e.code === 'KeyW'))) keyFlip = 0; });
 hold($('bGrab'), v => { if (v && !bGrab) { touchGrab = GRABS[grabIdx][0]; grabIdx = (grabIdx + 1) % GRABS.length; } else if (!v && bGrab) grabLabel(); bGrab = v; });
 // pump forward (tap W / ↑ again and again, or the PUSH pad) to skate along when it gets flat or you stall
 let lastPush = 0;
@@ -150,6 +165,7 @@ function readInput(dt) {
   const dy = drag && drag.y != null ? drag.y - drag.y0 : 0;
   input.grabType = keys.ShiftLeft || keys.ShiftRight || dy > 45 ? 'method' : dy < -45 ? 'nose' : keys.ArrowUp || keys.KeyW ? 'nose' : keys.ArrowDown || keys.KeyS || bBrake ? 'tail' : 'indy';
   if (bGrab) input.grabType = touchGrab;
+  if (!rider.S.air) keyFlip = 0; input.flip = rider.S.air ? (bFlip ? touchFlip : charging ? 0 : keyFlip) : 0;
   rider.S.charge = charging && !rider.S.air ? Math.min(1, rider.S.charge + dt * 1.6) : rider.S.air ? 0 : rider.S.charge * .8;
   if (bJumpWas && !bJump && mode === 'ride' && !rider.S.air) input.pop = true; bJumpWas = bJump;
 }
@@ -166,6 +182,7 @@ const LOOK = { name: 'Look around' }, view = { on: false, near: null, yaw: 0, pi
 const runs = world.runs, byId = Object.fromEntries(runs.map(r => [r.id, r]));
 const N = world.nodes, finish = new THREE.Vector3(N.finish_gondola_base[0], 0, N.finish_gondola_base[2]);
 function startPos(which) {
+  if (which === 'park' && park.entry) return { p: new THREE.Vector3(park.entry.x, 0, park.entry.z), h: park.entry.h };
   if (which === 'musala' && byId.musala_freeride) { const r = byId.musala_freeride, a = r.pts[1], b = r.pts[4]; return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) }; }
   const r = which === 'markudjik' ? byId['link_646083'] || byId.suhar : byId.haramia;
   const a = r.pts[1], b = r.pts[5] || r.pts[r.pts.length - 1];
@@ -282,7 +299,7 @@ $('pauseBtn').onclick = () => togglePause(true); $('camBtn').onclick = () => tog
 $('mHow').onclick = () => { const h = $('howto'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; $('tricks').style.display = 'none'; };
 $('mTricks').onclick = () => { const h = $('tricks'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; $('howto').style.display = 'none'; };
 $('mCocoa').onclick = () => { togglePause(false); finishRun(true); };
-$('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR3').onclick = () => { togglePause(false); if (world.musala) arriveSummit(); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
+$('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR3').onclick = () => { togglePause(false); if (world.musala) arriveSummit(); }; $('mR4').onclick = () => { togglePause(false); resetRun('park'); toast('🛹 Bluebird Park · blue flakes = speed, hit the kickers, link a combo', 3200); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
 $('mSound').onclick = () => { muted = !muted; $('mSound').firstChild.textContent = muted ? 'Sound: off' : 'Sound: on'; if (A.master) A.master.gain.value = muted ? 0 : .8; };
 function quitToTitle() { togglePause(false); $('cocoa').classList.remove('on'); $('gtxt').classList.remove('on'); cam.clearViewOffset(); lifts.lifts.gondola.lock = lifts.lifts.gondola.hideD = null; if (lr) { lr.l.hideD = null; lr.l.lock = null; myBar.visible = myChair.visible = false; } rider.root.visible = true; setMode('title'); $('title').classList.add('on'); if (AC) A.wg.gain.value = A.cg.gain.value = 0; }
 $('mQuit').onclick = quitToTitle; $('cQuit').onclick = quitToTitle;
@@ -579,16 +596,19 @@ function frame() {
     while (S.events.length) {
       const e = S.events.shift();
       if (e === 'pop') { thump(.25); }
+      else if (e === 'bush') { thump(.3); puff(S.pos, new THREE.Vector3(S.vel.x * .15, 2.2, S.vel.z * .15), 70, 3, 1.4); }
       else if (e === 'wall') { wallHit = true; }
       else if (e === 'wipe') { wipes++; thump(.6); comboEnd(true); roofT = 0; toast(wallHit ? 'Ouch! Straight into the wall…' : 'Wipeout! Shake it off…', 1400); wallHit = false; setTimeout(() => respawnNear(), 1500); }
       else if (e.land) {
         thump(Math.min(.6, .2 + e.hard * .05)); if (e.land > bigAir) bigAir = e.land; emit(S.pos, new THREE.Vector3(0, 1.5, 0), 40, 3); if (S.pow > .5) puff(S.pos, new THREE.Vector3(S.vel.x * .2, 1.6, S.vel.z * .2), 60, 3.2, 1.6);
         const GN = { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' }, GP = { indy: 150, nose: 180, tail: 180, method: 250 };
-        const name = [e.spin ? (S.switch ? 'Switch ' : '') + (e.spin >= 180 ? (e.dir > 0 ? 'Frontside ' : 'Backside ') + e.spin : '') : '', e.grab ? GN[e.grab] : ''].filter(Boolean).join(' · ') || 'Air';
-        const pts = Math.round((e.spin / 180) * 120 + (e.grab ? GP[e.grab] : 0) + e.land * 80) * (e.clean ? 1 : .5);
-        trickPts += pts; comboAdd(pts); if (e.spin > (bestTrick.n || 0) || (!bestTrick && e.grab)) bestTrick = { n: e.spin, s: name };
+        const fl = e.flips ? ['', '', 'Double ', 'Triple ', 'Quad '][Math.min(4, e.flips)] + (e.fdir > 0 ? 'Backflip' : 'Frontflip') : '';
+        const name = [fl, e.spin ? (S.switch ? 'Switch ' : '') + (e.spin >= 180 ? (e.dir > 0 ? 'Frontside ' : 'Backside ') + e.spin : '') : '', e.grab ? GN[e.grab] : ''].filter(Boolean).join(' · ') || 'Air';
+        const pts = Math.round(((e.spin / 180) * 120 + (e.grab ? GP[e.grab] : 0) + e.land * 80 + (e.flips || 0) * (e.fdir > 0 ? 400 : 450) * (e.flips > 1 ? 1.25 : 1)) * (e.clean ? 1 : .5));
+        const tv = e.spin + (e.flips || 0) * 400;
+        trickPts += pts; comboAdd(pts); if (tv > (bestTrick.n || 0) || (!bestTrick && e.grab)) bestTrick = { n: tv, s: name };
         showTrick(name, `${e.land.toFixed(1)} s air · +${pts}${e.clean ? '' : ' · sketchy'}`);
-        blip(e.clean ? 880 : 440, .18, 'triangle', .14); if (e.clean && e.spin >= 360) setTimeout(() => blip(1320, .25, 'triangle', .12), 90);
+        blip(e.clean ? 880 : 440, .18, 'triangle', .14); if (e.clean && (e.spin >= 360 || e.flips)) setTimeout(() => blip(1320, .25, 'triangle', .12), 90);
       }
     }
     // Bluebird Park: launch assist off roof kickers, roof rides, combos
@@ -694,7 +714,7 @@ function frame() {
     if (k >= 1) { G.lock = null; G.hideD = null; $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); if (gFromMid) { const s = startPos('yastrebets'); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride'; rider.board.visible = true; camSnap = true; lastRun = -1; } else resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
   }
   sky.position.copy(cam.position); T.update(cam); pin && pin.update(T0, cam.position);
-  if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
+  if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400); moreCrowd.update(dt, T0, true); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt); updPuff(dt);
   for (const f of furniture.flakes) if (!f.got) { f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
   if (!window.__noRender) R.render(scene, cam);

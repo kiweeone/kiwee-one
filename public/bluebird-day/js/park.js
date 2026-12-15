@@ -1,29 +1,13 @@
 import * as THREE from 'three';
+import { addSolids } from './solids.js';
 
 // Bluebird Park: kickers that launch you onto lift-station roofs, blue boost flakes to bring the speed,
 // and a little snow park on the last stretch of Yastrebets 1 above the gondola base.
 // Roofs you land on become rideable (T.roofs) and their walls solid (T.walls): riding into a wall is a crash.
-const SPEC = {   // local roof + walls per building kind (life-size; the hut is scaled by its group)
-  gtop: { roof: [-7.3, 7.3, -32.3, -3.7, () => 11.23], walls: [[-7, 7, -32, -4, 11.23]] },
-  term: { roof: [-5.7, 5.7, -6.2, 6.2, () => 7.47], walls: [[-4.5, 4.5, -5, -1, 4.5]] },
-  xbase: { roof: [-3.9, 3.9, -4.4, 3.5, x => { const a = Math.abs(x); return a < 2.7 ? 7.5 : 6.1 + Math.sqrt(Math.max(0, 1.3 - (a - 2.7) ** 2)); }], walls: [[-.7, .7, -2.1, -.3, 4]] },
-  hut: { roof: [-3.7, 3.7, -3.3, 3.3, x => 3.05 + 1.6 * (1 - Math.abs(x) / 3.7)], walls: [[-2.3, 2.3, -1.9, 1.9, 3]] },
-  box: { roof: [-6.1, 6.1, -1.22, 1.22, () => 2.75], walls: [[-6.1, 6.1, -1.22, 1.22, 2.75]] },
-};
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function makePark(T, world, scene) {
-  const out = { kickers: [], boosts: [], picked: [], dbg: [] };
-  // ---------- register a building's roof + walls in world space ----------
-  function register(g, kind) {
-    g.updateMatrixWorld(true); const sp = SPEC[kind], s = g.getWorldScale(new THREE.Vector3()).x, o = g.getWorldPosition(new THREE.Vector3());
-    const ax = new THREE.Vector3(1, 0, 0).transformDirection(g.matrixWorld); const ux = ax.x, uz = ax.z, n = Math.hypot(ux, uz);
-    const rect = (x0, x1, z0, z1) => { const c = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2).applyMatrix4(g.matrixWorld); return { cx: c.x, cz: c.z, ux: ux / n, uz: uz / n, hu: (x1 - x0) / 2 * s, hv: (z1 - z0) / 2 * s, lcx: (x0 + x1) / 2, lcz: (z0 + z1) / 2 }; };
-    const [x0, x1, z0, z1, top] = sp.roof, r = rect(x0, x1, z0, z1);
-    r.top = (u, v) => o.y + s * top(r.lcx + u / s, r.lcz + v / s); r.kind = kind; T.roofs.push(r);
-    for (const [a, b, c, d, y1] of sp.walls) { const w = rect(a, b, c, d); w.y0 = -1e4; w.y1 = o.y + s * y1; T.walls.push(w); }
-    return r;
-  }
+  const out = { kickers: [], boosts: [], picked: [], dbg: [] }; 
   const inRect = (r, x, z, pad = 0) => { const dx = x - r.cx, dz = z - r.cz, u = dx * r.ux + dz * r.uz, v = -dx * r.uz + dz * r.ux; return Math.abs(u) <= r.hu + pad && Math.abs(v) <= r.hv + pad; };
   // ---------- kicker (snow ramp in the height field) + its look ----------
   const lipM = new THREE.MeshStandardMaterial({ color: '#ff7a00', roughness: .6 }), poleM = new THREE.MeshStandardMaterial({ color: '#1f5fd6', roughness: .5 });
@@ -51,39 +35,42 @@ export function makePark(T, world, scene) {
   // ---------- pick a launch spot in front of each building ----------
   const lifts = Object.values(world.lifts).map(l => l.path);
   const nearLift = (x, z) => { for (const P of lifts) for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[2] - a[2], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / L2)); if (Math.hypot(a[0] + dx * t - x, a[2] + dz * t - z) < 6) return true; } return false; };
-  const avoid = [...Object.entries(world.nodes || {}).filter(([k]) => k !== 'express_base').map(([, n]) => [n[0], n[2], 14]), ...world.runs.filter(r => !r.free).map(r => [r.pts[1][0], r.pts[1][2], 16])];   // keep clear of run starts, the café, the finish
+  const avoid = [...Object.entries(world.nodes || {}).filter(([k]) => k !== 'express_base').map(([, n]) => [n[0], n[2], 9]), ...world.runs.filter(r => r.id === 'haramia' || r.id === 'link_646083').map(r => [r.pts[1][0], r.pts[1][2], 12])];   // keep clear of run starts, the café, the finish
   const blocked = (x, z, self, s = 0) => (s <= 12 && avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) || T.sample(T.dens, x, z) > 40 || T.roofs.some(r => r !== self && inRect(r, x, z, 4)) || (T.parkCand || []).some(c => c.r !== self && c.g.position.distanceToSquared(new THREE.Vector3(x, c.g.position.y, z)) < 12 * 12) || nearLift(x, z) || out.kickers.some(k => Math.hypot(k.x - x, k.z - z) < 25);
   function bestSpot(r, hgt, maxD = 7.5, appr = 44, minFall = -1.5) {
-    const C = { x: r.cx, z: r.cz }, yC = r.top(0, 0); let best = null;
-    for (let i = 0; i < 24; i++) {
-      const a = i / 24 * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a), du = dx * r.ux + dz * r.uz, dv = -dx * r.uz + dz * r.ux;
-      const e = Math.min(Math.abs(du) > 1e-3 ? r.hu / Math.abs(du) : 1e9, Math.abs(dv) > 1e-3 ? r.hv / Math.abs(dv) : 1e9), gap = 7.5;
-      const kx = C.x - dx * (e + gap), kz = C.z - dz * (e + gap), lipY = T.heightAt(kx, kz) + hgt, inside = Math.min(e, 4.5);
-      const tx = C.x - dx * (e - inside * (e > 6 ? 1.6 : 1)), tz = C.z - dz * (e - inside), [tu, tv] = [(tx - r.cx) * r.ux + (tz - r.cz) * r.uz, -(tx - r.cx) * r.uz + (tz - r.cz) * r.ux], ty = r.top(tu, tv), D = ty - lipY;
-      if (D < -2.5 || D > maxD) { if (r.kind === 'gtop') out.dbg.push([i, 'D', +D.toFixed(1)]); continue; }
-      let ok = true, why = ''; for (let s = 0; s <= appr && ok; s += 4) { const x = kx - dx * s, z = kz - dz * s; if (blocked(x, z, r, s)) { ok = false; why = [s, T.sample(T.dens, x, z) > 40 ? 'trees' : T.roofs.some(q => q !== r && inRect(q, x, z, 4)) ? 'roof' : nearLift(x, z) ? 'lift' : out.kickers.some(k => Math.hypot(k.x - x, k.z - z) < 25) ? 'kicker' : 'cand'].join(':'); } }
-      if (!ok) { if (r.kind === 'gtop') out.dbg.push([i, 'blocked', why]); continue; }
-      const fall = T.heightAt(kx - dx * (appr - 4), kz - dz * (appr - 4)) - T.heightAt(kx, kz); if (fall < minFall) { if (r.kind === 'gtop') out.dbg.push([i, 'fall', +fall.toFixed(1)]); continue; }
+    const topW = (x, z) => { const u = (x - r.cx) * r.ux + (z - r.cz) * r.uz, v = -(x - r.cx) * r.uz + (z - r.cz) * r.ux; return Math.abs(u) <= r.hu && Math.abs(v) <= r.hv ? r.top(u, v) : -Infinity; };
+    const C = { x: r.hi.x, z: r.hi.z }, yR = r.hi.y; let best = null;
+    const reach = (dx, dz) => { let e = 0; while (e < 60 && Math.abs(topW(C.x + dx * (e + .5), C.z + dz * (e + .5)) - yR) < 1.6) e += .5; return e; };   // how far the main roof goes in a direction
+    for (let i = 0; i < 24; i++) for (const gap of [7.5, 10, 12.5]) {
+      const a = i / 24 * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a), e = reach(-dx, -dz), eF = reach(dx, dz);
+      if (e + eF < 3) continue;
+      const kx = C.x - dx * (e + gap), kz = C.z - dz * (e + gap), lipY = T.heightAt(kx, kz) + hgt, inside = Math.min(e + eF, 9) * .5;
+      const tx = C.x - dx * (e - inside), tz = C.z - dz * (e - inside), ty = topW(tx, tz), D = ty - lipY;
+      if (!(D >= -2.5 && D <= maxD)) { if (r.dbg) out.dbg.push([i, 'D', +D.toFixed(1)]); continue; }
+      let ok = true, why = ''; for (let s = 0; s <= appr && ok; s += 4) { const x = kx - dx * s, z = kz - dz * s; if (blocked(x, z, r, s) || T.wallAt(x, z, T.heightAt(x, z) + .1)) { ok = false; why = s + (T.wallAt(x, z, T.heightAt(x, z) + .1) ? ':wall' : T.sample(T.dens, x, z) > 40 ? ':trees' : T.roofs.some(q => q !== r && inRect(q, x, z, 4)) ? ':roof ' + (T.roofs.find(q => q !== r && inRect(q, x, z, 4)).g.userData.name || '') : nearLift(x, z) ? ':lift' : avoid.some(([ax, az, rr]) => (ax - x) ** 2 + (az - z) ** 2 < rr * rr) ? ':avoid ' + avoid.findIndex(([ax, az, rr]) => (ax - x) ** 2 + (az - z) ** 2 < rr * rr) : (T.parkCand || []).some(c => c.r !== r && c.g.position.distanceToSquared(new THREE.Vector3(x, c.g.position.y, z)) < 144) ? ':cand' : ':kick'); } }
+      if (!ok) { if (r.dbg) out.dbg.push([i, 'blocked', why]); continue; }
+      const fall = T.heightAt(kx - dx * (appr - 4), kz - dz * (appr - 4)) - T.heightAt(kx, kz); if (fall < minFall) { if (r.dbg) out.dbg.push([i, 'fall', +fall.toFixed(1)]); continue; }
       let side = 0; for (const s of [10, 25]) side = Math.max(side, Math.abs(T.heightAt(kx - dx * s - dz * 4, kz - dz * s + dx * 4) - T.heightAt(kx - dx * s + dz * 4, kz - dz * s - dx * 4)));
       const groom = T.sample(T.groom, kx - dx * 20, kz - dz * 20) / 255;
-      const score = -Math.abs(D - Math.min(2.5, maxD - 2)) * .6 + Math.min(fall, 8) * .25 + groom * 1.5 - side * .4;
-      const ex = C.x - dx * e * .97, ez = C.z - dz * e * .97, edgeY = r.top((ex - r.cx) * r.ux + (ez - r.cz) * r.uz, -(ex - r.cx) * r.uz + (ez - r.cz) * r.ux);
-      if (!best || score > best.score) best = { score, kx, kz, ux: dx, uz: dz, tx, ty, tz, D, fall, depth: 2 * e, edgeY };
+      const score = -Math.abs(D - Math.min(2.5, maxD - 2)) * .6 + Math.min(fall, 8) * .25 + groom * 1.5 - side * .4 + Math.min(e + eF, 12) * .05 - (gap - 7.5) * .12;
+      const edgeY = topW(C.x - dx * (e - .3), C.z - dz * (e - .3));
+      if (!best || score > best.score) best = { score, kx, kz, ux: dx, uz: dz, tx, ty, tz, D, fall, depth: e + eF, edgeY, gap };
     }
     return best;
   }
-  const want = { gtop: 1, term: 1, xbase: 1, hut: 2 }, got = {}, KH = { hut: 1.5, term: 1.9, xbase: 1.9, gtop: 2.8 }, KL = { hut: 7.5, term: 9, xbase: 9, gtop: 12 };
+  const want = { gtop: 1, term: 2, xbase: 1, hut: 2 }, got = {}, KH = { hut: 1.5, term: 1.9, xbase: 1.9, gtop: 2.8 }, KL = { hut: 7.5, term: 9, xbase: 9, gtop: 12 };
+  const roofOf = g => T.roofs.find(q => q.g === g);
   const cands = T.parkCand || [];
   // try every candidate, keep the best ones of each kind
   const trial = [];
-  for (const c of cands) { const r = register(c.g, c.kind); c.r = r; const sp = bestSpot(r, KH[c.kind], ...(c.kind === 'gtop' ? [11.5, 30, -4] : [])); T.roofs.pop(); T.walls.splice(T.walls.length - SPEC[c.kind].walls.length); if (sp) trial.push({ c, sp }); }
+  for (const c of cands) { const r = roofOf(c.g); c.r = r; if (!r) continue; r.dbg = c.kind === 'gtop'; const sp = bestSpot(r, KH[c.kind], ...(c.kind === 'gtop' ? [11.5, 30, -4] : [])); if (sp) trial.push({ c, sp }); }
   trial.sort((a, b) => b.sp.score - a.sp.score);
   for (const { c } of trial) {
-    if ((got[c.kind] || 0) >= want[c.kind]) continue;
-    const r = register(c.g, c.kind); c.r = r; const sp = bestSpot(r, KH[c.kind], ...(c.kind === 'gtop' ? [11.5, 30, -4] : [])); if (!sp) { T.roofs.pop(); T.walls.splice(T.walls.length - SPEC[c.kind].walls.length); continue; }
+    if ((got[c.kind] || 0) >= want[c.kind] && !(c.kind === 'term' && /Markudjik 2/.test(c.name))) continue;
+    const r = c.r, sp = bestSpot(r, KH[c.kind], ...(c.kind === 'gtop' ? [11.5, 30, -4] : [])); if (!sp) continue;
     got[c.kind] = (got[c.kind] || 0) + 1;
     const k = kicker(sp.kx, sp.kz, sp.ux, sp.uz, KL[c.kind], c.kind === 'gtop' ? 4 : 3.4, KH[c.kind]);
-    k.target = new THREE.Vector3(sp.tx, sp.ty, sp.tz); k.edge = 7.5; k.depth = sp.depth; k.edgeY = sp.edgeY; k.name = c.name; out.kickers.push(k); out.picked.push({ name: c.name, D: +sp.D.toFixed(2), fall: +sp.fall.toFixed(1), k: [Math.round(sp.kx), Math.round(sp.kz)] });
+    k.target = new THREE.Vector3(sp.tx, sp.ty, sp.tz); k.edge = sp.gap; k.depth = sp.depth; k.edgeY = sp.edgeY; k.name = c.name; out.kickers.push(k); out.picked.push({ name: c.name, D: +sp.D.toFixed(2), fall: +sp.fall.toFixed(1), k: [Math.round(sp.kx), Math.round(sp.kz)] });
     boosts(k, c.kind === 'gtop' ? [8, 12.5, 17, 21.5, 26] : [9, 15, 21, 27]);
   }
   // ---------- Bluebird Park: the last stretch of Yastrebets 1 above the gondola base ----------
@@ -92,6 +79,8 @@ export function makePark(T, world, scene) {
     const P = run.pts, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]));
     const L = cum[cum.length - 1], at = (sFromEnd, off) => { const s = L - sFromEnd; let i = 1; while (i < P.length - 1 && cum[i] < s) i++; const a = P[i - 1], b = P[i], t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l;
       return { x: a[0] + dx * t + uz * off, z: a[2] + dz * t - ux * off, ux, uz }; };
+    { const e = at(300, 0); out.entry = { x: e.x, z: e.z, h: Math.atan2(e.ux, e.uz) }; }   // the menu's 'Bluebird Park' drops you here
+    out.spect = [[at(214, -15).x, at(214, -15).z, 3], [at(180, 14).x, at(180, 14).z, 4], [at(140, -15).x, at(140, -15).z, 3], [at(110, 16).x, at(110, 16).z, 4]];   // spectators along the park
     // entrance sign
     { const q = at(266, -9), g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 1024; cv.height = 360; const c = cv.getContext('2d');
       c.fillStyle = '#1f5fd6'; c.fillRect(0, 0, 1024, 360); c.fillStyle = '#ff7a00'; c.fillRect(0, 300, 1024, 60); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 150px Inter, sans-serif'; c.fillText('BLUEBIRD', 512, 160); c.font = '900 110px Inter, sans-serif'; c.fillText('PARK', 512, 270);
@@ -102,8 +91,29 @@ export function makePark(T, world, scene) {
     // three kickers, small → large, on the right half of the run, then a kicker onto a container
     for (const [sEnd, len, hgt] of [[236, 7, 1.15], [200, 8, 1.55], [164, 9, 1.95]]) { const q = at(sEnd, 3.2), k = kicker(q.x, q.z, q.ux, q.uz, len, 3.2, hgt); k.name = 'Bluebird Park'; out.kickers.push(k); boosts(k, [9, 15, 21]); }
     { const q = at(96, 9.5), box = container(); box.position.set(q.x, Math.min(T.heightAt(q.x - q.ux * 6, q.z - q.uz * 6), T.heightAt(q.x + q.ux * 6, q.z + q.uz * 6)) - .15, q.z); box.rotation.y = Math.atan2(q.ux, q.uz) - Math.PI / 2; scene.add(box);
-      const r = register(box, 'box'); const kq = at(96 + 6.1 + 7.5, 9.5), k = kicker(kq.x, kq.z, kq.ux, kq.uz, 8, 3.2, 1.6);
-      k.target = new THREE.Vector3(q.x - q.ux * 2.5, r.top(0, 0), q.z - q.uz * 2.5); k.edge = 7.5; k.depth = 12.2; k.name = 'Park container'; out.kickers.push(k); boosts(k, [9, 15, 21, 27]); out.picked.push({ name: 'Park container', D: +(r.top(0, 0) - T.heightAt(kq.x, kq.z) - 1.6).toFixed(2) }); }
+      addSolids(T, [{ g: box, mode: 'box' }]); const r = roofOf(box); const kq = at(96 + 6.1 + 7.5, 9.5), k = kicker(kq.x, kq.z, kq.ux, kq.uz, 8, 3.2, 1.6);
+      k.target = new THREE.Vector3(q.x - q.ux * 2.5, r.top(0, 0), q.z - q.uz * 2.5); k.edge = 7.5; k.depth = 12.2; k.edgeY = r.hi.y; k.name = 'Park container'; out.kickers.push(k); boosts(k, [9, 15, 21, 27]); out.picked.push({ name: 'Park container', D: +(r.top(0, 0) - T.heightAt(kq.x, kq.z) - 1.6).toFixed(2) }); }
+  }
+  // ---------- Musala Hut big air: a huge kicker on the uphill side, a landing on the far side ----------
+  const mh = world.musala && world.musala.hut;
+  if (mh) {
+    const gx = T.heightAt(mh.x - 25, mh.z) - T.heightAt(mh.x + 25, mh.z), gz = T.heightAt(mh.x, mh.z - 25) - T.heightAt(mh.x, mh.z + 25), gl = Math.hypot(gx, gz) || 1, ux = gx / gl, uz = gz / gl;
+    let d0 = 1e9, d1 = -1e9; for (let d = -40; d <= 40; d += .5) for (const o of [-4, 0, 4]) { const x = mh.x + ux * d - uz * o, z = mh.z + uz * d + ux * o; if (T.groundAt(x, z, 1e4) - T.heightAt(x, z) > 1) { d0 = Math.min(d0, d); d1 = Math.max(d1, d); } }
+    if (d0 < d1) {
+      // landing: a long snow ramp that starts just past the hut
+      const L0 = d1 + 3, LL = 34, LH = 3.2, W = 7.5, lx = mh.x + ux * L0, lz = mh.z + uz * L0;
+      const lf = (x, z) => { const s = (x - lx) * ux + (z - lz) * uz, t = (x - lx) * -uz + (z - lz) * ux; if (s < -3 || s > LL || Math.abs(t) > W) return 0; return LH * ss(-3, 1.5, s) * (1 - s / LL) ** 1.3 * (1 - ss(W - 2, W, Math.abs(t))); };
+      T.bumps.push({ f: lf });
+      { const g = new THREE.PlaneGeometry(LL + 4, W * 2, 30, 12); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
+        for (let k = 0; k < p.count; k++) { const sx = p.getX(k) + (LL + 4) / 2 - 3.5, t = p.getZ(k), x = lx + ux * sx - uz * t, z = lz + uz * sx + ux * t; p.setXYZ(k, x, T.heightAt(x, z) + .03, z); }
+        g.computeVertexNormals(); const m = new THREE.Mesh(g, T.material); m.receiveShadow = true; scene.add(m); }
+      const kd = d0 - 10, k = kicker(mh.x + ux * kd, mh.z + uz * kd, ux, uz, 16, 4.6, 3.4);
+      const td = d1 + 11, tx = mh.x + ux * td, tz = mh.z + uz * td;
+      k.target = new THREE.Vector3(tx, T.heightAt(tx, tz), tz); k.name = 'Musala Hut'; k.big = true; k.minV = 7;
+      k.prof = []; for (let d = d0 - 1.5; d <= d1 + 1.5; d += .75) for (const o of [-1.5, 1.5]) { const x = mh.x + ux * d - uz * o, z = mh.z + uz * d + ux * o; k.prof.push([x, z, T.groundAt(x, z, 1e4)]); }
+      out.kickers.push(k); boosts(k, [11, 17, 23, 29, 35, 41]); out.hutKick = k;
+      out.picked.push({ name: 'Musala Hut big air', k: [Math.round(k.x), Math.round(k.z)], over: +(Math.max(...k.prof.map(q => q[2])) - T.heightAt(k.x, k.z)).toFixed(1) });
+    }
   }
   // ---------- launch assist: off a roof kicker with enough speed, she flies to the roof ----------
   const g2 = 9.81 * .75;
@@ -111,8 +121,14 @@ export function makePark(T, world, scene) {
     for (const k of out.kickers) {
       if (!k.target) continue; const dx = S.pos.x - k.x, dz = S.pos.z - k.z, s = dx * k.ux + dz * k.uz, t = -dx * k.uz + dz * k.ux;
       if ((atLip ? s < -1 : s < -k.len) || s > 1.5 || Math.abs(t) > k.wid + .5) continue;
-      const vh = Math.hypot(S.vel.x, S.vel.z); if (vh < 8.5 || (S.vel.x * k.ux + S.vel.z * k.uz) / vh < .8) return null;
+      const vh = Math.hypot(S.vel.x, S.vel.z); if (vh < (k.minV || 8.5) || (S.vel.x * k.ux + S.vel.z * k.uz) / vh < .8) return null;
       const tx = k.target.x - S.pos.x, tz = k.target.z - S.pos.z, Dh = Math.hypot(tx, tz); let v = Math.min(Math.max(vh, 11), 16), vy = 0;
+      if (k.prof) {   // big air over an obstacle: the flattest arc that clears it by a good margin and comes down on the landing
+        const dy = k.target.y - S.pos.y, ex = tx / Dh, ez = tz / Dh; let best = null;
+        for (let w = 22; w >= 7 && !best; w -= .25) { const tt = Dh / w, wy = (dy + .5 * g2 * tt * tt) / tt; if (wy > 18) continue;
+          if (k.prof.every(([x, z, y]) => { const d = (x - S.pos.x) * ex + (z - S.pos.z) * ez; if (d <= 0 || d >= Dh) return true; const t = d / w; return S.pos.y + wy * t - .5 * g2 * t * t > y + 1.6; })) best = [w, wy]; }
+        if (!best) best = [9, 16];
+        S.vel.set(ex * best[0], best[1], ez * best[0]); return k; }
       const de = Math.max(0, (k.edge || 7.5) - Math.max(0, (S.pos.x - k.x) * k.ux + (S.pos.z - k.z) * k.uz));
       const dy = k.target.y - S.pos.y;
       for (; v >= 7; v -= .5) {   // clear the roof edge, come down on the roof (just before the target if that clears it), never past the far end

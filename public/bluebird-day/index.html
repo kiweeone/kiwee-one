@@ -114,7 +114,7 @@ body[data-mode=hike] #hike{display:block}
 #pads{position:fixed;left:0;bottom:0;z-index:15;pointer-events:none;display:flex;gap:10px;padding:0 10px max(12px,env(safe-area-inset-bottom))}
 .pad{pointer-events:auto;width:88px;height:88px;border:0;font:900 15px var(--font);touch-action:none}
 #bBrake{background:var(--blue);color:#fff}#bJump{background:var(--lime);color:var(--ink)}#bPush{background:#ffc400;color:var(--ink)}#bSpin{background:#ff8000;color:#fff;display:none}#bGrab{background:#e10600;color:#fff;display:none}#bGrab small{display:block;font:800 11px var(--font);letter-spacing:.06em;opacity:.85;margin-top:3px}
-body.air #bPush,body.air #mini{display:none}body.air #bSpin,body.air #bGrab{display:block}#bPush.hot{transform:scale(.92)}
+#bFlip{background:#7b2ff7;color:#fff;display:none}#bFlip small{display:block;font:800 11px var(--font);letter-spacing:.06em;opacity:.85;margin-top:3px}body.air #bPush,body.air #bBrake,body.air #mini{display:none}body.air #bSpin,body.air #bGrab,body.air #bFlip{display:block}#bPush.hot{transform:scale(.92)}
 /* pause + cocoa */
 #pause{background:rgba(26,26,26,.55);justify-content:flex-end;z-index:45}
 #pause .head{padding:clamp(18px,4vw,48px);color:#fff}
@@ -201,7 +201,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
   <canvas id="mini"></canvas>
   <div id="season" title="Kilometres everyone has ridden in Bluebird Day this season">❄ <b id="seasonKm">–</b> km ridden by everyone this season</div>
 </div>
-<div id="pads" style="display:none"><button class="pad" id="bBrake">BRAKE</button><button class="pad" id="bJump">JUMP</button><button class="pad" id="bPush">PUSH</button><button class="pad" id="bSpin">SPIN ↻</button><button class="pad" id="bGrab">GRAB</button></div>
+<div id="pads" style="display:none"><button class="pad" id="bBrake">BRAKE</button><button class="pad" id="bJump">JUMP</button><button class="pad" id="bPush">PUSH</button><button class="pad" id="bSpin">SPIN ↻</button><button class="pad" id="bGrab">GRAB</button><button class="pad" id="bFlip">FLIP<small>back</small></button></div>
 <div id="toast"></div>
 <div id="hint"><b>❤️ Psst, Maya…</b>something is waiting for you on <u>Yastrebets 1</u>. Take the blue run!</div>
 <div id="photo"><div class="pol"><img alt="" id="photoImg"><div class="cap">❤️ Love you! Happy Birthday! ❤️</div><div class="sub">tap to keep riding</div></div></div>
@@ -224,6 +224,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <button class="band b-gold" id="mR1">Restart · Yastrebets<span class="arr">↻</span></button>
     <button class="band b-green" id="mR2">Restart · Markudjik<span class="arr">↻</span></button>
     <button class="band" id="mR3" style="background:#f08a00;color:#fff">Musala summit · freeride<span class="arr">⛰</span></button>
+    <button class="band" id="mR4" style="background:#1f5fd6;color:#fff">Bluebird Park · snow park<span class="arr">🛹</span></button>
     <button class="band b-mint" id="mSound">Sound: on<span class="arr">♪</span></button>
     <button class="band b-ink" id="mQuit">Quit to title<span class="arr">×</span></button>
   </div>
@@ -248,7 +249,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 (() => {
   const touch = matchMedia('(pointer:coarse)').matches;
   const how = touch
-    ? 'Hi! <b>Tilt</b> or swipe to carve, <b>BRAKE</b>, <b>JUMP</b> to ollie, <b>SPIN</b> &amp; <b>GRAB</b> in the air.<span class="more">Check the MENU button for more!</span>'
+    ? 'Hi! <b>Tilt</b> or swipe to carve, <b>BRAKE</b>, <b>JUMP</b> to ollie, <b>SPIN</b>, <b>GRAB</b> &amp; <b>FLIP</b> in the air.<span class="more">Check the MENU button for more!</span>'
     : 'Hi! <span class="kbd">←</span> <span class="kbd">→</span> carve, <span class="kbd">↓</span> brake, <span class="kbd">Space</span> ollie, <span class="kbd">E</span> lift, <span class="kbd">C</span> camera.<span class="more">Check the MENU button (Esc) for more!</span>';
   document.getElementById('how').innerHTML = how;
   const J = touch ? 'GRAB' : 'Space';
@@ -259,7 +260,10 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
    <tr><td><b>Method</b></td><td>front hand on the heel edge, board tweaked behind · ${touch ? 'GRAB' : 'hold Space + Shift'}</td><td>250</td></tr></table>
    <h3>Spins</h3><table>
    <tr><td><b>180 / 360 / 540 / 720 …</b></td><td>${touch ? 'hold SPIN (tilt left to spin the other way)' : 'hold A or D'} in the air; land with the board in line with your direction</td><td>120 per 180°</td></tr>
-   <tr><td><b>Frontside / Backside</b></td><td>which way you spin</td><td></td></tr>
+   <tr><td><b>Frontside / Backside</b></td><td>which way you spin</td><td></td></tr></table>
+   <h3>Flips</h3><table>
+   <tr><td><b>Backflip</b></td><td>${touch ? 'hold FLIP (each new press switches back ↔ front, the button shows which)' : 'tap or hold ↓ (S) in the air'}. Let go and Maya finishes the flip by herself; hold longer for a double</td><td>400</td></tr>
+   <tr><td><b>Frontflip</b></td><td>${touch ? 'FLIP set to front' : 'tap or hold ↑ (W) in the air'}. Mix with spins and grabs. Not enough air to finish = crash</td><td>450</td></tr>
    <tr><td><b>Switch</b></td><td>land a 180 and ride backwards, then spin again</td><td></td></tr></table>
    <h3>Bonus</h3><table><tr><td><b>Hang time</b></td><td>longer in the air = more points</td><td>80 / s</td></tr><tr><td><b>Combos</b></td><td>spin + grab in one jump add up</td><td></td></tr><tr><td><b>Sketchy landing</b></td><td>board not in line on touchdown</td><td>½</td></tr></table>`;
   document.getElementById('howto').innerHTML = `<h3>How to ride</h3><ul>

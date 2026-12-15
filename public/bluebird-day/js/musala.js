@@ -125,6 +125,7 @@ export function makeMusala(T, world, scene) {
   out.station = put(summitStation(), W.station.x, W.station.z, -W.station.yaw, -.4);
   { const h = musalaHut(); h.scale.setScalar(W.hut.s || .75); out.hut = put(h, W.hut.x, W.hut.z, -W.hut.yaw, -.5); }
   out.shelter = put(shelter(), W.shelter.x, W.shelter.z, -W.shelter.yaw - Math.PI / 2, -.3);
+  T.buildings = T.buildings || []; for (const g of [out.hut, out.station, out.shelter]) T.buildings.push({ g, mode: 'box' });
   // freeride sign a few metres down from the summit, beside the line
   { const r = world.runs.find(q => q.free), a = r.pts[2], b = r.pts[5], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), x = a[0] - dz / L * 7, z = a[2] + dx / L * 7;
     out.sign = put(freerideSign(), x, z, Math.atan2(dx, dz) + Math.PI, -.2); }

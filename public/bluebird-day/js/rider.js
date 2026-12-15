@@ -79,7 +79,7 @@ export async function makeRider(base, scene) {
   mug.scale.setScalar(1.35); mug.visible = false; scene.add(mug);
 
   const pack = new THREE.Mesh(new THREE.BoxGeometry(.17, .46, .3), new THREE.MeshStandardMaterial({ color: '#b8332a', roughness: .7 })); pack.position.set(-.21, 1.08, 0); pack.visible = false; pack.castShadow = true; tilt.add(pack);
-  const S = { grabType: 'indy', boost: 0, pos: new V3(), vel: new V3(), h: 0, edge: 0, crouch: 0, air: false, airT: 0, look: 0, charge: 0, wipe: 0, spin: 0, brake: 0, tuck: 0, grab: 0, grabT: 0, spinAcc: 0, switch: false, grounded: true, onPiste: true, mode: 'ride', sip: 0 };
+  const S = { grabType: 'indy', flip: 0, flipDir: 0, boost: 0, pos: new V3(), vel: new V3(), h: 0, edge: 0, crouch: 0, air: false, airT: 0, look: 0, charge: 0, wipe: 0, spin: 0, brake: 0, tuck: 0, grab: 0, grabT: 0, spinAcc: 0, switch: false, grounded: true, onPiste: true, mode: 'ride', sip: 0 };
   const up = new V3(0, 1, 0);
 
   function pose(dt, input) {
@@ -241,10 +241,10 @@ export async function makeRider(base, scene) {
       if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < 0) fp2.negate(); S.vel.addScaledVector(fp2, (speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;
       S.pos.addScaledVector(S.vel, dt);
       const h2 = gAt(S.pos.x, S.pos.z);
-      if (S.pos.y > h2 + .06 && S.vel.y > -.5) { S.air = true; S.airT = 0; S.spinAcc = 0; S.onRoof = false; }
+      if (S.pos.y > h2 + .06 && S.vel.y > -.5) { S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.onRoof = false; }
       else { S.pos.y = h2; S.onRoof = h2 > T.heightAt(S.pos.x, S.pos.z) + .3; }
       // ollie
-      if (input.pop) { S.vel.addScaledVector(n, 3.6 + S.charge * 2.3); S.air = true; S.airT = 0; S.spinAcc = 0; S.pos.y += .05; input.pop = false; S.charge = 0; S.events.push('pop'); }
+      if (input.pop) { S.vel.addScaledVector(n, 3.6 + S.charge * 2.3); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pos.y += .05; input.pop = false; S.charge = 0; S.events.push('pop'); }
       S.grab = Math.max(0, S.grab - dt * 6);
     } else {
       S.airT += dt;
@@ -252,6 +252,13 @@ export async function makeRider(base, scene) {
       input.pop = false;
       S.edge *= Math.max(0, 1 - dt * 2);
       const spinW = input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins
+      // flips: hold ↓/↑ (FLIP pad) to rotate, let go and the flip finishes itself before the landing
+      if (input.flip && S.airT > .06 && S.wipe <= 0) { if (!S.flipDir) S.flipDir = input.flip; S.flipHold = true; } else S.flipHold = false;
+      if (S.flipDir) { const TAU = Math.PI * 2;
+        if (S.flipHold) S.flip += 7.2 * dt;
+        else { const tgt = Math.max(TAU, Math.ceil(S.flip / TAU - .12) * TAU), rest = tgt - S.flip;
+          if (rest > 0) { const hg = Math.max(0, S.pos.y - T.heightAt(S.pos.x, S.pos.z)), g = G * .75, tl = (S.vel.y + Math.sqrt(Math.max(0, S.vel.y * S.vel.y + 2 * g * hg))) / g;   // time to the ground
+            S.flip = Math.min(tgt, S.flip + Math.min(16, Math.max(7.2, rest / Math.max(.12, tl - .08))) * dt); } } }
       if (input.grab && S.airT > .12 && S.grab < .05) S.grabType = input.grabType || 'indy';
       S.grab += ((input.grab && S.airT > .12 ? 1 : 0) - S.grab) * Math.min(1, dt * 9); if (S.grab > .6) S.grabT += dt;
       S.pos.addScaledVector(S.vel, dt);
@@ -261,22 +268,34 @@ export async function makeRider(base, scene) {
         const vn = S.vel.dot(n); S.vel.addScaledVector(n, -vn);
         const vd = S.vel.clone().setY(0).normalize(), f2 = new V3(Math.sin(S.h), 0, Math.cos(S.h)), off = Math.abs(vd.x * f2.z - vd.z * f2.x);  // sin of board/velocity angle
         const turns = Math.round(Math.abs(S.spinAcc) / Math.PI), spin = turns * 180;
-        const clean = off < .5, sketchy = off >= .5 && off < .82;
-        if (!clean && !sketchy && S.vel.length() > 6) wipeout();
+        const TAU = Math.PI * 2, flips = S.flipDir ? Math.round(S.flip / TAU) : 0, flipOff = S.flipDir ? Math.abs(S.flip - flips * TAU) : 0;
+        const clean = off < .5 && flipOff < .35, sketchy = !clean && off < .82 && flipOff < .75;
+        S.flip = 0; const fdir = S.flipDir; S.flipDir = 0;
+        if (!clean && !sketchy && (S.vel.length() > 6 || flipOff >= .75)) wipeout();
         else {
           if (sketchy) S.vel.multiplyScalar(.75);
           // snap the board to the nearest line with the velocity (regular or switch)
           const vh = Math.atan2(vd.x, vd.z); let d = vh - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > Math.PI / 2) d = d - Math.sign(d) * Math.PI; S.h += d * (clean ? 1 : .6);
-          if (S.airT > .35 || spin >= 180 || S.grabT > .2) S.events.push({ land: S.airT, hard: -vn, spin, dir: Math.sign(S.spinAcc), grab: S.grabT > .2 ? (S.grabType || 'indy') : null, clean });
+          if (S.airT > .35 || spin >= 180 || S.grabT > .2 || flips) S.events.push({ land: S.airT, hard: -vn, spin, dir: Math.sign(S.spinAcc), grab: S.grabT > .2 ? (S.grabType || 'indy') : null, clean, flips, fdir });
         }
         S.grab = 0; S.grabT = 0; S.spinAcc = 0;
       }
     }
     // walls of the park buildings: riding into one is a crash
-    if (T.wallAt && T.wallAt(S.pos.x, S.pos.z, S.pos.y)) { const sp = S.vel.length(); S.pos.x = px; S.pos.z = pz; S.vel.x *= -.25; S.vel.z *= -.25; if (sp > 2.5) { S.events.push('wall'); wipeout(); } }
+    S.offRoofT = S.onRoof ? 0 : (S.offRoofT ?? 9) + dt; if (S.bushT > 0) S.bushT -= dt;
+    if (T.wallAt && T.wallAt(S.pos.x, S.pos.z, S.pos.y)) { const nx = S.pos.x, nz = S.pos.z; S.pos.x = px; S.pos.z = pz;
+      if (S.offRoofT < .9) { S.vel.x *= .5; S.vel.z *= .5; }   // dropping off a roof edge: slide down the wall, no crash
+      else {   // glancing: slide along the wall; head-on: crash
+        let lost; if (!T.wallAt(nx, pz, S.pos.y)) { S.pos.x = nx; lost = Math.abs(S.vel.z); S.vel.z = 0; S.vel.x *= .85; }
+        else if (!T.wallAt(px, nz, S.pos.y)) { S.pos.z = nz; lost = Math.abs(S.vel.x); S.vel.x = 0; S.vel.z *= .85; }
+        else { lost = Math.hypot(S.vel.x, S.vel.z); S.vel.x *= -.25; S.vel.z *= -.25; }
+        if (lost > 6.5) { S.events.push('wall'); wipeout(); } } }
     // trees: trunk collision
     if (trees) for (const t of trees.nearby(S.pos.x, S.pos.z)) {
       const dx = S.pos.x - t.x, dz = S.pos.z - t.z, r = (t.dwarf ? .9 : .45) * t.s + .3;
+      if (t.dwarf) { if (dx * dx + dz * dz < r * r && !S.air && S.wipe <= 0 && (S.bushT || 0) <= 0) { const sp = Math.hypot(S.vel.x, S.vel.z);   // snowy dwarf pine: a bumpy kicker, not a crash
+          S.vel.y = Math.max(S.vel.y, 0) + 3 + sp * .16; S.vel.x *= .94; S.vel.z *= .94; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.onRoof = false; S.pos.y += .05; S.bushT = .3; S.events.push('bush'); }
+        continue; }
       if (dx * dx + dz * dz < r * r && S.pos.y < t.y + 8 * t.s) { if (S.vel.length() > 5) wipeout(); else { const d = Math.hypot(dx, dz) || 1; S.pos.x = t.x + dx / d * r; S.pos.z = t.z + dz / d * r; } }
     }
   }
@@ -291,10 +310,11 @@ export async function makeRider(base, scene) {
     root.position.copy(S.pos); if (S.pow > .5 && !S.air && S.mode === 'ride') root.position.y -= .13;   // the board rides a little under the powder
     tilt.rotation.set(0, 0, 0); tilt.rotation.z = -S.edge * .72;
     if (S.air && S.grab > .05) { const g = S.grab, tw = { nose: [.22, 0], tail: [-.26, 0], indy: [0, -.18], method: [0, .45] }[S.grabType] || [0, 0]; tilt.rotation.x += tw[0] * g; tilt.rotation.z += tw[1] * g; }
-    if (S.wipe > 0) { tilt.rotation.x = Math.sin(S.spin) * .8; tilt.rotation.z = Math.cos(S.spin * .7) * 1.2; tilt.position.y = .3 * Math.abs(Math.sin(S.spin)); }
-    else tilt.position.y = 0;
+    if (S.wipe > 0) { tilt.rotation.x = Math.sin(S.spin) * .8; tilt.rotation.z = Math.cos(S.spin * .7) * 1.2; tilt.position.set(0, .3 * Math.abs(Math.sin(S.spin)), 0); }
+    else if (S.air && S.flipDir) { const a = -S.flip * S.flipDir, hp = .9; tilt.rotation.x += a; tilt.position.set(0, hp * (1 - Math.cos(a)), -hp * Math.sin(a)); }   // flip around the hips, not the feet
+    else tilt.position.set(0, 0, 0);
   }
-  function setStart(T, p, h) { S.boost = 0; S.onRoof = false; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
+  function setStart(T, p, h) { S.boost = 0; S.flip = 0; S.flipDir = 0; S.onRoof = false; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
   S.events = [];
   return { S, root, tilt, model: m, board: b, binds, mug, pose, step, sync, setStart, bones: B, deckTop };
 }

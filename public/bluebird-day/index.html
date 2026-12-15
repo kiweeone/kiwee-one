@@ -92,6 +92,7 @@ body[data-mode=hike] #hike{display:block}
 #hkCap{font:900 clamp(26px,4.4vw,54px)/1 var(--font);letter-spacing:-.03em;transition:opacity .35s}#hkSub{font:700 clamp(13px,1.6vw,17px)/1.3 var(--font);margin-top:6px;opacity:.9;transition:opacity .35s}
 #hkRow{display:flex;align-items:center;gap:14px;margin-top:14px}#hkTrack{flex:1;height:5px;background:rgba(255,255,255,.3)}#hkBar{height:100%;width:0;background:#f08a00}
 #hkSkip{pointer-events:auto;border:0;background:#fff;color:var(--ink);font:900 14px var(--font);padding:9px 14px;cursor:pointer;letter-spacing:.04em}
+#combo{position:fixed;left:50%;top:calc(27vh + clamp(30px,6vw,64px) + 40px);transform:translateX(-50%) scale(.9);z-index:9;opacity:0;transition:.2s;background:#ff7a00;color:#fff;font:900 22px var(--font);letter-spacing:-.01em;padding:6px 14px;pointer-events:none;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.2)}#combo.on{opacity:1;transform:translateX(-50%) scale(1)}#combo small{display:block;font:800 11px var(--font);letter-spacing:.1em;opacity:.9}
 #trick{position:absolute;left:50%;top:27%;transform:translateX(-50%);font:900 clamp(30px,6vw,64px)/1 var(--font);letter-spacing:-.04em;color:#fff;text-shadow:0 3px 0 var(--deep),0 10px 30px rgba(0,20,80,.35);opacity:0;transition:opacity .2s;white-space:nowrap;text-align:center}
 #trick small{display:block;font:800 16px var(--font);letter-spacing:0;margin-top:6px}
 #trick.on{opacity:1}
@@ -207,6 +208,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 <button id="liftBtn"></button>
 <button id="viewBtn"></button>
 <button id="hikeBtn"></button>
+<div id="combo"></div>
 <div id="hike"><div id="hkCap"></div><div id="hkSub"></div><div id="hkRow"><div id="hkTrack"><div id="hkBar"></div></div><button id="hkSkip">SKIP ›</button></div></div>
 <div id="fade" style="position:fixed;inset:0;z-index:25;background:#fff;opacity:0;pointer-events:none"></div>
 
@@ -267,6 +269,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
    <li><b>Ollie</b>: ${touch ? 'hold JUMP to load up, let go to pop' : 'hold Space to load up, release to pop'}. Kickers on Haramiya, Yastrebets 1 &amp; 3, Popangelov, Markudjik 1 and Suhar send you higher.</li>
    <li><b>Tricks</b>: in the air ${touch ? 'hold SPIN' : 'hold A or D'} to spin and ${touch ? 'hold GRAB' : 'hold Space'} to grab – full list under <b>Tricks</b> in this menu.</li>
    <li><b>Push along</b>: on the flats ${touch ? 'tap PUSH again and again' : 'tap W / ↑ again and again'} to skate forward (up to 30 km/h). Golden flake trails show you the flat bits.</li><li><b>Take in the view</b>: slow down anywhere and ${touch ? 'tap the green “Look around” button (it shows when you stop, and at the viewpoints)' : 'press V'} – Maya steps off the board and you can look around. ${touch ? 'Tap it again' : 'V or Space'} to strap back in.</li>
+   <li><b>Bluebird Park</b>: blue flakes give a burst of speed. Hit the kickers in front of the lift stations with that speed and you land on the roof. Link air, roof and grab without stopping for a <b>COMBO</b> multiplier. Ride into a wall and you crash. The park itself is on the last stretch of Yastrebets 1 above the gondola base.</li>
    <li><b>Musala</b>: ride the Markudjik 3 J-bar to the top and ${touch ? 'tap ⛰ Hike to Musala' : 'press M'}. Maya hikes the ridge to the summit (2,925 m) – look around, then strap in and drop into the unmarked powder past the frozen lakes and Musala Hut, back down to the bottom of Markudjik.</li>
    <li><b>Lifts</b>: ride up to the bottom of a chairlift or drag lift (Yastrebets Express, Markudjik 1, 2, 3, 0) and ${touch ? 'tap the yellow button' : 'press E'} to get on.</li>
    <li><b>Camera</b>: ${touch ? 'tap 👀' : 'press C or tap 👀'} to swap between behind Maya and in front of her.</li>

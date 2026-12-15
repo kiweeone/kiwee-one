@@ -192,9 +192,9 @@ export async function makeRider(base, scene) {
   // ---------------- physics ----------------
   const tmp = new V3(), n = new V3(), fwd = new V3(), gS = new V3(), G = 9.81;
   function step(dt, T, input, trees) {
-    if (S.wipe > 0) { S.wipe -= dt; S.vel.multiplyScalar(Math.max(0, 1 - dt * 3)); S.pos.addScaledVector(S.vel, dt); S.pos.y = Math.max(S.pos.y + S.vel.y * dt, T.heightAt(S.pos.x, S.pos.z)); S.spin += dt * 7 * Math.max(.2, S.wipe); return; }
-    T.normalAt(S.pos.x, S.pos.z, n);
-    const ground = T.heightAt(S.pos.x, S.pos.z);
+    const gAt = (x, z) => T.groundAt ? T.groundAt(x, z, S.pos.y) : T.heightAt(x, z), nAt = (x, z, o) => T.surfNormal ? T.surfNormal(x, z, S.pos.y, o) : T.normalAt(x, z, o), px = S.pos.x, pz = S.pos.z;
+    if (S.wipe > 0) { S.wipe -= dt; S.vel.multiplyScalar(Math.max(0, 1 - dt * 3)); S.pos.addScaledVector(S.vel, dt); S.pos.y = Math.max(S.pos.y + S.vel.y * dt, gAt(S.pos.x, S.pos.z)); S.spin += dt * 7 * Math.max(.2, S.wipe); return; }
+    nAt(S.pos.x, S.pos.z, n);
     const groom = T.sample(T.groom, S.pos.x, S.pos.z) / 255, pow = T.powAt ? T.powAt(S.pos.x, S.pos.z) : 0; S.pow = pow; S.onPiste = groom > .25 || pow > .5;
     fwd.set(Math.sin(S.h), 0, Math.cos(S.h));
     const speed = S.vel.length();
@@ -240,9 +240,9 @@ export async function makeRider(base, scene) {
       }
       if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < 0) fp2.negate(); S.vel.addScaledVector(fp2, (speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;
       S.pos.addScaledVector(S.vel, dt);
-      const h2 = T.heightAt(S.pos.x, S.pos.z);
-      if (S.pos.y > h2 + .06 && S.vel.y > -.5) { S.air = true; S.airT = 0; S.spinAcc = 0; }
-      else { S.pos.y = h2; }
+      const h2 = gAt(S.pos.x, S.pos.z);
+      if (S.pos.y > h2 + .06 && S.vel.y > -.5) { S.air = true; S.airT = 0; S.spinAcc = 0; S.onRoof = false; }
+      else { S.pos.y = h2; S.onRoof = h2 > T.heightAt(S.pos.x, S.pos.z) + .3; }
       // ollie
       if (input.pop) { S.vel.addScaledVector(n, 3.6 + S.charge * 2.3); S.air = true; S.airT = 0; S.spinAcc = 0; S.pos.y += .05; input.pop = false; S.charge = 0; S.events.push('pop'); }
       S.grab = Math.max(0, S.grab - dt * 6);
@@ -255,9 +255,9 @@ export async function makeRider(base, scene) {
       if (input.grab && S.airT > .12 && S.grab < .05) S.grabType = input.grabType || 'indy';
       S.grab += ((input.grab && S.airT > .12 ? 1 : 0) - S.grab) * Math.min(1, dt * 9); if (S.grab > .6) S.grabT += dt;
       S.pos.addScaledVector(S.vel, dt);
-      const h2 = T.heightAt(S.pos.x, S.pos.z);
+      const h2 = gAt(S.pos.x, S.pos.z);
       if (S.pos.y <= h2) {
-        S.pos.y = h2; S.air = false; T.normalAt(S.pos.x, S.pos.z, n);
+        S.pos.y = h2; S.air = false; nAt(S.pos.x, S.pos.z, n); S.onRoof = h2 > T.heightAt(S.pos.x, S.pos.z) + .3;
         const vn = S.vel.dot(n); S.vel.addScaledVector(n, -vn);
         const vd = S.vel.clone().setY(0).normalize(), f2 = new V3(Math.sin(S.h), 0, Math.cos(S.h)), off = Math.abs(vd.x * f2.z - vd.z * f2.x);  // sin of board/velocity angle
         const turns = Math.round(Math.abs(S.spinAcc) / Math.PI), spin = turns * 180;
@@ -272,6 +272,8 @@ export async function makeRider(base, scene) {
         S.grab = 0; S.grabT = 0; S.spinAcc = 0;
       }
     }
+    // walls of the park buildings: riding into one is a crash
+    if (T.wallAt && T.wallAt(S.pos.x, S.pos.z, S.pos.y)) { const sp = S.vel.length(); S.pos.x = px; S.pos.z = pz; S.vel.x *= -.25; S.vel.z *= -.25; if (sp > 2.5) { S.events.push('wall'); wipeout(); } }
     // trees: trunk collision
     if (trees) for (const t of trees.nearby(S.pos.x, S.pos.z)) {
       const dx = S.pos.x - t.x, dz = S.pos.z - t.z, r = (t.dwarf ? .9 : .45) * t.s + .3;
@@ -281,7 +283,7 @@ export async function makeRider(base, scene) {
   function wipeout() { S.wipe = 1.6; S.vel.y += 2.5; S.events.push('wipe'); }
 
   function sync(dt, T) {
-    const n2 = T.normalAt(S.pos.x, S.pos.z, new V3(), 1.2);
+    const n2 = S.onRoof && T.surfNormal ? T.surfNormal(S.pos.x, S.pos.z, S.pos.y + .05, new V3()) : T.normalAt(S.pos.x, S.pos.z, new V3(), 1.2);
     const upv = S.air ? new V3(0, 1, 0).lerp(n2, ss(.6, 0, S.airT) * .6 + .4) : n2;
     const yaw = new Q().setFromAxisAngle(up, S.h);
     const align = new Q().setFromUnitVectors(up, upv);
@@ -292,7 +294,7 @@ export async function makeRider(base, scene) {
     if (S.wipe > 0) { tilt.rotation.x = Math.sin(S.spin) * .8; tilt.rotation.z = Math.cos(S.spin * .7) * 1.2; tilt.position.y = .3 * Math.abs(Math.sin(S.spin)); }
     else tilt.position.y = 0;
   }
-  function setStart(T, p, h) { S.boost = 0; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
+  function setStart(T, p, h) { S.boost = 0; S.onRoof = false; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
   S.events = [];
   return { S, root, tilt, model: m, board: b, binds, mug, pose, step, sync, setStart, bones: B, deckTop };
 }

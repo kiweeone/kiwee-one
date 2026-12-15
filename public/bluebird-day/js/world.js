@@ -285,7 +285,7 @@ function gondolaTop(T, p, yaw) {
   box(W + .6, .3, L + .6, MT({ color: '#c9ccd0' }), 0, Y1 + .15, cz); box(W + .2, .35, L + .2, white, 0, Y1 + .45, cz);
   for (const s of [-1, 1]) for (let z = Z0 + 2; z < Z0 + 16; z += 2) box(.06, 1.1, .06, steel, s * (W / 2 - .3), Y1 + 1.1, z);
   for (const s of [-1, 1]) box(.05, .05, 14, steel, s * (W / 2 - .3), Y1 + 1.6, Z0 + 9);
-  for (const [x, z, h] of [[-4, -28, 4.5], [3, -24, 6], [5.5, -8, 3.5], [-5, -12, 5]]) { box(.12, h, .12, steel, x, Y1 + .6 + h / 2, z); const d = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), white); d.rotation.x = Math.PI / 2; d.position.set(x + .3, Y1 + h * .7, z); g.add(d); }
+  for (const [x, z, h] of [[-6.3, -31, 4.5], [6.3, -31, 6], [6.3, -5, 3.5], [-6.3, -5, 5]]) /* antennas in the corners: the roof is rideable now */ { box(.12, h, .12, steel, x, Y1 + .6 + h / 2, z); const d = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), white); d.rotation.x = Math.PI / 2; d.position.set(x + .3, Y1 + h * .7, z); g.add(d); }
   // banners on the long side facing the snow (+x) and the station name by the bay
   const banner = (txt, sub, bg, fg, wdt, z, y) => { const t = canvasTex(1024, 320, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = '#d8d8d8'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 120px Inter, sans-serif'; c.fillText(txt, w / 2, sub ? 130 : h / 2, w - 80); if (sub) { c.font = '800 64px Inter, sans-serif'; c.fillText(sub, w / 2, 240, w - 80); } });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(wdt, wdt * .3125), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); m.position.set(FX * (W / 2 + .05), y, z); m.rotation.y = FX * Math.PI / 2; g.add(m); };
@@ -497,6 +497,7 @@ function terminal(kind, label) {
 }
 
 export function makeLifts(T, world, scene) {
+  T.parkCand = T.parkCand || [];   // buildings the snow park may put a kicker in front of (see park.js)
   const lifts = {}, Y = new THREE.Vector3(0, 1, 0), spin = [];
   for (const [k, l] of Object.entries(world.lifts)) {
     const vehicles = k === 'gondola' || k === 'yastrebets_express' || k === 'markudjik_2';
@@ -536,16 +537,16 @@ export function makeLifts(T, world, scene) {
     const terms = [];
     if (!drag) {
       for (const [i, sgn] of [[0, 1], [pts.length - 1, -1]]) {
-        if (k === 'yastrebets_express' && sgn > 0) { const p = pts[i], t = expressBase(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(dir.x, dir.z)); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: .5 }); continue; }
+        if (k === 'yastrebets_express' && sgn > 0) { const p = pts[i], t = expressBase(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(dir.x, dir.z)); scene.add(t); terms.push(t); T.parkCand.push({ kind: 'xbase', g: t, name: 'Express base' }); spin.push({ bw: t.userData.bw, s: .5 }); continue; }
         if (k === 'gondola' && sgn > 0) { const p = pts[i], t = gondolaBase(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(dir.x, dir.z)); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: .35 }); continue; }
-        if (k === 'gondola' && sgn < 0) { const p = pts[i], t = gondolaTop(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(-dir.x, -dir.z)); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: -.35 }); continue; }
+        if (k === 'gondola' && sgn < 0) { const p = pts[i], t = gondolaTop(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(-dir.x, -dir.z)); scene.add(t); terms.push(t); T.parkCand.push({ kind: 'gtop', g: t, name: 'Gondola top' }); spin.push({ bw: t.userData.bw, s: -.35 }); continue; }
         const t = terminal(k === 'gondola' ? 'gondola' : 'chair', k === 'markudjik_2' ? 'МАРКУДЖИК 2 · MARKUDJIK 2' : null), p = pts[i];
         t.position.set(p.x - dir.x * sgn * t.userData.L * .12, p.y - .6, p.z - dir.z * sgn * t.userData.L * .12);
-        t.rotation.y = Math.atan2(dir.x * sgn, dir.z * sgn); scene.add(t); terms.push(t); spin.push({ bw: t.userData.bw, s: sgn * (k === 'gondola' ? .35 : .5) });
+        t.rotation.y = Math.atan2(dir.x * sgn, dir.z * sgn); scene.add(t); terms.push(t); if (k === 'markudjik_2' && sgn < 0) T.parkCand.push({ kind: 'term', g: t, name: 'Markudjik 2 top' }); spin.push({ bw: t.userData.bw, s: sgn * (k === 'gondola' ? .35 : .5) });
       }
       if (k === 'gondola') { const t = terminal('gondola'), p = new THREE.Vector3(midN[0], T.heightAt(midN[0], midN[2]), midN[2]); t.userData.bw.visible = false; t.position.set(p.x, p.y - .6, p.z); t.rotation.y = Math.atan2(dir.x, dir.z); t.scale.set(1, 1, 1.5); scene.add(t); }
     } else {
-      if (k !== 'markudjik_carpet') for (const i of [0, pts.length - 1]) { const p = pts[i], hut = chalet(4.6, 3.8, 2.9, '#6e4b2e', false, { sign: i ? '' : l.name.toUpperCase() }); hut.scale.setScalar(.9); hut.position.set(p.x + side.x * 7, T.heightAt(p.x + side.x * 7, p.z + side.z * 7) - .3, p.z + side.z * 7); hut.rotation.y = Math.atan2(-side.x, -side.z); scene.add(hut); terms.push(hut); }
+      if (k !== 'markudjik_carpet') for (const i of [0, pts.length - 1]) { const p = pts[i], hut = chalet(4.6, 3.8, 2.9, '#6e4b2e', false, { sign: i ? '' : l.name.toUpperCase() }); hut.scale.setScalar(.9); hut.position.set(p.x + side.x * 7, T.heightAt(p.x + side.x * 7, p.z + side.z * 7) - .3, p.z + side.z * 7); hut.rotation.y = Math.atan2(-side.x, -side.z); scene.add(hut); terms.push(hut); T.parkCand.push({ kind: 'hut', g: hut, name: `${l.name} ${i ? 'top' : 'bottom'} hut`, lift: k }); }
     }
     // cable loop: up line (+side) → around top bullwheel → down line (−side) → around bottom bullwheel
     const sag = (a, b, t) => -Math.sin(t * Math.PI) * a.distanceTo(b) * .011;

@@ -204,7 +204,16 @@ diffuseColor.rgb*=c;`);
     ring.add(new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#c9d9ee', side: THREE.DoubleSide, fog: true })));
   }
   const zPow = G.z0 + ((G.base_rows || G.rows) - 1) * G.step - 90;
+  // ---------- rideable roofs + solid walls (the snow-park buildings) ----------
+  // roof: oriented rect (cx,cz, axis ux,uz, half sizes hu,hv), top(u,v) = absolute y.  wall: oriented rect up to y1 – riding into it is a crash.
+  const roofs = [], walls = [], clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const loc = (o, x, z) => { const dx = x - o.cx, dz = z - o.cz; return [dx * o.ux + dz * o.uz, -dx * o.uz + dz * o.ux]; };
+  function roofAt(x, z, y) { let best = null, by = -1e9; for (const r of roofs) { const [u, v] = loc(r, x, z); if (Math.abs(u) > r.hu || Math.abs(v) > r.hv) continue; const t = r.top(u, v); if (y > t - .9 && t > by) { by = t; best = r; } } return best ? { r: best, y: by } : null; }
+  function groundAt(x, z, y) { const h = heightAt(x, z), rf = roofAt(x, z, y); return rf && rf.y > h ? rf.y : h; }
+  function surfNormal(x, z, y, out = nrm) { const rf = roofAt(x, z, y); if (!rf || rf.y <= heightAt(x, z)) return normalAt(x, z, out); const e = .25, r = rf.r, t = (xx, zz) => { const [u, v] = loc(r, xx, zz); return r.top(clamp(u, -r.hu, r.hu), clamp(v, -r.hv, r.hv)); };
+    return out.set(-(t(x + e, z) - t(x - e, z)), 2 * e, -(t(x, z + e) - t(x, z - e))).normalize(); }
+  function wallAt(x, z, y) { for (const w of walls) { const [u, v] = loc(w, x, z); if (Math.abs(u) <= w.hu && Math.abs(v) <= w.hv && y < w.y1 - .9 && y > w.y0) return w; } return null; }
   const powRun = world.musala ? world.musala.run + 1 : -1;
   const powAt = (x, z) => sample(groom, x, z) >= 64 ? 0 : sample(runId, x, z) === powRun ? 1 : z < zPow ? 0 : Math.min(1, (z - zPow) / 60);
-  return { heightAt, rawH, normalAt, sample, powAt, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat };
+  return { heightAt, rawH, normalAt, sample, powAt, roofs, walls, roofAt, groundAt, surfNormal, wallAt, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat };
 }

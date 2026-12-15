@@ -97,7 +97,7 @@ export function makePark(T, world, scene) {
       out.picked.push({ name: 'Gondola top (back ' + (lx < 0 ? 'east' : 'west') + ')', D: +(k.target.y - T.heightAt(lip.x, lip.z) - 2.8).toFixed(1), k: [Math.round(lip.x), Math.round(lip.z)] });
     }
     // roof → bay roof → off the front, landing on a ramp beside the cable cars (east of the portal tower)
-    const lz0 = Lw(-6.3, 9.5), lr = landRamp(lz0.x, lz0.z, fx, fz, 32, 4.5, 6); lr.name = 'Gondola top landing'; out.gLand = { lr, Lw, fx, fz };
+    const lz0 = Lw(-9.5, 9.5), lr = landRamp(lz0.x, lz0.z, fx, fz, 32, 4.5, 6.5); lr.name = 'Gondola top landing'; out.gLand = { lr, Lw, fx, fz };
     out.picked.push({ name: 'Gondola top landing', k: [Math.round(lz0.x), Math.round(lz0.z)] });
   }
   // ---------- Bluebird Park: the last stretch of Yastrebets 1 above the gondola base ----------

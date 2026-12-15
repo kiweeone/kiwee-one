@@ -124,6 +124,9 @@ body.air #bPush,body.air #mini{display:none}body.air #bSpin,body.air #bGrab{disp
 #drinks button{border:0;background:rgba(255,255,255,.55);font:900 22px var(--font);padding:6px 10px;min-width:52px;cursor:pointer;line-height:1}
 #drinks button small{display:block;font:800 10px var(--font);letter-spacing:.06em;text-transform:uppercase;margin-top:3px}
 #drinks button.on{background:var(--ink);color:#fff}#dList{display:none;gap:6px;flex-wrap:wrap}#drinks.open #dList{display:flex}#drinks.open #dMore{display:none}
+#dMore{display:flex!important;align-items:center;gap:7px;font-size:17px!important;padding:7px 12px!important}#drinks.open #dMore{display:none!important}#dMore small{display:inline!important;margin:0!important}
+@media (orientation:portrait) and (max-width:700px){.cardhead{padding:12px 18px 10px}.cardhead h2{font-size:30px}#drinks{padding:0 18px 10px}#drinks button{font-size:19px;padding:5px 8px;min-width:46px}
+  #cstats{grid-template-columns:repeat(5,1fr)!important}#cstats div{padding:8px 6px}#cstats div:nth-child(5){border-right:0}#cstats b{font-size:17px}#cstats span{font-size:8px;letter-spacing:1px}#cstats .best{padding:7px 8px;font-size:12px}#cocoa .band{padding-top:12px;padding-bottom:12px;font-size:20px}}
 #cstats{display:grid;grid-template-columns:repeat(5,1fr);background:var(--snow)}
 #cstats div{padding:14px clamp(10px,2vw,24px);border-right:1px solid #e5e5e5}
 #cstats b{display:block;font:900 clamp(20px,2.6vw,30px)/1.1 var(--font);letter-spacing:-.03em}

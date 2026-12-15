@@ -545,8 +545,8 @@ let drink = 'cocoa'; try { drink = localStorage.getItem('bbd-drink') || 'cocoa';
 function setDrink(k) { if (!DRINKS[k]) k = 'cocoa'; drink = k; rider.mug.userData.set(k); $('drinkName').textContent = DRINKS[k];
   document.querySelectorAll('#dList button').forEach(b => b.classList.toggle('on', b.dataset.d === k)); try { localStorage.setItem('bbd-drink', k); } catch (e) {} }
 $('dMore').onclick = () => $('drinks').classList.add('open');
-document.querySelectorAll('#dList button').forEach(b => b.onclick = () => { setDrink(b.dataset.d); chime(); });
-setDrink(drink); if (drink !== 'cocoa') $('drinks').classList.add('open');
+document.querySelectorAll('#dList button').forEach(b => b.onclick = () => { setDrink(b.dataset.d); chime(); $('drinks').classList.remove('open'); });   // pick one and the list folds away again
+setDrink(drink);
 
 // ---------- main loop ----------
 const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
@@ -645,7 +645,7 @@ function frame() {
     const c = rider.root.position, f = COC.face.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.sin(cocoaT * .18) * .3 - .15);
     const zoom = THREE.MathUtils.smoothstep(cocoaT, 0, 3.5), dist = 4.2 - zoom * 2.2;
     cam.position.set(c.x + f.x * dist, c.y + 1.5 + (1 - zoom) * .6, c.z + f.z * dist);
-    cam.lookAt(c.x, c.y + 1.3 + zoom * .16, c.z); if (innerWidth > innerHeight) { cam.setViewOffset(innerWidth, innerHeight, innerWidth * .18, 0, innerWidth, innerHeight); } cam.fov = 38; cam.updateProjectionMatrix();
+    cam.lookAt(c.x, c.y + 1.3 + zoom * .16, c.z); if (innerWidth > innerHeight) { cam.setViewOffset(innerWidth, innerHeight, innerWidth * .18, 0, innerWidth, innerHeight); } else { const top = $('cocoa').querySelector('.wrap').getBoundingClientRect().top, dy = Math.max(0, (innerHeight - top) / 2); cam.setViewOffset(innerWidth, innerHeight, 0, dy, innerWidth, innerHeight); }   // phones: keep Maya in the open sky above the card cam.fov = 38; cam.updateProjectionMatrix();
     sun.position.copy(c).addScaledVector(sunDir, 200); sun.target.position.copy(c);
   } else if (mode === 'gondola') {
     rideT += dt; const G = lifts.lifts.gondola, gdur = gFromMid ? 9 : 14, gd0 = gFromMid ? midSpot.d : 70, k = Math.min(1, rideT / gdur), d = gd0 + THREE.MathUtils.smootherstep(k, 0, 1) * (G.U.L - 70 - gd0);

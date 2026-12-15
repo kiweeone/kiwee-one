@@ -644,7 +644,7 @@ function frame() {
       const bb = $('bubble'); if (bb.offsetWidth) {
         if (!headBone) rider.root.traverse(o => { if (!headBone && o.isBone && /Head$/i.test(o.name)) headBone = o; });
         cam.updateMatrixWorld(); const hw = new THREE.Vector3(); headBone ? headBone.getWorldPosition(hw) : hw.copy(P).setY(P.y + 1.45);
-        const pr = v => { const q = v.clone().project(cam); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]; };
+        const cr = R.domElement.getBoundingClientRect(), pr = v => { const q = v.clone().project(cam); return [cr.left + (q.x + 1) / 2 * cr.width, cr.top + (1 - q.y) / 2 * cr.height]; };   // the canvas rect, not innerHeight (iOS toolbars)
         const [hx, hy] = pr(hw), [, ty] = pr(hw.clone().setY(hw.y + .3)), w = bb.offsetWidth, ht = bb.offsetHeight;
         const hd = document.querySelector('#title .head').getBoundingClientRect().bottom + 6, bt = document.querySelector('#title .bands').getBoundingClientRect().top - 8;
         let left, top, side;
@@ -652,6 +652,7 @@ function frame() {
         else { const gap = Math.max(34, (hy - ty) * 1.6), r = hx + gap + w < innerWidth - 8; side = r ? 'right' : 'left'; left = r ? hx + gap : Math.max(hx - gap - w, 8);
           const rg = document.createRange(); rg.selectNodeContents(document.querySelector('#title h1')); const tr = rg.getBoundingClientRect(), under = left < tr.right + 8 ? hd : 8;   // only keep clear of the title where they'd overlap
           top = clamp(hy - ht * .45, under, Math.max(under, bt - ht)); bb.style.setProperty('--ty', clamp(hy - top - 9, 12, ht - 28).toFixed(0) + 'px'); }
+        if (side !== 'up' && left < hx + 36 && left + w > hx - 36 && top < hy + 50 && top + ht > ty) { side = 'up'; top = Math.max(8, ty - ht - 16); left = clamp(hx - w * .35, 10, innerWidth - w - 10); bb.style.setProperty('--tx', clamp(hx - left - 9, 14, w - 32).toFixed(0) + 'px'); }   // never over her face
         bb.className = side; bb.style.left = left.toFixed(0) + 'px'; bb.style.top = top.toFixed(0) + 'px'; } }
   } else if (mode === 'cocoa') {
     cocoaT += dt; rider.S.sip = Math.max(0, Math.sin(cocoaT * .9 - 1.2)) ** 2; rider.pose(dt, input);

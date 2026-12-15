@@ -154,7 +154,7 @@ function readInput(dt) {
 
 // ---------- game state ----------
 let nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
-let hikeShown = false; const seenMu = new Set();
+let headBone = null, hikeShown = false; const seenMu = new Set();
 const LOOK = { name: 'Look around' }, view = { on: false, near: null, yaw: 0, pitch: .1, t: 0, planted: null, pd: null };
 const runs = world.runs, byId = Object.fromEntries(runs.map(r => [r.id, r]));
 const N = world.nodes, finish = new THREE.Vector3(N.finish_gondola_base[0], 0, N.finish_gondola_base[2]);
@@ -635,11 +635,24 @@ function frame() {
     const back = w.toM.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), a), side = new THREE.Vector3(-w.toM.z, 0, w.toM.x);
     if (!window.__camHold) {
     cam.position.copy(P).addScaledVector(back, wide ? 5.6 : 6.4).add(new THREE.Vector3(0, 1.55, 0));
-    const look = P.clone().add(new THREE.Vector3(0, wide ? -.15 : .35, 0)).addScaledVector(side, wide ? -1.5 : 0);
+    const look = P.clone().add(new THREE.Vector3(0, wide ? -.15 : 1.05, 0)).addScaledVector(side, wide ? -1.5 : 0);
     cam.lookAt(look); cam.fov = wide ? 46 : 58; cam.updateProjectionMatrix();
     }
     sun.position.copy(P).addScaledVector(sunDir, 200); sun.target.position.copy(P);
     if (T0 < .1) trees.update(P.x, P.z, true);
+    { // the speech bubble: above her head if there's room under the title, otherwise beside her head
+      const bb = $('bubble'); if (bb.offsetWidth) {
+        if (!headBone) rider.root.traverse(o => { if (!headBone && o.isBone && /Head$/i.test(o.name)) headBone = o; });
+        cam.updateMatrixWorld(); const hw = new THREE.Vector3(); headBone ? headBone.getWorldPosition(hw) : hw.copy(P).setY(P.y + 1.45);
+        const pr = v => { const q = v.clone().project(cam); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]; };
+        const [hx, hy] = pr(hw), [, ty] = pr(hw.clone().setY(hw.y + .3)), w = bb.offsetWidth, ht = bb.offsetHeight;
+        const hd = document.querySelector('#title .head').getBoundingClientRect().bottom + 6, bt = document.querySelector('#title .bands').getBoundingClientRect().top - 8;
+        let left, top, side;
+        if (ty - ht - 16 >= hd) { side = 'up'; top = ty - ht - 16; left = clamp(hx - w * .35, 10, innerWidth - w - 10); bb.style.setProperty('--tx', clamp(hx - left - 9, 14, w - 32).toFixed(0) + 'px'); }
+        else { const gap = Math.max(34, (hy - ty) * 1.6), r = hx + gap + w < innerWidth - 8; side = r ? 'right' : 'left'; left = r ? hx + gap : Math.max(hx - gap - w, 8);
+          const rg = document.createRange(); rg.selectNodeContents(document.querySelector('#title h1')); const tr = rg.getBoundingClientRect(), under = left < tr.right + 8 ? hd : 8;   // only keep clear of the title where they'd overlap
+          top = clamp(hy - ht * .45, under, Math.max(under, bt - ht)); bb.style.setProperty('--ty', clamp(hy - top - 9, 12, ht - 28).toFixed(0) + 'px'); }
+        bb.className = side; bb.style.left = left.toFixed(0) + 'px'; bb.style.top = top.toFixed(0) + 'px'; } }
   } else if (mode === 'cocoa') {
     cocoaT += dt; rider.S.sip = Math.max(0, Math.sin(cocoaT * .9 - 1.2)) ** 2; rider.pose(dt, input);
     const c = rider.root.position, f = COC.face.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.sin(cocoaT * .18) * .3 - .15);

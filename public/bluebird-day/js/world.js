@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { flakeTex as crispFlake } from './park.js';
 
 const rnd = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 const colorGeo = (g, c) => { const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
@@ -790,20 +791,14 @@ export function makePisteStuff(T, world, scene) {
     kickers.push({ x: cx, z: cz, ux, uz });
   }
   // collectible snowflakes ✻ along runs
-  const flakeTex = (() => {      // deep gold flake with a dark outline and a warm halo, so it reads against bright snow
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); g.translate(64, 64);
-    const gr = g.createRadialGradient(0, 0, 6, 0, 0, 62); gr.addColorStop(0, 'rgba(255,170,0,.55)'); gr.addColorStop(.55, 'rgba(255,120,0,.22)'); gr.addColorStop(1, 'rgba(255,110,0,0)'); g.fillStyle = gr; g.fillRect(-64, -64, 128, 128);
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const [col, lw] of [['#ffb300', 10], ['#ffd23a', 6], ['#fff2a8', 2.5]]) { g.strokeStyle = col; g.lineWidth = lw; g.save(); for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -44); g.moveTo(0, -26); g.lineTo(-11, -37); g.moveTo(0, -26); g.lineTo(11, -37); g.stroke(); } g.restore(); }
-    g.fillStyle = '#ffb300'; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); g.fillStyle = '#ffe680'; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.fill();
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const flakes = []; const R = rnd(5); const fmat = new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false });
+  const flakeTex = crispFlake('#eaff00', '#fbffc4');   // neon yellow, dark rim: pops on bright snow
+  const flakes = []; const R = rnd(5); const fmat = new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false, toneMapped: false });
   for (const r of world.runs) {
-    if (r.link && r.w < 14) continue; const every = r.key === 'musala_pathway' ? 34 : 26;
+    if (r.link && r.w < 14) continue; const every = r.key === 'musala_pathway' ? 46 : 36;
     for (let i = 8; i < r.pts.length - 4; i += every) {
       const a = r.pts[i - 1], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), o = (R() - .5) * r.w * 1.1;
-      const x = r.pts[i][0] - dz / L * o, z = r.pts[i][2] + dx / L * o, s = new THREE.Sprite(fmat); s.scale.set(1.5, 1.5, 1);
-      s.position.set(x, T.heightAt(x, z) + 1.3, z); scene.add(s); flakes.push({ s, x, z, got: false, ph: R() * 6 });
+      const x = r.pts[i][0] - dz / L * o, z = r.pts[i][2] + dx / L * o, s = new THREE.Sprite(fmat); s.scale.set(1, 1, 1);
+      s.position.set(x, T.heightAt(x, z) + 1.1, z); scene.add(s); flakes.push({ s, x, z, got: false, ph: R() * 6 });
     }
   }
   // trails of flakes over the flat stretches, to keep you rolling
@@ -815,9 +810,9 @@ export function makePisteStuff(T, world, scene) {
       if (flat && s0 < 0) s0 = i;
       if (!flat && s0 >= 0) {
         let len = 0; for (let k = s0 + 1; k < i; k++) len += Math.hypot(P[k][0] - P[k - 1][0], P[k][2] - P[k - 1][2]);
-        if (len > 30) { let acc = 6; for (let k = s0 + 1; k < i; k++) { acc += Math.hypot(P[k][0] - P[k - 1][0], P[k][2] - P[k - 1][2]); if (acc >= 7) { acc = 0;
-          const x = P[k][0], z = P[k][2]; if (flakes.some(f => (f.x - x) ** 2 + (f.z - z) ** 2 < 9)) continue;
-          const s = new THREE.Sprite(fmat); s.scale.set(1.6, 1.6, 1); s.position.set(x, T.heightAt(x, z) + 1.1, z); scene.add(s); flakes.push({ s, x, z, got: false, ph: k * .7, trail: true }); } } }
+        if (len > 30) { let acc = 9; for (let k = s0 + 1; k < i; k++) { acc += Math.hypot(P[k][0] - P[k - 1][0], P[k][2] - P[k - 1][2]); if (acc >= 11) { acc = 0;
+          const x = P[k][0], z = P[k][2]; if (flakes.some(f => (f.x - x) ** 2 + (f.z - z) ** 2 < 49)) continue;
+          const s = new THREE.Sprite(fmat); s.scale.set(1, 1, 1); s.position.set(x, T.heightAt(x, z) + 1.1, z); scene.add(s); flakes.push({ s, x, z, got: false, ph: k * .7, trail: true }); } } }
         s0 = -1;
       }
     }

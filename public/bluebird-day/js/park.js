@@ -4,10 +4,16 @@ import { addSolids } from './solids.js';
 // Bluebird Park: kickers that launch you onto lift-station roofs, blue boost flakes to bring the speed,
 // and a little snow park on the last stretch of Yastrebets 1 above the gondola base.
 // Roofs you land on become rideable (T.roofs) and their walls solid (T.walls): riding into a wall is a crash.
+export function flakeTex(col, light) {   // small, crisp, high-contrast flake: dark rim, neon arms, white core
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); g.translate(64, 64); g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const [c, lw] of [['#0b1020', 15], [col, 9], [light, 3]]) { g.strokeStyle = c; g.lineWidth = lw; g.save(); for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -48); g.moveTo(0, -28); g.lineTo(-13, -41); g.moveTo(0, -28); g.lineTo(13, -41); g.stroke(); } g.restore(); }
+  g.fillStyle = '#0b1020'; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function makePark(T, world, scene) {
-  const out = { kickers: [], boosts: [], picked: [], dbg: [] }; 
+  const out = { kickers: [], landings: [], boosts: [], picked: [], dbg: [] }; 
   const inRect = (r, x, z, pad = 0) => { const dx = x - r.cx, dz = z - r.cz, u = dx * r.ux + dz * r.uz, v = -dx * r.uz + dz * r.ux; return Math.abs(u) <= r.hu + pad && Math.abs(v) <= r.hv + pad; };
   // ---------- kicker (snow ramp in the height field) + its look ----------
   const lipM = new THREE.MeshStandardMaterial({ color: '#ff7a00', roughness: .6 }), poleM = new THREE.MeshStandardMaterial({ color: '#1f5fd6', roughness: .5 });
@@ -25,13 +31,18 @@ export function makePark(T, world, scene) {
     return { x: cx, z: cz, ux, uz, len, wid, hgt };
   }
   // ---------- blue boost flakes ----------
-  const tex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); g.translate(64, 64);
-    const gr = g.createRadialGradient(0, 0, 6, 0, 0, 62); gr.addColorStop(0, 'rgba(60,170,255,.6)'); gr.addColorStop(.55, 'rgba(30,110,255,.25)'); gr.addColorStop(1, 'rgba(30,110,255,0)'); g.fillStyle = gr; g.fillRect(-64, -64, 128, 128);
-    g.lineCap = 'round'; for (const [col, lw] of [['#1d6bff', 10], ['#43a6ff', 6], ['#d9f1ff', 2.5]]) { g.strokeStyle = col; g.lineWidth = lw; g.save(); for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -44); g.moveTo(0, -26); g.lineTo(-11, -37); g.moveTo(0, -26); g.lineTo(11, -37); g.stroke(); } g.restore(); }
-    g.fillStyle = '#1d6bff'; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); g.fillStyle = '#bfe6ff'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const bmat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-  function boosts(k, dists) { for (const d of dists) { const x = k.x - k.ux * d, z = k.z - k.uz * d, s = new THREE.Sprite(bmat); s.scale.set(1.8, 1.8, 1); s.position.set(x, T.heightAt(x, z) + 1.25, z); scene.add(s); out.boosts.push({ s, x, z, got: false, ph: d * .4, back: 0 }); } }
+  const tex = flakeTex('#00a2ff', '#7fd4ff');
+  const bmat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
+  function boosts(k, dists) { for (const d of dists) { const x = k.x - k.ux * d, z = k.z - k.uz * d, s = new THREE.Sprite(bmat); s.scale.set(1.05, 1.05, 1); s.position.set(x, T.heightAt(x, z) + 1.1, z); scene.add(s); const b = { s, x, z, got: false, ph: d * .4, back: 0 }; out.boosts.push(b); (k.bs || (k.bs = [])).push(b); } }
+  // a landing ramp: a long wedge of snow, highest at the knuckle (s = 0), down to nothing at s = LL
+  function landRamp(lx, lz, ux, uz, LL, LH, W) {
+    const lf = (x, z) => { const s = (x - lx) * ux + (z - lz) * uz, t = (x - lx) * -uz + (z - lz) * ux; if (s < -3 || s > LL || Math.abs(t) > W) return 0; return LH * ss(-3, 1.5, s) * (1 - s / LL) ** 1.3 * (1 - ss(W - 2, W, Math.abs(t))); };
+    T.bumps.push({ f: lf });
+    const g = new THREE.PlaneGeometry(LL + 4, W * 2, 30, 12); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) { const sx = p.getX(k) + (LL + 4) / 2 - 3.5, t = p.getZ(k), x = lx + ux * sx - uz * t, z = lz + uz * sx + ux * t; p.setXYZ(k, x, T.heightAt(x, z) + .03, z); }
+    g.computeVertexNormals(); const m = new THREE.Mesh(g, T.material); m.receiveShadow = true; scene.add(m);
+    const r = { x: lx, z: lz, ux, uz, len: LL, wid: W, hgt: LH, landing: true }; out.landings.push(r); return r;
+  }
   // ---------- pick a launch spot in front of each building ----------
   const lifts = Object.values(world.lifts).map(l => l.path);
   const nearLift = (x, z) => { for (const P of lifts) for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[2] - a[2], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / L2)); if (Math.hypot(a[0] + dx * t - x, a[2] + dz * t - z) < 6) return true; } return false; };
@@ -63,7 +74,7 @@ export function makePark(T, world, scene) {
   const cands = T.parkCand || [];
   // try every candidate, keep the best ones of each kind
   const trial = [];
-  for (const c of cands) { const r = roofOf(c.g); c.r = r; if (!r) continue; r.dbg = c.kind === 'gtop'; const sp = bestSpot(r, KH[c.kind], ...(c.kind === 'gtop' ? [11.5, 30, -4] : [])); if (sp) trial.push({ c, sp }); }
+  for (const c of cands) { const r = roofOf(c.g); c.r = r; if (!r || c.kind === 'gtop') continue; r.dbg = c.kind === 'gtop'; const sp = bestSpot(r, KH[c.kind], ...(c.kind === 'gtop' ? [11.5, 30, -4] : [])); if (sp) trial.push({ c, sp }); }
   trial.sort((a, b) => b.sp.score - a.sp.score);
   for (const { c } of trial) {
     if ((got[c.kind] || 0) >= want[c.kind] && !(c.kind === 'term' && /Markudjik 2/.test(c.name))) continue;
@@ -71,7 +82,23 @@ export function makePark(T, world, scene) {
     got[c.kind] = (got[c.kind] || 0) + 1;
     const k = kicker(sp.kx, sp.kz, sp.ux, sp.uz, KL[c.kind], c.kind === 'gtop' ? 4 : 3.4, KH[c.kind]);
     k.target = new THREE.Vector3(sp.tx, sp.ty, sp.tz); k.edge = sp.gap; k.depth = sp.depth; k.edgeY = sp.edgeY; k.name = c.name; out.kickers.push(k); out.picked.push({ name: c.name, D: +sp.D.toFixed(2), fall: +sp.fall.toFixed(1), k: [Math.round(sp.kx), Math.round(sp.kz)] });
-    boosts(k, c.kind === 'gtop' ? [8, 12.5, 17, 21.5, 26] : [9, 15, 21, 27]);
+    boosts(k, [10, 19, 28]);
+  }
+  // ---------- Gondola top: two kickers from the back onto the roof, a landing off the front beside the cable cars ----------
+  const gc = cands.find(c => c.kind === 'gtop');
+  if (gc && gc.r) {
+    const G = gc.g, Lw = (x, z) => G.localToWorld(new THREE.Vector3(x, 0, z)), o = Lw(0, 0), f = Lw(0, 1).sub(o), fx = f.x / Math.hypot(f.x, f.z), fz = f.z / Math.hypot(f.x, f.z);   // local +z: toward the cable-car bay
+    const top = (x, z) => T.groundAt(x, z, 1e4), ZB = -32, ZF = -4, GAP = 9;
+    for (const lx of [-4.3, 4.3]) {
+      const lip = Lw(lx, ZB - GAP), edge = Lw(lx, ZB + .3), tg = Lw(lx, ZB + 8);
+      const k = kicker(lip.x, lip.z, fx, fz, 12, 2.6, 2.8);
+      k.target = new THREE.Vector3(tg.x, top(tg.x, tg.z), tg.z); k.edge = GAP; k.depth = ZF - ZB; k.edgeY = top(edge.x, edge.z); k.name = 'Gondola top';
+      out.kickers.push(k); boosts(k, [4, 9]);   // a building sits right behind: the speed comes from flakes on the ramp itself
+      out.picked.push({ name: 'Gondola top (back ' + (lx < 0 ? 'east' : 'west') + ')', D: +(k.target.y - T.heightAt(lip.x, lip.z) - 2.8).toFixed(1), k: [Math.round(lip.x), Math.round(lip.z)] });
+    }
+    // roof → bay roof → off the front, landing on a ramp beside the cable cars (east of the portal tower)
+    const lz0 = Lw(-6.3, 9.5), lr = landRamp(lz0.x, lz0.z, fx, fz, 32, 4.5, 6); lr.name = 'Gondola top landing'; out.gLand = { lr, Lw, fx, fz };
+    out.picked.push({ name: 'Gondola top landing', k: [Math.round(lz0.x), Math.round(lz0.z)] });
   }
   // ---------- Bluebird Park: the last stretch of Yastrebets 1 above the gondola base ----------
   const run = world.runs.find(q => q.id === 'yastrebets_1_lower');
@@ -84,15 +111,15 @@ export function makePark(T, world, scene) {
     // entrance sign
     { const q = at(266, -9), g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 1024; cv.height = 360; const c = cv.getContext('2d');
       c.fillStyle = '#1f5fd6'; c.fillRect(0, 0, 1024, 360); c.fillStyle = '#ff7a00'; c.fillRect(0, 300, 1024, 60); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 150px Inter, sans-serif'; c.fillText('BLUEBIRD', 512, 160); c.font = '900 110px Inter, sans-serif'; c.fillText('PARK', 512, 270);
-      c.fillStyle = '#1a1a1a'; c.font = '800 40px Inter, sans-serif'; c.fillText('blue flakes = speed · kickers · roof', 512, 343);
+      c.fillStyle = '#1a1a1a'; c.font = '800 40px Inter, sans-serif'; c.fillText('blue flake +20 · yellow +10 · kickers · roof', 512, 343);
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const b = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.9), new THREE.MeshStandardMaterial({ map: t, roughness: .6 }));
       b.position.y = 3.1; g.add(b); const bb = b.clone(); bb.rotation.y = Math.PI; g.add(bb); for (const s of [-2.4, 2.4]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, 4, 8), new THREE.MeshStandardMaterial({ color: '#2a2a2a' })); p.position.set(s, 2, 0); g.add(p); }
       g.position.set(q.x, T.heightAt(q.x, q.z) - .1, q.z); g.rotation.y = Math.atan2(q.ux, q.uz) + Math.PI; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g); }
     // three kickers, small → large, on the right half of the run, then a kicker onto a container
-    for (const [sEnd, len, hgt] of [[236, 7, 1.15], [200, 8, 1.55], [164, 9, 1.95]]) { const q = at(sEnd, 3.2), k = kicker(q.x, q.z, q.ux, q.uz, len, 3.2, hgt); k.name = 'Bluebird Park'; out.kickers.push(k); boosts(k, [9, 15, 21]); }
+    for (const [sEnd, len, hgt] of [[236, 7, 1.15], [200, 8, 1.55], [164, 9, 1.95]]) { const q = at(sEnd, 3.2), k = kicker(q.x, q.z, q.ux, q.uz, len, 3.2, hgt); k.name = 'Bluebird Park'; out.kickers.push(k); boosts(k, [10, 19]); }
     { const q = at(96, 9.5), box = container(); box.position.set(q.x, Math.min(T.heightAt(q.x - q.ux * 6, q.z - q.uz * 6), T.heightAt(q.x + q.ux * 6, q.z + q.uz * 6)) - .15, q.z); box.rotation.y = Math.atan2(q.ux, q.uz) - Math.PI / 2; scene.add(box);
       addSolids(T, [{ g: box, mode: 'box' }]); const r = roofOf(box); const kq = at(96 + 6.1 + 7.5, 9.5), k = kicker(kq.x, kq.z, kq.ux, kq.uz, 8, 3.2, 1.6);
-      k.target = new THREE.Vector3(q.x - q.ux * 2.5, r.top(0, 0), q.z - q.uz * 2.5); k.edge = 7.5; k.depth = 12.2; k.edgeY = r.hi.y; k.name = 'Park container'; out.kickers.push(k); boosts(k, [9, 15, 21, 27]); out.picked.push({ name: 'Park container', D: +(r.top(0, 0) - T.heightAt(kq.x, kq.z) - 1.6).toFixed(2) }); }
+      k.target = new THREE.Vector3(q.x - q.ux * 2.5, r.top(0, 0), q.z - q.uz * 2.5); k.edge = 7.5; k.depth = 12.2; k.edgeY = r.hi.y; k.name = 'Park container'; out.kickers.push(k); boosts(k, [10, 19, 28]); out.picked.push({ name: 'Park container', D: +(r.top(0, 0) - T.heightAt(kq.x, kq.z) - 1.6).toFixed(2) }); }
   }
   // ---------- Musala Hut big air: a huge kicker on the uphill side, a landing on the far side ----------
   const mh = world.musala && world.musala.hut;
@@ -101,17 +128,12 @@ export function makePark(T, world, scene) {
     let d0 = 1e9, d1 = -1e9; for (let d = -40; d <= 40; d += .5) for (const o of [-4, 0, 4]) { const x = mh.x + ux * d - uz * o, z = mh.z + uz * d + ux * o; if (T.groundAt(x, z, 1e4) - T.heightAt(x, z) > 1) { d0 = Math.min(d0, d); d1 = Math.max(d1, d); } }
     if (d0 < d1) {
       // landing: a long snow ramp that starts just past the hut
-      const L0 = d1 + 3, LL = 34, LH = 3.2, W = 7.5, lx = mh.x + ux * L0, lz = mh.z + uz * L0;
-      const lf = (x, z) => { const s = (x - lx) * ux + (z - lz) * uz, t = (x - lx) * -uz + (z - lz) * ux; if (s < -3 || s > LL || Math.abs(t) > W) return 0; return LH * ss(-3, 1.5, s) * (1 - s / LL) ** 1.3 * (1 - ss(W - 2, W, Math.abs(t))); };
-      T.bumps.push({ f: lf });
-      { const g = new THREE.PlaneGeometry(LL + 4, W * 2, 30, 12); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
-        for (let k = 0; k < p.count; k++) { const sx = p.getX(k) + (LL + 4) / 2 - 3.5, t = p.getZ(k), x = lx + ux * sx - uz * t, z = lz + uz * sx + ux * t; p.setXYZ(k, x, T.heightAt(x, z) + .03, z); }
-        g.computeVertexNormals(); const m = new THREE.Mesh(g, T.material); m.receiveShadow = true; scene.add(m); }
+      const L0 = d1 + 3; landRamp(mh.x + ux * L0, mh.z + uz * L0, ux, uz, 34, 3.2, 7.5);
       const kd = d0 - 10, k = kicker(mh.x + ux * kd, mh.z + uz * kd, ux, uz, 16, 4.6, 3.4);
       const td = d1 + 11, tx = mh.x + ux * td, tz = mh.z + uz * td;
       k.target = new THREE.Vector3(tx, T.heightAt(tx, tz), tz); k.name = 'Musala Hut'; k.big = true; k.minV = 7;
       k.prof = []; for (let d = d0 - 1.5; d <= d1 + 1.5; d += .75) for (const o of [-1.5, 1.5]) { const x = mh.x + ux * d - uz * o, z = mh.z + uz * d + ux * o; k.prof.push([x, z, T.groundAt(x, z, 1e4)]); }
-      out.kickers.push(k); boosts(k, [11, 17, 23, 29, 35, 41]); out.hutKick = k;
+      out.kickers.push(k); boosts(k, [12, 22, 32, 42]); out.hutKick = k;
       out.picked.push({ name: 'Musala Hut big air', k: [Math.round(k.x), Math.round(k.z)], over: +(Math.max(...k.prof.map(q => q[2])) - T.heightAt(k.x, k.z)).toFixed(1) });
     }
   }

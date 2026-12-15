@@ -91,7 +91,7 @@ export async function makeRider(base, scene) {
     S.waveT = (S.waveT || 0) + dt;
     // crouch: lower hips (armature units are cm)
     const wph = S.walkPh || 0;
-    const cr = K === 'walk' ? .035 + .018 * Math.abs(Math.cos(wph)) : K === 'sit' ? .44 : K === 'wave' ? .03 : K === 'stand' ? .015 : .045 + S.crouch * .07 + Math.abs(S.edge) * .055 + S.charge * .1 + S.tuck * .1 + S.grab * .14 + (S.air ? .02 : 0) + (S.pushT > 0 ? Math.sin(S.pushT / .28 * Math.PI) * .09 : 0);
+    const cr = K === 'walk' ? .035 + .018 * Math.abs(Math.cos(wph)) : K === 'sit' ? .44 : K === 'wave' ? .03 : K === 'stand' ? .015 : .045 + S.crouch * .07 + Math.abs(S.edge) * .055 + S.charge * .1 + S.tuck * .1 + S.grab * .14 + (S.ftuck || 0) * .22 + (S.air ? .02 : 0) + (S.pushT > 0 ? Math.sin(S.pushT / .28 * Math.PI) * .09 : 0);
     B.Hips.position.y = hipY - cr * 100;
     B.Hips.position.x += S.edge * 6;      // hips toward the turn
     root.updateMatrixWorld(true);
@@ -101,7 +101,7 @@ export async function makeRider(base, scene) {
     const sw = S.switch ? -1 : 1; rotW(B.Hips, Y, -.16 * sw); rotW(B.Spine01, Y, -.14 * sw); rotW(B.Spine02, Y, -.1 * sw);
     if (K === 'walk') { rotW(B.Hips, Y, .16 * sw + Math.sin(wph) * .12); rotW(B.Spine01, Y, .14 * sw - Math.sin(wph) * .16); rotW(B.Spine02, Y, .1 * sw); rotW(B.Spine01, Z, -(S.lean ?? .1)); }
     else if (K === 'sit' || K === 'wave' || K === 'stand') { rotW(B.Hips, Y, .16 * sw); rotW(B.Spine01, Y, .14 * sw); rotW(B.Spine02, Y, .1 * sw); if (K === 'sit') { rotW(B.Hips, Z, .38); rotW(B.Spine01, Z, -.22); rotW(B.Spine02, Z, -.12); } else rotW(B.Spine02, X, .02); }
-    else { rotW(B.Spine01, Z, S.edge * .25); rotW(B.Spine02, X, .12 + S.tuck * .35 + S.charge * .2); }
+    else { rotW(B.Spine01, Z, S.edge * .25); rotW(B.Spine02, X, .12 + S.tuck * .35 + S.charge * .2 + (S.ftuck || 0) * .55); }
     if (S.grab > .05 && K === 'ride') { const g = S.grab, L = { nose: [.42, 0], tail: [-.4, 0], indy: [.05, -.32], method: [-.05, .3] }[S.grabType] || [0, 0]; rotW(B.Spine01, X, L[0] * g * .55); rotW(B.Spine02, X, L[0] * g * .45); rotW(B.Spine01, Z, L[1] * g * .6); rotW(B.Spine02, Z, L[1] * g * .4); }
     // legs to bindings
     for (const [side, k] of [['Right', 'front'], ['Left', 'rear']]) {
@@ -160,7 +160,7 @@ export async function makeRider(base, scene) {
       // the arm on the nose side leads, the other trails by the hip. Riding switch the nose is on her left, so the
       // LEFT arm leads – each hand stays on its own side of the body (no arms crossed in an X)
       const lead = sw > 0 ? 'Right' : 'Left', trail = sw > 0 ? 'Left' : 'Right', ls = sw > 0 ? sh : sl, ts = sw > 0 ? sl : sh, Zn = Z.clone().multiplyScalar(sw);
-      arm(lead, ls.clone().addScaledVector(Zn, .42 - S.tuck * .2).addScaledVector(Y, -.3 + flap + S.edge * -.12).addScaledVector(X, .12 + S.edge * .1), ls.clone().addScaledVector(Y, -.6).addScaledVector(X, -.4));
+      arm(lead, ls.clone().addScaledVector(Zn, .42 - S.tuck * .2 - (S.ftuck || 0) * .22).addScaledVector(Y, -.3 + flap + S.edge * -.12).addScaledVector(X, .12 + S.edge * .1), ls.clone().addScaledVector(Y, -.6).addScaledVector(X, -.4));
       arm(trail, ts.clone().addScaledVector(Zn, -.3).addScaledVector(Y, -.44 + flap).addScaledVector(X, .14 - S.edge * .12), ts.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5));
     }
     // head: look along travel
@@ -245,10 +245,11 @@ export async function makeRider(base, scene) {
       else { S.pos.y = h2; S.onRoof = h2 > T.heightAt(S.pos.x, S.pos.z) + .3; }
       // ollie
       if (input.pop) { S.vel.addScaledVector(n, 3.6 + S.charge * 2.3); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pos.y += .05; input.pop = false; S.charge = 0; S.events.push('pop'); }
-      S.grab = Math.max(0, S.grab - dt * 6);
+      S.grab = Math.max(0, S.grab - dt * 6); if (S.ftuck) S.ftuck = Math.max(0, S.ftuck - dt * 5);
     } else {
       S.airT += dt;
-      S.vel.y -= G * .75 * dt; S.vel.multiplyScalar(1 - .0035 * S.vel.length() * dt);   // floaty game air: more hang time for grabs
+      S.ftuck = (S.ftuck || 0) + ((S.flipDir ? 1 : 0) - (S.ftuck || 0)) * Math.min(1, dt * 12);   // flipping: tucked up tight, which keeps the speed
+      S.vel.y -= G * .75 * dt; S.vel.multiplyScalar(1 - .0035 * (1 - .8 * S.ftuck) * S.vel.length() * dt);   // floaty game air: more hang time for grabs
       input.pop = false;
       S.edge *= Math.max(0, 1 - dt * 2);
       const spinW = input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins

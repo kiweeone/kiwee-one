@@ -116,7 +116,9 @@ body[data-mode=hike] #hike{display:block}
 #bBrake{background:var(--blue);color:#fff}#bJump{background:var(--lime);color:var(--ink)}#bPush{background:#ffc400;color:var(--ink)}#bSpin{background:#ff8000;color:#fff;display:none}#bGrab{background:#e10600;color:#fff;display:none}#bGrab small{display:block;font:800 11px var(--font);letter-spacing:.06em;opacity:.85;margin-top:3px}
 #bFlip{background:#7b2ff7;color:#fff;display:none}#bFlip small{display:block;font:800 11px var(--font);letter-spacing:.06em;opacity:.85;margin-top:3px}body.air #bPush,body.air #bBrake,body.air #mini{display:none}body.air #bSpin,body.air #bGrab,body.air #bFlip{display:block}#bPush.hot{transform:scale(.92)}
 /* pause + cocoa */
-#pause{background:rgba(26,26,26,.55);justify-content:flex-end;z-index:45}
+#pause{background:rgba(26,26,26,.55);justify-content:flex-start;z-index:45}#pause>.wrap{margin-top:auto}
+/* reading How to ride / Tricks: drop the heading and the restart bands, let the panel run full length and the menu scroll */
+#pause.reading .head,#pause.reading .band:not(#mResume):not(#mHow):not(#mTricks){display:none}#pause.reading #howto,#pause.reading #tricks{max-height:none}#pause.reading.r-howto #mTricks,#pause.reading.r-tricks #mHow{display:none}#pause.reading.r-howto #mHow,#pause.reading.r-tricks #mTricks{position:sticky;top:0;z-index:2}
 #pause .head{padding:clamp(18px,4vw,48px);color:#fff}
 #howto{display:none;background:var(--snow);padding:clamp(16px,3vw,32px) clamp(18px,4vw,48px);font:600 15px/1.55 var(--font);max-height:46vh;overflow:auto}
 #tricks{display:none;background:var(--snow);padding:clamp(16px,3vw,32px) clamp(18px,4vw,48px);font:600 15px/1.55 var(--font);max-height:46vh;overflow:auto}

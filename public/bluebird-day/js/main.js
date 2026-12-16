@@ -294,10 +294,14 @@ function setMode(m) {
 }
 setMode('title');
 $('go1').onclick = () => begin('yastrebets'); $('go2').onclick = () => begin('markudjik');
-function togglePause(force) { paused = force ?? !paused; $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
+function togglePause(force) { paused = force ?? !paused; $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; $('tricks').style.display = 'none'; $('pause').classList.remove('reading', 'r-howto', 'r-tricks'); if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
 $('pauseBtn').onclick = () => togglePause(true); $('camBtn').onclick = () => toggleCam(); $('mResume').onclick = () => togglePause(false);
-$('mHow').onclick = () => { const h = $('howto'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; $('tricks').style.display = 'none'; };
-$('mTricks').onclick = () => { const h = $('tricks'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; $('howto').style.display = 'none'; };
+function menuPanel(id) {   // one panel open at a time; while reading, the menu hides the rest and scrolls to the panel's button
+  const h = $(id), open = h.style.display !== 'block'; for (const o of ['howto', 'tricks']) $(o).style.display = 'none';
+  h.style.display = open ? 'block' : 'none'; $('pause').classList.toggle('reading', open); $('pause').classList.toggle('r-howto', open && id === 'howto'); $('pause').classList.toggle('r-tricks', open && id === 'tricks');
+  if (open) $(id === 'howto' ? 'mHow' : 'mTricks').scrollIntoView({ block: 'start' }); else $('pause').scrollTop = $('pause').scrollHeight; }
+$('mHow').onclick = () => menuPanel('howto');
+$('mTricks').onclick = () => menuPanel('tricks');
 $('mCocoa').onclick = () => { togglePause(false); finishRun(true); };
 $('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR3').onclick = () => { togglePause(false); if (world.musala) arriveSummit(); }; $('mR4').onclick = () => { togglePause(false); resetRun('park'); toast('🛹 Bluebird Park · blue flakes = speed, hit the kickers, link a combo', 3200); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
 $('mSound').onclick = () => { muted = !muted; $('mSound').firstChild.textContent = muted ? 'Sound: off' : 'Sound: on'; if (A.master) A.master.gain.value = muted ? 0 : .8; };

@@ -194,6 +194,8 @@ export async function makeRider(base, scene) {
   function step(dt, T, input, trees) {
     const gAt = (x, z) => T.groundAt ? T.groundAt(x, z, S.pos.y) : T.heightAt(x, z), nAt = (x, z, o) => T.surfNormal ? T.surfNormal(x, z, S.pos.y, o) : T.normalAt(x, z, o), px = S.pos.x, pz = S.pos.z;
     if (S.wipe > 0) { S.wipe -= dt; S.vel.multiplyScalar(Math.max(0, 1 - dt * 3)); S.pos.addScaledVector(S.vel, dt); S.pos.y = Math.max(S.pos.y + S.vel.y * dt, gAt(S.pos.x, S.pos.z)); S.spin += dt * 7 * Math.max(.2, S.wipe); return; }
+    if (S.rail) { railStep(dt, T, input); return; }
+    const py0 = S.pos.y;
     nAt(S.pos.x, S.pos.z, n);
     const groom = T.sample(T.groom, S.pos.x, S.pos.z) / 255, pow = T.powAt ? T.powAt(S.pos.x, S.pos.z) : 0; S.pow = pow; S.onPiste = groom > .25 || pow > .5;
     fwd.set(Math.sin(S.h), 0, Math.cos(S.h));
@@ -254,12 +256,13 @@ export async function makeRider(base, scene) {
       S.edge *= Math.max(0, 1 - dt * 2);
       const spinW = input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins
       // flips: hold ↓/↑ (FLIP pad) to rotate, let go and the flip finishes itself before the landing
-      if (input.flip && S.airT > .06 && S.wipe <= 0) { if (!S.flipDir) S.flipDir = input.flip; S.flipHold = true; } else S.flipHold = false;
+      const hg0 = Math.max(0, S.pos.y - T.heightAt(S.pos.x, S.pos.z)), tl0 = (S.vel.y + Math.sqrt(Math.max(0, S.vel.y * S.vel.y + 2 * G * .75 * hg0))) / (G * .75);
+      if (input.flip && S.airT > .06 && S.wipe <= 0 && (tl0 > .4 || !S.flipDir)) { if (!S.flipDir) S.flipDir = input.flip; S.flipHold = true; } else S.flipHold = false;   // close to the snow she stops adding rotation and finishes the flip
       if (S.flipDir) { const TAU = Math.PI * 2;
         if (S.flipHold) S.flip += 7.2 * dt;
         else { const tgt = Math.max(TAU, Math.ceil(S.flip / TAU - .12) * TAU), rest = tgt - S.flip;
           if (rest > 0) { const hg = Math.max(0, S.pos.y - T.heightAt(S.pos.x, S.pos.z)), g = G * .75, tl = (S.vel.y + Math.sqrt(Math.max(0, S.vel.y * S.vel.y + 2 * g * hg))) / g;   // time to the ground
-            S.flip = Math.min(tgt, S.flip + Math.min(16, Math.max(7.2, rest / Math.max(.12, tl - .08))) * dt); } } }
+            S.flip = Math.min(tgt, S.flip + Math.min(26, Math.max(7.2, rest / Math.max(.1, tl - .1))) * dt); } } }
       if (input.grab && S.airT > .12 && S.grab < .05) S.grabType = input.grabType || 'indy';
       S.grab += ((input.grab && S.airT > .12 ? 1 : 0) - S.grab) * Math.min(1, dt * 9); if (S.grab > .6) S.grabT += dt;
       S.pos.addScaledVector(S.vel, dt);
@@ -270,9 +273,9 @@ export async function makeRider(base, scene) {
         const vd = S.vel.clone().setY(0).normalize(), f2 = new V3(Math.sin(S.h), 0, Math.cos(S.h)), off = Math.abs(vd.x * f2.z - vd.z * f2.x);  // sin of board/velocity angle
         const turns = Math.round(Math.abs(S.spinAcc) / Math.PI), spin = turns * 180;
         const TAU = Math.PI * 2, flips = S.flipDir ? Math.round(S.flip / TAU) : 0, flipOff = S.flipDir ? Math.abs(S.flip - flips * TAU) : 0;
-        const clean = off < .5 && flipOff < .35, sketchy = !clean && off < .82 && flipOff < .75;
+        const clean = off < .5 && flipOff < .5, sketchy = !clean && off < .82 && flipOff < 1.35;   // a flip landed up to ~75° off is sketchy (speed loss), not a crash
         S.flip = 0; const fdir = S.flipDir; S.flipDir = 0;
-        if (!clean && !sketchy && (S.vel.length() > 6 || flipOff >= .75)) wipeout();
+        if (!clean && !sketchy && (S.vel.length() > 6 || flipOff >= 1.35)) wipeout();
         else {
           if (sketchy) S.vel.multiplyScalar(.75);
           // snap the board to the nearest line with the velocity (regular or switch)
@@ -299,23 +302,51 @@ export async function makeRider(base, scene) {
         continue; }
       if (dx * dx + dz * dz < r * r && S.pos.y < t.y + 8 * t.s) { if (S.vel.length() > 5) wipeout(); else { const d = Math.hypot(dx, dz) || 1; S.pos.x = t.x + dx / d * r; S.pos.z = t.z + dz / d * r; } }
     }
+    if (T.rails && S.wipe <= 0 && (S.railCool || 0) <= 0) for (const r of T.rails) {   // boxes, the container and the pipe: drop or ride onto one and she locks into a slide
+      const dx = r.bx - r.ax, dz = r.bz - r.az, L = r.L, t = ((S.pos.x - r.ax) * dx + (S.pos.z - r.az) * dz) / (L * L); if (t < 0 || t > 1) continue;
+      const lat = ((S.pos.x - r.ax) * dz - (S.pos.z - r.az) * dx) / L; if (Math.abs(lat) > r.w) continue;
+      const top = r.ya + (r.yb - r.ya) * t; if (S.pos.y > top + .15 || Math.max(py0, S.pos.y) < top - .45) continue;
+      const along = (S.vel.x * dx + S.vel.z * dz) / L; if (Math.abs(along) < 2.2 || (S.air && S.vel.y > 1.5)) continue;
+      const dir = Math.sign(along), rh = Math.atan2(dx * dir, dz * dir); let rel = S.h - rh; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+      const side = Math.abs(Math.sin(rel)) > .62;   // board across the rail: boardslide; along it: 50-50
+      S.h = side ? rh + Math.sign(rel || 1) * Math.PI / 2 : (Math.abs(rel) > Math.PI / 2 ? rh + Math.PI : rh);
+      const air = S.air;
+      S.rail = { r, t, dir, spd: Math.abs(along), side, time: 0, fromAir: air, spin: Math.round(Math.abs(S.spinAcc) / Math.PI) * 180 };
+      S.air = false; S.onRoof = false; S.edge = 0; S.flip = 0; S.flipDir = 0; S.grab = 0; S.spinAcc = 0; S.pos.y = top; S.events.push('railOn'); break;
+    }
+    if (S.railCool > 0) S.railCool -= dt;
+  }
+  function railStep(dt, T, input) {
+    const R = S.rail, r = R.r, dx = (r.bx - r.ax) / r.L, dz = (r.bz - r.az) / r.L, slope = (r.yb - r.ya) / r.L * R.dir;
+    R.time += dt; R.spd += (-G * slope - (side => side ? 1.1 : .55)(R.side)) * dt; R.t += R.dir * R.spd * dt / r.L;
+    const t = Math.min(1, Math.max(0, R.t)); S.pos.set(r.ax + (r.bx - r.ax) * t, r.ya + (r.yb - r.ya) * t, r.az + (r.bz - r.az) * t);
+    S.vel.set(dx * R.dir * R.spd, -slope * R.spd, dz * R.dir * R.spd); S.edge *= .8;
+    S.wobble = Math.sin(R.time * 9) * .06;   // a little balance wobble
+    const end = R.t <= 0 || R.t >= 1, stall = R.spd < .6, pop = input.pop;
+    if (end || stall || pop) {
+      S.rail = null; S.railCool = .35; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.wobble = 0;
+      S.vel.y = Math.max(S.vel.y, 0) + (pop ? 3.4 : .8); if (stall) { S.vel.x += dz * 1.5; S.vel.z -= dx * 1.5; }
+      if (R.side) S.h = Math.atan2(dx * R.dir, dz * R.dir);   // boardslide: swing back to the riding line on the way off
+      S.pos.y += .06; input.pop = false; S.charge = 0;
+      S.events.push({ rail: R.time, kind: r.kind, name: r.name, side: R.side, spin: R.spin, clean: !stall });
+    }
   }
   function wipeout() { S.wipe = 1.6; S.vel.y += 2.5; S.events.push('wipe'); }
 
   function sync(dt, T) {
     const n2 = S.onRoof && T.surfNormal ? T.surfNormal(S.pos.x, S.pos.z, S.pos.y + .05, new V3()) : T.normalAt(S.pos.x, S.pos.z, new V3(), 1.2);
-    const upv = S.air ? new V3(0, 1, 0).lerp(n2, ss(.6, 0, S.airT) * .6 + .4) : n2;
+    const upv = S.rail ? new V3(0, 1, 0) : S.air ? new V3(0, 1, 0).lerp(n2, ss(.6, 0, S.airT) * .6 + .4) : n2;
     const yaw = new Q().setFromAxisAngle(up, S.h);
     const align = new Q().setFromUnitVectors(up, upv);
     root.quaternion.slerp(align.multiply(yaw), Math.min(1, dt * 14));
     root.position.copy(S.pos); if (S.pow > .5 && !S.air && S.mode === 'ride') root.position.y -= .13;   // the board rides a little under the powder
-    tilt.rotation.set(0, 0, 0); tilt.rotation.z = -S.edge * .72;
+    tilt.rotation.set(0, 0, 0); tilt.rotation.z = -S.edge * .72 + (S.rail ? S.wobble || 0 : 0);
     if (S.air && S.grab > .05) { const g = S.grab, tw = { nose: [.22, 0], tail: [-.26, 0], indy: [0, -.18], method: [0, .45] }[S.grabType] || [0, 0]; tilt.rotation.x += tw[0] * g; tilt.rotation.z += tw[1] * g; }
     if (S.wipe > 0) { tilt.rotation.x = Math.sin(S.spin) * .8; tilt.rotation.z = Math.cos(S.spin * .7) * 1.2; tilt.position.set(0, .3 * Math.abs(Math.sin(S.spin)), 0); }
     else if (S.air && S.flipDir) { const a = -S.flip * S.flipDir, hp = .9; tilt.rotation.x += a; tilt.position.set(0, hp * (1 - Math.cos(a)), -hp * Math.sin(a)); }   // flip around the hips, not the feet
     else tilt.position.set(0, 0, 0);
   }
-  function setStart(T, p, h) { S.boost = 0; S.flip = 0; S.flipDir = 0; S.onRoof = false; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
+  function setStart(T, p, h) { S.boost = 0; S.flip = 0; S.flipDir = 0; S.rail = null; S.railCool = 0; S.onRoof = false; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
   S.events = [];
   return { S, root, tilt, model: m, board: b, binds, mug, pose, step, sync, setStart, bones: B, deckTop };
 }

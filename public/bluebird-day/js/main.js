@@ -67,6 +67,13 @@ const mus = makeMusala(T, world, scene);
     for (const p of dense) for (const w of T.solidHash.get(Math.floor(p[0] / 64) + ',' + Math.floor(p[2] / 64)) || []) {
     if (w.top || w.off) continue; if (Math.hypot(p[0] - w.cx, p[2] - w.cz) > Math.hypot(w.hu, w.hv) + rad) continue; if (w.clear) w.clear(p[0], p[2], rad); else if (T.wallAt(p[0], p[2], T.heightAt(p[0], p[2]) + .05) === w) w.off = true; } } }   // every building: rideable roof, solid walls
 const park = makePark(T, world, scene);
+{ // one colour per line: no yellow flakes on a kicker's ride-in or inside the park lane
+  const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+  const zones = park.kickers.map(k => [k.x - k.ux * 50, k.z - k.uz * 50, k.x + k.ux * 25, k.z + k.uz * 25, 9]);
+  if (park.lane) { const { A, lux, luz, L } = park.lane; zones.push([A.x - lux * 40, A.z - luz * 40, A.x + lux * (L + 10), A.z + luz * (L + 10), 22]); }
+  for (const l of park.landings) zones.push([l.x, l.z, l.x + l.ux * l.len, l.z + l.uz * l.len, 8]);
+  furniture.flakes = furniture.flakes.filter(f => { const hit = zones.some(z => segD(f.x, f.z, z[0], z[1], z[2], z[3]) < z[4]); if (hit) f.s.visible = false; return !hit; });
+}
 const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
 progress(.6, 'Maya is putting her boots on…');
 const rider = await makeRider(BASE, scene);
@@ -188,7 +195,8 @@ function startPos(which) {
   const a = r.pts[1], b = r.pts[5] || r.pts[r.pts.length - 1];
   return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) };
 }
-function resetRun(which) {
+let carpetRide = null;
+function resetRun(which) { carpetRide = null;
   route = which; const s = startPos(which); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride';
   rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false;
   for (const f of furniture.flakes) { f.got = false; f.s.visible = true; }
@@ -208,6 +216,8 @@ const guide = { idx: -1, run: null, flash: 0, meshes: [] };
   for (let i = 0; i < 4; i++) { const mesh = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); mesh.renderOrder = 2; scene.add(mesh); guide.meshes.push(mesh); }
 }
 function updateGuide(dt, S) {
+  if (park.lane) { const L = park.lane, d = (S.pos.x - L.A.x) * L.lux + (S.pos.z - L.A.z) * L.luz, o = -(S.pos.x - L.A.x) * L.luz + (S.pos.z - L.A.z) * L.lux;   // no arrows inside the park
+    if (d > -30 && d < L.L + 25 && Math.abs(o) < 20) { for (const m of guide.meshes) m.material.opacity = 0; return; } }
   const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
   const spd = Math.hypot(S.vel.x, S.vel.z);
   if (rid >= 0 && runs[rid] !== guide.run) {        // don't switch to a run that heads back the way she came (crossings, junctions)
@@ -587,7 +597,10 @@ function frame() {
   else if (mode === 'ride') {
     readInput(dt); input.steer *= rider.S.wipe > 0 ? 0 : 1;
     rider.S.tuck = input.tuck ? 1 : 0;
-    acc += dt; while (acc > 1 / 120) { const px = rider.S.pos.x, pz = rider.S.pos.z; rider.step(1 / 120, T, input, trees); if (park.lip(rider.S, px, pz)) blip(660, .15, 'triangle', .12); acc -= 1 / 120; }
+    if (carpetRide) { const S = rider.S, C = park.carpet; carpetRide.s += C.spd * dt; const q = C.at(carpetRide.s); S.pos.set(q.x, q.y, q.z); S.h = q.h + Math.PI / 2; S.vel.set(Math.sin(q.h), 0, Math.cos(q.h)).multiplyScalar(C.spd); S.air = false; S.edge = 0; acc = 0;
+      if (carpetRide.s >= C.L) { carpetRide = null; S.mode = 'ride'; const e = C.exit, p = new THREE.Vector3(e.x, 0, e.z); rider.setStart(T, p, Math.atan2(e.ux, e.uz)); S.vel.set(e.ux, 0, e.uz).multiplyScalar(4); toast('Top of the park. Drop in!', 1600); } }
+    else { acc += dt; while (acc > 1 / 120) { const px = rider.S.pos.x, pz = rider.S.pos.z; rider.step(1 / 120, T, input, trees); if (park.lip(rider.S, px, pz)) blip(660, .15, 'triangle', .12); acc -= 1 / 120; } }
+    if (!carpetRide && park.carpet && !rider.S.air && rider.S.wipe <= 0) { const S = rider.S, c0 = park.carpet.pts[0]; if ((S.pos.x - c0[0]) ** 2 + (S.pos.z - c0[2]) ** 2 < 10 && Math.hypot(S.vel.x, S.vel.z) < 8) { carpetRide = { s: 0 }; S.mode = 'stand'; S.rail = null; toast('Magic carpet ↑ back to the top of the park', 1800); blip(523, .1, 'triangle', .1); } }
     rider.sync(dt, T); rider.pose(dt, input);
     const S = rider.S, sp = S.vel.length();
     kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;
@@ -602,6 +615,10 @@ function frame() {
       if (e === 'pop') { thump(.25); }
       else if (e === 'bush') { thump(.3); puff(S.pos, new THREE.Vector3(S.vel.x * .15, 2.2, S.vel.z * .15), 70, 3, 1.4); }
       else if (e === 'wall') { wallHit = true; }
+      else if (e === 'railOn') { thump(.18); blip(988, .08, 'square', .06); }
+      else if (e.rail !== undefined) {   // slid a box, the container or the pipe
+        const nm = (e.spin >= 180 ? e.spin + ' ' : '') + (e.side ? 'Boardslide' : '50-50') + ' · ' + e.name, pts = Math.round((120 + e.rail * 320 + (e.side ? 120 : 0) + (e.spin / 180) * 120) * (e.clean ? 1 : .6));
+        trickPts += pts; comboAdd(pts); if (!bestTrick) bestTrick = { n: 0, s: nm }; showTrick(nm, `${e.rail.toFixed(1)} s slide · +${pts}${e.clean ? '' : ' · stalled'}`); blip(e.clean ? 784 : 440, .16, 'triangle', .13); }
       else if (e === 'wipe') { wipes++; thump(.6); comboEnd(true); roofT = 0; toast(wallHit ? 'Ouch! Straight into the wall…' : 'Wipeout! Shake it off…', 1400); wallHit = false; setTimeout(() => respawnNear(), 1500); }
       else if (e.land) {
         thump(Math.min(.6, .2 + e.hard * .05)); if (e.land > bigAir) bigAir = e.land; emit(S.pos, new THREE.Vector3(0, 1.5, 0), 40, 3); if (S.pow > .5) puff(S.pos, new THREE.Vector3(S.vel.x * .2, 1.6, S.vel.z * .2), 60, 3.2, 1.6);
@@ -620,14 +637,14 @@ function frame() {
     wasAir = S.air;
     if (S.onRoof && !S.air && S.wipe <= 0) roofT += dt;
     else if (roofT > 0) { if (roofT > .1) { const p = Math.round(100 + roofT * 250); trickPts += p; showTrick(roofT < .6 ? '🏠 Roof bonk' : '🏠 Roof ride', `${roofT.toFixed(1)} s on the roof · +${p}`); blip(990, .15, 'triangle', .12); comboAdd(p); } roofT = 0; }
-    if (combo.n) { if (!S.air && !S.onRoof) combo.gT += dt; if (combo.gT > 2.2) comboEnd(); }
+    if (combo.n) { if (!S.air && !S.onRoof && !S.rail) combo.gT += dt; if (combo.gT > 2.2) comboEnd(); }
     for (const b of park.boosts) if (!b.got) { const dx = b.x - S.pos.x, dz = b.z - S.pos.z; if (dx * dx + dz * dz < 6.5 && Math.abs(b.s.position.y - S.pos.y - 1) < 2.6) {
       b.got = true; b.s.visible = false; b.back = 5; const vh = Math.hypot(S.vel.x, S.vel.z), dir = vh > .7 ? new THREE.Vector3(S.vel.x / vh, 0, S.vel.z / vh) : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)), ns = Math.min(Math.max(vh + 20 / 3.6, 9), 22);   /* blue: +20 km/h */
       S.vel.x = dir.x * ns; S.vel.z = dir.z * ns; S.boost = Math.max(S.boost || 0, 1.6); showTrick('+20 km/h', 'blue flake'); blip(1175, .1, 'triangle', .12); setTimeout(() => blip(1568, .1, 'triangle', .1), 60); } }
     park.update(T0, S, dt);
     // spray from the edge
     const spray = (Math.abs(S.edge) * .8 + S.brake * 1.6) * Math.min(1, sp / 10);
-    if (!S.air && sp > 3 && Math.random() < spray) { const back = new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)).multiplyScalar(-.6), side = new THREE.Vector3(Math.cos(S.h), 0, -Math.sin(S.h)).multiplyScalar(-Math.sign(S.edge || -1) * .3); emit(S.pos.clone().add(back).add(side), S.vel.clone().multiplyScalar(.25).add(side.multiplyScalar(6)).setY(1.2), 3 + Math.round(spray * 4), 1.5); }
+    if (!S.air && !S.rail && sp > 3 && Math.random() < spray) { const back = new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)).multiplyScalar(-.6), side = new THREE.Vector3(Math.cos(S.h), 0, -Math.sin(S.h)).multiplyScalar(-Math.sign(S.edge || -1) * .3); emit(S.pos.clone().add(back).add(side), S.vel.clone().multiplyScalar(.25).add(side.multiplyScalar(6)).setY(1.2), 3 + Math.round(spray * 4), 1.5); }
     // powder: clouds off the tail and the edge, more the harder you turn
     if (S.pow > .5 && !S.air && sp > 2.5) { const n = Math.floor(sp * (.16 + Math.abs(S.edge) * .7 + S.brake * .6) * .6 + Math.random()); if (n) { const tv = new THREE.Vector3(S.vel.x, 0, S.vel.z).normalize(), sd = new THREE.Vector3(tv.z, 0, -tv.x).multiplyScalar(Math.sign(S.edge || (Math.random() - .5)));
       puff(S.pos.clone().addScaledVector(tv, -.55).addScaledVector(sd, -.25), tv.clone().multiplyScalar(sp * .18).addScaledVector(sd, -(1.2 + Math.abs(S.edge) * 4)).setY(1.4 + Math.abs(S.edge) * 1.8), n, 1.8); } }

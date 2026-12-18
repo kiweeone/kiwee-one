@@ -263,6 +263,10 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
    <h3>Spins</h3><table>
    <tr><td><b>180 / 360 / 540 / 720 …</b></td><td>${touch ? 'hold SPIN (tilt left to spin the other way)' : 'hold A or D'} in the air; land with the board in line with your direction</td><td>120 per 180°</td></tr>
    <tr><td><b>Frontside / Backside</b></td><td>which way you spin</td><td></td></tr></table>
+   <h3>Slides</h3><table>
+   <tr><td><b>50-50</b></td><td>ride up the snow ramp onto the container or the pipe with the board along it</td><td>120 + 320/s</td></tr>
+   <tr><td><b>Boardslide</b></td><td>spin 90° in the air and drop onto it across the board</td><td>+120</td></tr>
+   <tr><td><b>Pop off</b></td><td>${touch ? 'JUMP' : 'Space'} while sliding to ollie off the end</td><td></td></tr></table>
    <h3>Flips</h3><table>
    <tr><td><b>Backflip</b></td><td>${touch ? 'hold FLIP (each new press switches back ↔ front, the button shows which)' : 'tap or hold ↓ (S) in the air'}. Let go and Maya finishes the flip by herself; hold longer for a double</td><td>400</td></tr>
    <tr><td><b>Frontflip</b></td><td>${touch ? 'FLIP set to front' : 'tap or hold ↑ (W) in the air'}. Mix with spins and grabs. Not enough air to finish = crash</td><td>450</td></tr>

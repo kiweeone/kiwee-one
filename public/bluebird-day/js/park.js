@@ -155,11 +155,14 @@ export function makePark(T, world, scene) {
       for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.atan2(b[0] - a[0], b[2] - a[2]), pitch = Math.atan2(b[1] - a[1], l);
         const seg = new THREE.Mesh(new THREE.BoxGeometry(1.1, .22, l + .05), belt); seg.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - .1, (a[2] + b[2]) / 2); seg.rotation.order = 'YXZ'; seg.rotation.y = h; seg.rotation.x = -pitch; seg.receiveShadow = true; scene.add(seg);
         const cover = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, l + .05, 14, 1, true, Math.PI / 2, Math.PI), roof); cover.rotation.order = 'YXZ'; cover.rotation.y = h; cover.rotation.x = Math.PI / 2 - pitch; cover.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); scene.add(cover);
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.25, .05, 6, 16, Math.PI), rail); arch.rotation.order = 'YXZ'; arch.rotation.y = h + Math.PI / 2; arch.position.set(a[0], a[1], a[2]); scene.add(arch); }
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.27, .045, 6, 16, Math.PI), rail); arch.rotation.order = 'YXZ'; arch.rotation.y = h; arch.position.set(a[0], a[1], a[2]); scene.add(arch); }   // ribs across the tunnel, not along it
       const sg = (q, txt) => { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const c = cv.getContext('2d'); c.fillStyle = '#2f7bff'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#fff'; c.font = '900 64px Inter, sans-serif'; c.textAlign = 'center'; c.fillText(txt, 256, 102);
         const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .8), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide })); m.position.set(q[0], q[1] + 2.1, q[2]); m.rotation.y = Math.atan2(lux, luz); scene.add(m); };
       sg(pts[0], 'MAGIC CARPET ↑');
-      out.carpet = { pts, cum, L: cum[cum.length - 1], spd: 9,
+      // people stand and ski clear of the carpet
+      const cd = (x, z) => { let m = 1e9, nx = 0, nz = 0; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dz = b[2] - a[2], l2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / l2)), qx = x - a[0] - dx * t, qz = z - a[2] - dz * t, d = Math.hypot(qx, qz); if (d < m) { m = d; nx = qx / (d || 1); nz = qz / (d || 1); if (!d) { const l = Math.sqrt(l2); nx = -dz / l; nz = dx / l; } } } return [m, nx, nz]; };
+      T.carpetDist = cd; T.pushOff = (x, z, r = 3.4) => { const [d, nx, nz] = cd(x, z); return d < r ? [x + nx * (r - d), z + nz * (r - d)] : [x, z]; };
+      out.carpet = { pts, cum, L: cum[cum.length - 1], spd: 15,
         at(s) { s = Math.min(this.L, Math.max(0, s)); let i = 1; while (i < this.pts.length - 1 && this.cum[i] < s) i++; const a = this.pts[i - 1], b = this.pts[i], t = (s - this.cum[i - 1]) / ((this.cum[i] - this.cum[i - 1]) || 1);
           return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t + .1, z: a[2] + (b[2] - a[2]) * t, h: Math.atan2(b[0] - a[0], b[2] - a[2]) }; },
         exit: lane(-24, 3) };

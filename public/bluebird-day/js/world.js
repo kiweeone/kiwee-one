@@ -91,7 +91,8 @@ export function makeTrees(T, scene, mobile = false) {
     for (const m of [near, far, dw]) m.instanceMatrix.needsUpdate = true;
   }
   function nearby(x, z) { const out = [], ci = (x / cell) | 0, cj = (z / cell) | 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hash.get((ci + a) + ',' + (cj + b)); if (l) out.push(...l); } return out; }
-  return { list, update, nearby };
+  function remove(fn) { for (let i = list.length - 1; i >= 0; i--) if (fn(list[i])) list.splice(i, 1); hash.clear(); for (const t of list) { const k = ((t.x / cell) | 0) + ',' + ((t.z / cell) | 0); (hash.get(k) || hash.set(k, []).get(k)).push(t); } lx = 1e9; }
+  return { list, update, nearby, remove };
 }
 
 // ---------- lifts ----------

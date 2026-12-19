@@ -67,6 +67,7 @@ const mus = makeMusala(T, world, scene);
     for (const p of dense) for (const w of T.solidHash.get(Math.floor(p[0] / 64) + ',' + Math.floor(p[2] / 64)) || []) {
     if (w.top || w.off) continue; if (Math.hypot(p[0] - w.cx, p[2] - w.cz) > Math.hypot(w.hu, w.hv) + rad) continue; if (w.clear) w.clear(p[0], p[2], rad); else if (T.wallAt(p[0], p[2], T.heightAt(p[0], p[2]) + .05) === w) w.off = true; } } }   // every building: rideable roof, solid walls
 const park = makePark(T, world, scene);
+if (T.carpetDist) trees.remove(t => T.carpetDist(t.x, t.z)[0] < 4.5);   // clear the forest off the magic carpet
 { // one colour per line: no yellow flakes on a kicker's ride-in or inside the park lane
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
   const zones = park.kickers.map(k => [k.x - k.ux * 50, k.z - k.uz * 50, k.x + k.ux * 25, k.z + k.uz * 25, 9]);
@@ -600,12 +601,12 @@ function frame() {
   else if (mode === 'ride') {
     readInput(dt); input.steer *= rider.S.wipe > 0 ? 0 : 1;
     rider.S.tuck = input.tuck ? 1 : 0;
-    if (carpetRide) { const S = rider.S, C = park.carpet; carpetRide.s += C.spd * dt; const q = C.at(carpetRide.s); S.pos.set(q.x, q.y, q.z); S.h = q.h + Math.PI / 2; S.vel.set(Math.sin(q.h), 0, Math.cos(q.h)).multiplyScalar(C.spd); S.air = false; S.edge = 0; acc = 0;
+    if (carpetRide) { const S = rider.S, C = park.carpet; carpetRide.s += C.spd * Math.min(1, .35 + carpetRide.s / 6) * dt; const q = C.at(carpetRide.s); S.pos.set(q.x, q.y, q.z); S.h = q.h;   // facing up the carpet, easing up to speed S.vel.set(Math.sin(q.h), 0, Math.cos(q.h)).multiplyScalar(C.spd); S.air = false; S.edge = 0; acc = 0;
       if (carpetRide.s >= C.L) { carpetRide = null; S.mode = 'ride'; const e = C.exit, p = new THREE.Vector3(e.x, 0, e.z); rider.setStart(T, p, Math.atan2(e.ux, e.uz)); S.vel.set(e.ux, 0, e.uz).multiplyScalar(4); toast('Top of the park. Drop in!', 1600); carpetHint = false; } }
     else { acc += dt; while (acc > 1 / 120) { const px = rider.S.pos.x, pz = rider.S.pos.z; rider.step(1 / 120, T, input, trees); if (park.lip(rider.S, px, pz)) blip(660, .15, 'triangle', .12); acc -= 1 / 120; } }
     if (!carpetRide && park.lane && !carpetHint) { const L = park.lane, S = rider.S, d = (S.pos.x - L.A.x) * L.lux + (S.pos.z - L.A.z) * L.luz, o = -(S.pos.x - L.A.x) * L.luz + (S.pos.z - L.A.z) * L.lux; if (d > L.L - 40 && d < L.L && Math.abs(o) < 14) { carpetHint = true; toast('Another lap? The blue pin on your right is the magic carpet', 2600); } }
     if (!carpetRide && park.carpet && !rider.S.air && rider.S.wipe <= 0) { const S = rider.S, c0 = park.carpet.pts[0]; const c1 = park.carpet.pts[2]; const segD = (() => { const dx = c1[0] - c0[0], dz = c1[2] - c0[2], l2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((S.pos.x - c0[0]) * dx + (S.pos.z - c0[2]) * dz) / l2)); return Math.hypot(S.pos.x - c0[0] - dx * t, S.pos.z - c0[2] - dz * t); })();
-      if ((segD < 2.4 || (S.pos.x - c0[0]) ** 2 + (S.pos.z - c0[2]) ** 2 < 36) && Math.hypot(S.vel.x, S.vel.z) < 16) { carpetRide = { s: 0 }; S.mode = 'stand'; S.rail = null; toast('Magic carpet ↑ back to the top of the park', 1800); blip(523, .1, 'triangle', .1); } }
+      if ((segD < 2.4 || (S.pos.x - c0[0]) ** 2 + (S.pos.z - c0[2]) ** 2 < 36) && Math.hypot(S.vel.x, S.vel.z) < 16) { carpetRide = { s: 0 }; S.mode = 'stand'; S.rail = null; toast('Magic carpet ↑ back to the top of the park', 1400); blip(523, .1, 'triangle', .1); } }
     rider.sync(dt, T); rider.pose(dt, input);
     const S = rider.S, sp = S.vel.length();
     kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;

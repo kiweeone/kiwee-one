@@ -107,7 +107,7 @@ export function makeNPCs(T, world, scene, count = 14) {
       if (n.d > r.L) { n.d = 0; n.v = 7 + Math.random() * 5; }
       const c = at(r, n.d), L = Math.hypot(c.dx, c.dz) || 1, nx = -c.dz / L, nz = c.dx / L;
       const o = Math.sin(t * n.freq * 2 + n.ph) * c.w * n.amp;
-      let x = c.x + nx * o, z = c.z + nz * o;
+      let x = c.x + nx * o, z = c.z + nz * o; if (T.pushOff) [x, z] = T.pushOff(x, z, 4);
       // give the player some room
       const px = player.x - x, pz = player.z - z, pd = Math.hypot(px, pz); if (pd < 6) { x -= px / pd * (6 - pd); z -= pz / pd * (6 - pd); }
       const y = T.heightAt(x, z); tmp.set(x, y, z);
@@ -139,6 +139,7 @@ export function makeCrowd(T, scene, spots) {
     for (let i = 0; i < n; i++) {
       const board = R() < .5, f = figure(R, board); const gear = f.fig.children[1]; f.fig.remove(gear);
       f.arms.forEach(a => a.pole && a.el.remove(a.pole));
+      if (i === 0 && T.pushOff) [gx, gz] = T.pushOff(gx, gz, 5.5);   // no group on the magic carpet
       const a = i / n * Math.PI * 2 + R() * .4, r = .85 + R() * .25, x = gx + Math.cos(a) * r, z = gz + Math.sin(a) * r;
       f.fig.position.set(x, T.heightAt(x, z), z); f.fig.rotation.y = Math.atan2(gx - x, gz - z) + (R() - .5) * .3; scene.add(f.fig);
       // stand-up pose

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, cabinGeo, chairBody } from './world.js';
-import { makePeakPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
+import { makePeakPin, makeSpotPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeMusala } from './musala.js';
 import { makePark } from './park.js';
@@ -195,8 +195,8 @@ function startPos(which) {
   const a = r.pts[1], b = r.pts[5] || r.pts[r.pts.length - 1];
   return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) };
 }
-let carpetRide = null;
-function resetRun(which) { carpetRide = null;
+let carpetRide = null, cocoaHint = false, carpetHint = false;
+function resetRun(which) { carpetRide = null; cocoaHint = false; carpetHint = false;
   route = which; const s = startPos(which); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride';
   rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false;
   for (const f of furniture.flakes) { f.got = false; f.s.visible = true; }
@@ -325,6 +325,9 @@ async function begin(which) {
 }
 // finish → cocoa
 let cocoaT = 0, rideT = 0; const COC = {};
+const cocoaSpot = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y)); return new THREE.Vector3(cf.x + o.x * 13, 0, cf.z + o.z * 13); })();
+const pins = [makeSpotPin(scene, cocoaSpot.x, T.heightAt(cocoaSpot.x, cocoaSpot.z), cocoaSpot.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700)];
+if (park.carpet) { const c = park.carpet.pts[0]; pins.push(makeSpotPin(scene, c[0], c[1], c[2], 'MAGIC CARPET', 'ride up · lap the park', '#2f7bff', 4, 260)); }
 function finishRun(skip = false) {
   setMode('cocoa'); cocoaT = 0;
   if (!skip && started && (!best || runT < best)) { best = runT; try { localStorage.setItem('bbd-best', String(best)); } catch (_) {} }
@@ -598,9 +601,11 @@ function frame() {
     readInput(dt); input.steer *= rider.S.wipe > 0 ? 0 : 1;
     rider.S.tuck = input.tuck ? 1 : 0;
     if (carpetRide) { const S = rider.S, C = park.carpet; carpetRide.s += C.spd * dt; const q = C.at(carpetRide.s); S.pos.set(q.x, q.y, q.z); S.h = q.h + Math.PI / 2; S.vel.set(Math.sin(q.h), 0, Math.cos(q.h)).multiplyScalar(C.spd); S.air = false; S.edge = 0; acc = 0;
-      if (carpetRide.s >= C.L) { carpetRide = null; S.mode = 'ride'; const e = C.exit, p = new THREE.Vector3(e.x, 0, e.z); rider.setStart(T, p, Math.atan2(e.ux, e.uz)); S.vel.set(e.ux, 0, e.uz).multiplyScalar(4); toast('Top of the park. Drop in!', 1600); } }
+      if (carpetRide.s >= C.L) { carpetRide = null; S.mode = 'ride'; const e = C.exit, p = new THREE.Vector3(e.x, 0, e.z); rider.setStart(T, p, Math.atan2(e.ux, e.uz)); S.vel.set(e.ux, 0, e.uz).multiplyScalar(4); toast('Top of the park. Drop in!', 1600); carpetHint = false; } }
     else { acc += dt; while (acc > 1 / 120) { const px = rider.S.pos.x, pz = rider.S.pos.z; rider.step(1 / 120, T, input, trees); if (park.lip(rider.S, px, pz)) blip(660, .15, 'triangle', .12); acc -= 1 / 120; } }
-    if (!carpetRide && park.carpet && !rider.S.air && rider.S.wipe <= 0) { const S = rider.S, c0 = park.carpet.pts[0]; if ((S.pos.x - c0[0]) ** 2 + (S.pos.z - c0[2]) ** 2 < 10 && Math.hypot(S.vel.x, S.vel.z) < 8) { carpetRide = { s: 0 }; S.mode = 'stand'; S.rail = null; toast('Magic carpet ↑ back to the top of the park', 1800); blip(523, .1, 'triangle', .1); } }
+    if (!carpetRide && park.lane && !carpetHint) { const L = park.lane, S = rider.S, d = (S.pos.x - L.A.x) * L.lux + (S.pos.z - L.A.z) * L.luz, o = -(S.pos.x - L.A.x) * L.luz + (S.pos.z - L.A.z) * L.lux; if (d > L.L - 40 && d < L.L && Math.abs(o) < 14) { carpetHint = true; toast('Another lap? The blue pin on your right is the magic carpet', 2600); } }
+    if (!carpetRide && park.carpet && !rider.S.air && rider.S.wipe <= 0) { const S = rider.S, c0 = park.carpet.pts[0]; const c1 = park.carpet.pts[2]; const segD = (() => { const dx = c1[0] - c0[0], dz = c1[2] - c0[2], l2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((S.pos.x - c0[0]) * dx + (S.pos.z - c0[2]) * dz) / l2)); return Math.hypot(S.pos.x - c0[0] - dx * t, S.pos.z - c0[2] - dz * t); })();
+      if ((segD < 2.4 || (S.pos.x - c0[0]) ** 2 + (S.pos.z - c0[2]) ** 2 < 36) && Math.hypot(S.vel.x, S.vel.z) < 16) { carpetRide = { s: 0 }; S.mode = 'stand'; S.rail = null; toast('Magic carpet ↑ back to the top of the park', 1800); blip(523, .1, 'triangle', .1); } }
     rider.sync(dt, T); rider.pose(dt, input);
     const S = rider.S, sp = S.vel.length();
     kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;
@@ -660,7 +665,8 @@ function frame() {
     if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg && innerWidth > 560 ? ' · ' + r.name_bg : '');   /* phones: English name only, so it fits */ toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }
     if (S.onPiste) offT = 0; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
     // finish
-    if (Math.hypot(S.pos.x - finish.x, S.pos.z - finish.z) < 36 && started) finishRun();
+    if (Math.hypot(S.pos.x - cocoaSpot.x, S.pos.z - cocoaSpot.z) < 7 && started && !carpetRide) finishRun();   // the cocoa pin, not the whole base area
+    else if (!cocoaHint && started && Math.hypot(S.pos.x - finish.x, S.pos.z - finish.z) < 70) { cocoaHint = true; toast('☕ Ride to the red pin for your cocoa', 2400); }
     checkLifts(S);
     // ski patrol
     const pr = patrol.update(dt, T0, S, true);
@@ -734,7 +740,7 @@ function frame() {
     $('gclock').textContent = gFromMid ? `${Math.round(k * 12)} / 12 min · 1,836 → 2,369 m` : `${Math.round(k * 25)} / 25 min · 1,315 → 2,369 m`;
     if (k >= 1) { G.lock = null; G.hideD = null; $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); if (gFromMid) { const s = startPos('yastrebets'); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride'; rider.board.visible = true; camSnap = true; lastRun = -1; } else resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
   }
-  sky.position.copy(cam.position); T.update(cam); pin && pin.update(T0, cam.position);
+  sky.position.copy(cam.position); T.update(cam); pin && pin.update(T0, cam.position); for (const p of pins) p.update(T0, mode === 'ride' ? cam.position : { x: 1e6, z: 1e6 });
   if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400); moreCrowd.update(dt, T0, true); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt); updPuff(dt);
   for (const f of furniture.flakes) if (!f.got) { f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }

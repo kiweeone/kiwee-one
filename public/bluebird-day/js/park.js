@@ -149,7 +149,7 @@ export function makePark(T, world, scene) {
       const k = { x: a.x, z: a.z, ux: lux, uz: luz, len: 5.5, wid: .8, hgt: 1.05, name: 'Bluebird Park', label: 'Pipe (slide)', jib: true, bs: [] }; out.kickers.push(k); boosts(k, [9]); }
     T.rails = out.rails;
     // magic carpet: from the bottom of the park back up to the top, beside the lane
-    { const pts = []; for (let d = 214; d >= -20; d -= 6) { const q = lane(d, 12); pts.push([q.x, T.heightAt(q.x, q.z) + .18, q.z]); }
+    { const pts = []; for (let d = 198; d >= -20; d -= 6) { const q = lane(d, 11); pts.push([q.x, T.heightAt(q.x, q.z) + .18, q.z]); }
       const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
       const belt = new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: .8 }), rail = new THREE.MeshStandardMaterial({ color: '#e9eef5', roughness: .5 }), roof = new THREE.MeshStandardMaterial({ color: '#2f7bff', roughness: .35, transparent: true, opacity: .45, side: THREE.DoubleSide });
       for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.atan2(b[0] - a[0], b[2] - a[2]), pitch = Math.atan2(b[1] - a[1], l);

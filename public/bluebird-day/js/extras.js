@@ -19,6 +19,20 @@ export function makePeakPin(world, scene) {
   return { s, update(t, cam) { s.position.y = top[1] + 14 + Math.sin(t * 2) * 3; if (cam) s.visible = Math.hypot(cam.x - top[0], cam.z - top[2]) > 700 && cam.z < 1150; } };   // hidden once you're up there
 }
 
+// ---------- a push pin over a spot: big map pin with a label, sized in screen space, bobbing ----------
+export function makeSpotPin(scene, x, y, z, title, sub, col = '#e10600', near = 6, far = 600) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 300; const g = cv.getContext('2d');
+  g.fillStyle = col; g.beginPath(); g.arc(256, 70, 56, Math.PI, 0); g.quadraticCurveTo(312, 120, 256, 200); g.quadraticCurveTo(200, 120, 200, 70); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(256, 72, 22, 0, 7); g.fill();
+  g.fillStyle = '#1a1a1a'; g.fillRect(76, 214, 360, 80);
+  g.fillStyle = '#fff'; g.font = '900 40px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, 256, 244, 340);
+  if (sub) { g.fillStyle = '#C8F169'; g.font = '800 24px Inter, sans-serif'; g.fillText(sub, 256, 278, 340); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, fog: false, sizeAttenuation: false, transparent: true }));
+  s.center.set(.5, .02); s.scale.set(.15, .15 * 300 / 512, 1); s.renderOrder = 10; s.position.set(x, y + 4, z); scene.add(s);
+  return { s, update(t, cam) { s.position.y = y + 3.5 + Math.sin(t * 2.4) * .6; if (cam) { const d = Math.hypot(cam.x - x, cam.z - z); s.visible = d > near && d < far; } } };
+}
+
 // ---------- ski patrol: a rogue Red Cross snowmobile racing up to a fallen skier ----------
 function panelTex() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d');

@@ -304,7 +304,14 @@ function setMode(m) {
   if (m === 'title') { rider.root.visible = true; rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false; rider.S.mode = 'wave'; const w = waveSpot(); rider.setStart(T, w.p, w.h); }
 }
 setMode('title');
-$('go1').onclick = () => begin('yastrebets'); $('go2').onclick = () => begin('markudjik');
+// ---------- three initials for the shared top 10 ----------
+const nmIn = $('nm'), nameOk = () => /^[A-Z0-9]{3}$/.test(nmIn.value);
+try { nmIn.value = localStorage.getItem('bbd-name') || (HBD ? 'MAY' : ''); } catch (_) { nmIn.value = HBD ? 'MAY' : ''; }
+nmIn.addEventListener('input', () => { nmIn.value = nmIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3); $('who').classList.remove('bad'); if (nameOk()) { try { localStorage.setItem('bbd-name', nmIn.value); } catch (_) {} } });
+nmIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && nameOk()) { nmIn.blur(); begin('yastrebets'); } });
+nmIn.addEventListener('keyup', e => e.stopPropagation());
+const needName = () => { if (nameOk()) return true; const w = $('who'); w.classList.remove('bad'); void w.offsetWidth; w.classList.add('bad'); nmIn.focus(); toast('Type your three initials first', 1800); return false; };
+$('go1').onclick = () => needName() && begin('yastrebets'); $('go2').onclick = () => needName() && begin('markudjik');
 function togglePause(force) { paused = force ?? !paused; $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; $('tricks').style.display = 'none'; $('pause').classList.remove('reading', 'r-howto', 'r-tricks'); if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
 $('pauseBtn').onclick = () => togglePause(true); $('camBtn').onclick = () => toggleCam(); $('mResume').onclick = () => togglePause(false);
 function menuPanel(id) {   // one panel open at a time; while reading, the menu hides the rest and scrolls to the panel's button
@@ -339,8 +346,20 @@ function finishRun(skip = false) {
   trees.update(x, z, true);   // the forest streams in around the rider; after a jump to the café, load it here at once
   rider.root.position.set(x, T.heightAt(x, z), z); rider.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-COC.face.z, COC.face.x)); rider.tilt.rotation.set(0, 0, 0); rider.tilt.position.set(0, 0, 0);
   $('cstats').innerHTML = `<div><b>${fmt(runT)}</b><span>time</span></div><div><b>${Math.round(topSpeed * 3.6)}</b><span>top km/h</span></div><div><b>${flakes}</b><span>flakes</span></div><div><b>${bigAir.toFixed(1)}s</b><span>big air</span></div><div><b>${Math.round(trickPts)}</b><span>trick pts</span></div>` + `<div class="best">Best time today: ${best ? fmt(best) : "–"}${bestTrick ? ' · best trick: ' + bestTrick.s : ''}${bestCombo ? ` · best combo ×${bestCombo.n} (${bestCombo.p.toLocaleString('en-US')})` : ''}</div>`;
+  $('lb').innerHTML = '';
+  if (!skip && started && nameOk()) { const score = Math.round(trickPts) + flakes * 25, me = nmIn.value;
+    $('lb').innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">Posting your run…</div>`;
+    rpc('bbd_submit', { p_name: me, p_route: route || 'yastrebets', p_score: score, p_time: +runT.toFixed(1) }).then(r => showBoard(r, me, score)); }
   setTimeout(() => $('cocoa').classList.add('on'), 1200);
   blip(523, .3, 'triangle', .15); setTimeout(() => blip(659, .3, 'triangle', .15), 160); setTimeout(() => blip(784, .5, 'triangle', .15), 320);
+}
+const RLAB = { yastrebets: 'Yastrebets', markudjik: 'Markudjik', musala: 'Musala', park: 'Park' };
+function showBoard(r, me, score) {
+  const el = $('lb'); if (!r || !r.top) { el.innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">The scoreboard is offline right now. Your run still counts here.</div>`; return; }
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rows = r.top.map((t, i) => `<li class="${t.name === me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(t.name)}</b><i>${esc(RLAB[t.route] || t.route)}</i><em>${(+t.score).toLocaleString('en-US')}</em></li>`).join('');
+  const mine = r.top.some(t => t.name === me) ? '' : `<li class="me"><span>${r.place}</span><b>${esc(me)}</b><i>your best</i><em>${(+r.best).toLocaleString('en-US')}</em></li>`;
+  el.innerHTML = `<div class="h">Top 10 · everyone <span>${esc(me)} · this run ${score.toLocaleString('en-US')} · best ${(+r.best).toLocaleString('en-US')} · #${r.place}</span></div><ol>${rows}</ol>${mine ? `<ol style="margin-top:6px">${mine}</ol>` : ''}`;
 }
 $('up1').onclick = () => rideUp('yastrebets'); $('up2').onclick = () => rideUp('markudjik');
 let gFromMid = false;

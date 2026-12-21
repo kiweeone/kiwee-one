@@ -125,7 +125,7 @@ body[data-mode=hike] #hike{display:block}
 #tricks table{border-collapse:collapse;width:100%;margin:6px 0 12px}#tricks td{padding:5px 8px;border-bottom:1px solid #0001;vertical-align:top}#tricks td:last-child{text-align:right;font-weight:900;white-space:nowrap}
 #tricks h3,#howto h3{margin:0 0 8px;font:900 22px var(--font);letter-spacing:-.02em}
 #howto ul{margin:0 0 12px;padding-left:18px}
-#cocoa{justify-content:flex-end;background:linear-gradient(180deg,rgba(26,26,26,0) 50%,rgba(26,26,26,.3))}
+#cocoa>.wrap{margin-top:auto}#cocoa{justify-content:flex-start;background:linear-gradient(180deg,rgba(26,26,26,0) 50%,rgba(26,26,26,.3))}
 .cardhead{background:var(--gold);padding:clamp(16px,2.6vw,26px) clamp(18px,4vw,48px)}
 .cardhead h2{margin:0;font:900 clamp(32px,5vw,54px)/1 var(--font);letter-spacing:-.04em}
 #drinks{display:flex;gap:6px;align-items:center;background:var(--gold);padding:0 clamp(18px,4vw,48px) 14px;flex-wrap:wrap}
@@ -136,6 +136,17 @@ body[data-mode=hike] #hike{display:block}
 @media (orientation:portrait) and (max-width:700px){.cardhead{padding:12px 18px 10px}.cardhead h2{font-size:30px}#drinks{padding:0 18px 10px}#drinks button{font-size:19px;padding:5px 8px;min-width:46px}
   #cstats{grid-template-columns:repeat(5,1fr)!important}#cstats div{padding:8px 6px}#cstats div:nth-child(5){border-right:0}#cstats b{font-size:17px}#cstats span{font-size:8px;letter-spacing:1px}#cstats .best{padding:7px 8px;font-size:12px}#cocoa .band{padding-top:12px;padding-bottom:12px;font-size:20px}}
 #cstats{display:grid;grid-template-columns:repeat(5,1fr);background:var(--snow)}
+#who{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--snow);padding:10px clamp(16px,3vw,28px)}
+#who label{font:900 16px var(--font);text-transform:uppercase;letter-spacing:.04em}#who small{display:block;font:700 11px var(--font);text-transform:none;letter-spacing:0;opacity:.6}
+#nm{width:6.2ch;font:900 30px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;text-transform:uppercase;padding:6px 0 6px .3em;border:3px solid #1a1a1a;border-radius:8px;background:#fff;color:#1a1a1a;text-align:left}
+#nm:focus{outline:3px solid #3447e8;outline-offset:2px}#who.bad #nm{border-color:#e10600;animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#lb{background:#1a1a1a;color:#fff;padding:12px clamp(14px,2.4vw,24px)}#lb:empty{display:none}
+#lb .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font:900 14px var(--font);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}#lb .h span{color:#C8F169;text-transform:none;letter-spacing:0}
+#lb ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(5,auto);gap:2px 18px}
+#lb li{display:grid;grid-template-columns:1.6em 3.4ch minmax(0,1fr) auto;gap:8px;align-items:baseline;font:700 14px/1.6 var(--font)}#lb li b{font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em}#lb li i{font-style:normal;opacity:.55;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lb li em{font-style:normal;font-weight:900}
+#lb li.me{color:#C8F169}#lb .wait{opacity:.6;font:700 13px var(--font)}
+@media(max-width:560px){#lb ol{grid-template-columns:minmax(0,1fr);grid-auto-flow:row;grid-template-rows:none}#lb li{font-size:13px;line-height:1.45}}
 #cstats div{padding:14px clamp(10px,2vw,24px);border-right:1px solid #e5e5e5}
 #cstats b{display:block;font:900 clamp(20px,2.6vw,30px)/1.1 var(--font);letter-spacing:-.03em}
 #cstats span{font:700 10px var(--font);text-transform:uppercase;letter-spacing:2px;opacity:.65}
@@ -186,6 +197,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 <div id="title" class="overlay">
   <div class="head"><div class="label" id="eyebrow">Borovets · Rila Mountain</div><h1 class="mega">Bluebird<br>Day</h1></div>
   <div class="bands">
+    <div id="who"><label for="nm">Your initials <small>for the top 10</small></label><input id="nm" maxlength="3" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="AAA" aria-label="Your three initials"></div>
     <button class="band b-lime" id="go1"><span>Yastrebets runs<small>Haramiya → Popangelov, Yastrebets 1 &amp; 3, Fonfon · the fast reds</small></span><span class="arr">→</span></button>
     <button class="band b-green" id="go2"><span>Markudjik → Musala pathway<small>The high bowl, then the long forest cruise to the village</small></span><span class="arr">→</span></button>
   </div>
@@ -237,6 +249,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
   <div id="drinks"><button id="dMore" aria-label="Something else to drink">＋<small>something else?</small></button><span id="dList">
     <button data-d="cocoa" class="on">☕<small>cocoa</small></button><button data-d="beer">🍺<small>beer</small></button><button data-d="tea">🍵<small>tea</small></button><button data-d="grog">🍷<small>grog</small></button><button data-d="flask">🥃<small>flask</small></button></span></div>
   <div id="cstats"></div>
+  <div id="lb"></div>
   <div class="bands">
     <button class="band b-lime" id="up1">Up again · Yastrebets<span class="arr">🚠</span></button>
     <button class="band b-green" id="up2">Up again · Markudjik<span class="arr">🚠</span></button>

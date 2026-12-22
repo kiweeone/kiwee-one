@@ -257,9 +257,11 @@ export async function makeRider(base, scene) {
       S.h += (clamp(carveW, -2.3, 2.3) + pivot) * dt;
       // braking: swing the board across the fall line on the heel edge
       S.brake += ((input.brake ? 1 : 0) - S.brake) * Math.min(1, dt * 6);
-      if (S.brake > .05 && speed > .5) {   // heelside skid: swing the nose to the toe side of travel
-        const vh = Math.atan2(S.vel.x, S.vel.z) + Math.PI / 2; let d = vh - S.h; d = Math.atan2(Math.sin(d), Math.cos(d));
-        S.h += d * Math.min(1, dt * 5 * S.brake); S.edge += (-.45 - S.edge) * Math.min(1, dt * 6 * S.brake);
+      // each press takes the other edge: heel side (facing down the hill), then toe side (facing up it)
+      if (input.brake && !S.brk) { S.brk = true; S.bside = -(S.bside || 1); } else if (!input.brake) S.brk = false;
+      if (S.brake > .05 && speed > .5) { const v0 = Math.atan2(S.vel.x, S.vel.z);
+        if (input.brake) { let d = v0 + Math.PI / 2 * S.bside - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); S.h += d * Math.min(1, dt * 5 * S.brake); S.edge += (.5 * S.bside - S.edge) * Math.min(1, dt * 8 * S.brake); }
+        else { let d = v0 - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > Math.PI * .75) d -= Math.sign(d) * Math.PI; S.h += d * Math.min(1, dt * 8); }   // let go: the board swings back down the line
       }
       fwd.set(Math.sin(S.h), 0, Math.cos(S.h));
       // gravity along the surface
@@ -285,10 +287,13 @@ export async function makeRider(base, scene) {
         S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, S.boost > 0 ? 38 : pow > .5 ? 28 : 36)));
       }
       // push: strap out, kick along like on a skateboard, let go and she straps back in
-      if (input.push && !S.pm && speed < 7.2 && !input.brake && S.mode === 'ride' && !S.onRoof) { S.pm = 'un'; S.pt = 0; S.pu = 0; S.pk = S.switch; }
-      if (S.pm) { S.pt += dt; const quit = !input.push || input.brake || speed > 8.6;
+      if (input.push && !S.pm && speed < 7.2 && !input.brake && S.mode === 'ride' && !S.onRoof) { S.pm = 'un'; S.pt = 0; S.pu = 0; S.pk = S.switch && speed > 3; }
+      if (S.pm) {   // uphill: the free foot holds her, every kick climbs a little; the steeper it is, the slower
+        const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1), up = Math.max(0, -gS.dot(f)), grade = up / G; S.pg = grade;
+        if (grade > .01 && grade < .42) { const cap = Math.max(1.5, 7.5 - grade * 24); if (speed > cap) S.vel.multiplyScalar(1 - dt * 1.6); S.vel.addScaledVector(f, up * dt); const a = S.vel.dot(f); if (a < 0) S.vel.addScaledVector(f, -a * Math.min(1, dt * 14)); }
+        S.pt += dt; const quit = !input.push || input.brake || speed > 8.6;
         if (S.pm === 'un' && S.pt > PUSH.un) { S.pm = 'go'; S.pt = 0; S.pu = 0; S.events.push('unstrap'); }
-        else if (S.pm === 'go') { const u0 = S.pu; S.pu += dt / PUSH.go; const st = stride(S.pu); if (st.on && speed < 8.4) { const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1); S.vel.addScaledVector(f, 5.6 * Math.sin(st.k * Math.PI) * dt); } if (stride(u0).on !== st.on && st.on) S.events.push('kick');
+        else if (S.pm === 'go') { const u0 = S.pu; S.pu += dt / PUSH.go; const st = stride(S.pu); if (st.on && speed < Math.max(1.9, 8.4 - S.pg * 26)) { const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1); S.vel.addScaledVector(f, 5.6 * Math.max(.35, 1 - S.pg * 1.9) * Math.sin(st.k * Math.PI) * dt); } if (stride(u0).on !== st.on && st.on) S.events.push('kick');
           if (S.pu >= 1) { if (quit) { S.pu = 0; S.pm = 'in'; S.pt = 0; } else S.pu -= 1; } }
         else if (S.pm === 'in' && S.pt > PUSH.in) { S.pm = null; S.events.push('strap'); } }
       if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < -1.2) fp2.negate(); S.vel.addScaledVector(fp2, (S.pm ? .5 : speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;

@@ -140,18 +140,10 @@ let keyFlip = 0;   // ↓/↑ pressed while airborne (held from before take-off 
 addEventListener('keydown', e => { if (e.repeat || !rider.S.air || keys.Space) return; if (e.code === 'ArrowDown' || e.code === 'KeyS') keyFlip = 1; else if (e.code === 'ArrowUp' || e.code === 'KeyW') keyFlip = -1; });
 addEventListener('keyup', e => { if ((keyFlip === 1 && (e.code === 'ArrowDown' || e.code === 'KeyS')) || (keyFlip === -1 && (e.code === 'ArrowUp' || e.code === 'KeyW'))) keyFlip = 0; });
 hold($('bGrab'), v => { if (v && !bGrab) { touchGrab = GRABS[grabIdx][0]; grabIdx = (grabIdx + 1) % GRABS.length; } else if (!v && bGrab) grabLabel(); bGrab = v; });
-// pump forward (tap W / ↑ again and again, or the PUSH pad) to skate along when it gets flat or you stall
-let lastPush = 0;
-function pump() {
-  if (mode !== 'ride' || paused || view.on || photoOpen) return; const S = rider.S, sp = Math.hypot(S.vel.x, S.vel.z), now = performance.now();
-  if (S.air || S.wipe > 0 || now - lastPush < 140 || sp > 30 / 3.6) return; lastPush = now;
-  const v = sp > .5 ? new THREE.Vector3(S.vel.x, 0, S.vel.z).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h));
-  S.vel.addScaledVector(v, Math.min(1.1, 30 / 3.6 - sp)); S.pushT = .28; blip(300 + sp * 20, .05, 'triangle', .05);
-  const b = $('bPush'); b.classList.add('hot'); setTimeout(() => b.classList.remove('hot'), 90);
-}
-addEventListener('keydown', e => { if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat) pump(); });
+// push along: hold W / ↑ or the PUSH pad. She takes the back foot out, kicks like on a skateboard, and straps in again when you let go
+let bPush = false, pushTap = 0; hold($('bPush'), v => { bPush = v; if (v) pushTap = performance.now(); $('bPush').classList.toggle('hot', v); });
+addEventListener('keydown', e => { if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat) pushTap = performance.now(); });
 addEventListener('keydown', e => { if (e.code !== 'KeyM' || e.repeat) return; if (mode === 'hike') arriveSummit(); else if (mode === 'ride' && !paused && !photoOpen) { if (hikeShown) startHike(); else toast('⛰ Ride the Markudjik 3 J-bar to the top, then M to hike up Musala', 2400); } });
-$('bPush').addEventListener('pointerdown', e => { e.preventDefault(); pump(); });
 function readInput(dt) {
   let s = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
   if (drag) s += clamp(-(drag.x - drag.x0) / 80);
@@ -160,6 +152,7 @@ function readInput(dt) {
   input.steer = clamp(s);
   input.brake = !!(keys.ArrowDown || keys.KeyS || bBrake);
   input.tuck = !!(keys.ArrowUp || keys.KeyW);
+  input.push = !!(keys.ArrowUp || keys.KeyW || bPush) || performance.now() - pushTap < 260; if (rider.S.pm) input.tuck = false;
   const charging = !!(keys.Space || bJump);
   input.grab = (charging || bGrab) && rider.S.air;
   const dy = drag && drag.y != null ? drag.y - drag.y0 : 0;
@@ -634,6 +627,9 @@ function frame() {
     while (S.events.length) {
       const e = S.events.shift();
       if (e === 'pop') { thump(.25); }
+      else if (e === 'unstrap') { blip(1900, .03, 'square', .04); setTimeout(() => blip(1300, .03, 'square', .03), 70); }
+      else if (e === 'strap') { blip(1300, .03, 'square', .04); setTimeout(() => blip(2100, .04, 'square', .05), 80); }
+      else if (e === 'kick') { thump(.12); puff(S.pos.clone().add(new THREE.Vector3(Math.cos(S.h), 0, -Math.sin(S.h)).multiplyScalar(.25)), new THREE.Vector3(-S.vel.x * .2, .5, -S.vel.z * .2), 5, .5, .5, .4); }
       else if (e === 'bush') { thump(.3); puff(S.pos, new THREE.Vector3(S.vel.x * .15, 2.2, S.vel.z * .15), 70, 3, 1.4); }
       else if (e === 'wall') { wallHit = true; }
       else if (e === 'railOn') { thump(.18); blip(988, .08, 'square', .06); }

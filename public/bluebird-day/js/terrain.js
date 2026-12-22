@@ -17,6 +17,10 @@ export async function loadTerrain(base, world) {
     return o; }
   for (let i = 0; i < q.length; i++) H[i] = q[i] * G.yq;
   H = up(H, G0.cols, G0.rows);
+  // level ground at the chairlift and gondola stations, so nothing drags through the snow on the way in or out
+  for (const [k, l] of Object.entries(world.lifts)) { if (!/^(gondola|yastrebets_express|markudjik_2)$/.test(k)) continue; const at = (x, z) => { const fj = (x - G.x0) / G.step, fi = (z - G.z0) / G.step, j = fj | 0, i = fi | 0, u = fj - j, v = fi - i, q = i * G.cols + j; return (H[q] * (1 - u) + H[q + 1] * u) * (1 - v) + (H[q + G.cols] * (1 - u) + H[q + G.cols + 1] * u) * v; };
+    for (const [e, n] of [[0, 1], [l.path.length - 1, l.path.length - 2]]) { const E = l.path[e], N = l.path[n], L = Math.hypot(N[0] - E[0], N[2] - E[2]), ux = (N[0] - E[0]) / L, uz = (N[2] - E[2]) / L, y0 = at(E[0], E[2]), far = Math.min(34, L * .6), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, c0 = Math.floor((E[0] - G.x0) / G.step), r0 = Math.floor((E[2] - G.z0) / G.step);
+      for (let i = r0 - 18; i <= r0 + 18; i++) for (let j = c0 - 18; j <= c0 + 18; j++) { if (i < 0 || j < 0 || i >= G.rows || j >= G.cols) continue; const x = G.x0 + j * G.step - E[0], z = G.z0 + i * G.step - E[2], s = x * ux + z * uz, t = Math.abs(x * uz - z * ux), w = sm(-6, 0, s) * (1 - sm(far, far + 22, s)) * (1 - sm(8, 20, t)), q = i * G.cols + j; { const yt = y0 - 1.3 * sm(1, 9, s); if (w > 0 && H[q] > yt) H[q] += (yt - H[q]) * w; } } } }
   const cv = document.createElement('canvas'); cv.width = G0.cols; cv.height = G0.rows;
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
   const px = cx.getImageData(0, 0, G0.cols, G0.rows).data;
@@ -24,6 +28,11 @@ export async function loadTerrain(base, world) {
   const mpx = new Uint8Array(G.cols * G.rows * 4), C0 = G0.cols;
   for (let i = 0; i < G.rows; i++) for (let j = 0; j < G.cols; j++) { const a = i >> 1, b = j >> 1, c = Math.min(G0.rows - 1, a + (i & 1)), d = Math.min(C0 - 1, b + (j & 1)), k = i * G.cols + j, p = (a * C0 + b) * 4, q1 = (a * C0 + d) * 4, r = (c * C0 + b) * 4, s = (c * C0 + d) * 4;
     groom[k] = (px[p] + px[q1] + px[r] + px[s]) >> 2; dens[k] = (px[p + 1] + px[q1 + 1] + px[r + 1] + px[s + 1]) >> 2; runId[k] = px[p + 2]; mpx[k * 4] = groom[k]; mpx[k * 4 + 1] = dens[k]; mpx[k * 4 + 2] = runId[k]; mpx[k * 4 + 3] = 255; }
+  { const N = G.cols * G.rows, U = new Float32Array(N).fill(9), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, near = new Uint8Array(N);
+    for (const r of world.runs) { if (r.id === 'musala_freeride') continue; for (let i = 0; i < r.pts.length - 1; i++) { const p = r.pts[i], q = r.pts[i + 1], dx = q[0] - p[0], dz = q[2] - p[2], L2 = dx * dx + dz * dz || 1e-6, mw = Math.max(p[3], q[3]), pad = mw * 1.6 + 26;
+        const j0 = Math.max(0, Math.floor((Math.min(p[0], q[0]) - pad - G.x0) / G.step)), j1 = Math.min(G.cols - 1, Math.ceil((Math.max(p[0], q[0]) + pad - G.x0) / G.step)), i0 = Math.max(0, Math.floor((Math.min(p[2], q[2]) - pad - G.z0) / G.step)), i1 = Math.min(G.rows - 1, Math.ceil((Math.max(p[2], q[2]) + pad - G.z0) / G.step));
+        for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) { const x = G.x0 + b * G.step, z = G.z0 + a * G.step, t = Math.min(1, Math.max(0, ((x - p[0]) * dx + (z - p[2]) * dz) / L2)), d = Math.hypot(x - p[0] - dx * t, z - p[2] - dz * t), w = p[3] + (q[3] - p[3]) * t, k = a * G.cols + b; near[k] = 1; const u = 1 + (d - w) / 6; if (u < U[k]) U[k] = u; } } }   // u = 1 at the edge, one unit = 6 m
+    for (let k = 0; k < N; k++) { const extra = runId[k] & 128; runId[k] &= 127; if (near[k] && !extra) groom[k] = Math.round(255 * (1 - ss(.55, 1.25, U[k]))); if (near[k]) dens[k] = Math.round(dens[k] * ss(1.05, 1.9, U[k])); mpx[k * 4] = groom[k]; mpx[k * 4 + 1] = dens[k]; mpx[k * 4 + 2] = runId[k]; } }
   const mapTex = new THREE.DataTexture(mpx, G.cols, G.rows); mapTex.generateMipmaps = true; mapTex.needsUpdate = true; mapTex.flipY = false; mapTex.colorSpace = THREE.NoColorSpace;
   mapTex.minFilter = THREE.LinearMipmapLinearFilter; mapTex.magFilter = THREE.LinearFilter; mapTex.anisotropy = 4;
 

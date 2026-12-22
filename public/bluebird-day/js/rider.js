@@ -291,7 +291,7 @@ export async function makeRider(base, scene) {
         else if (S.pm === 'go') { const u0 = S.pu; S.pu += dt / PUSH.go; const st = stride(S.pu); if (st.on && speed < 8.4) { const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1); S.vel.addScaledVector(f, 5.6 * Math.sin(st.k * Math.PI) * dt); } if (stride(u0).on !== st.on && st.on) S.events.push('kick');
           if (S.pu >= 1) { if (quit) { S.pu = 0; S.pm = 'in'; S.pt = 0; } else S.pu -= 1; } }
         else if (S.pm === 'in' && S.pt > PUSH.in) { S.pm = null; S.events.push('strap'); } }
-      if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < 0) fp2.negate(); S.vel.addScaledVector(fp2, (S.pm ? .5 : speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;
+      if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < -1.2) fp2.negate(); S.vel.addScaledVector(fp2, (S.pm ? .5 : speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;
       S.pos.addScaledVector(S.vel, dt);
       const h2 = gAt(S.pos.x, S.pos.z);
       if (S.pos.y > h2 + .06 && S.vel.y > -.5) { S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.onRoof = false; }

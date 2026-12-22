@@ -137,7 +137,7 @@ function towerGeo(h) {
   const leg = new THREE.CylinderGeometry(.35, .55, h, 8); leg.translate(0, h / 2, 0);
   const cross = new THREE.BoxGeometry(6.4, .45, .55); cross.translate(0, h, 0);
   const sheaveA = new THREE.BoxGeometry(1.6, .3, .3); sheaveA.translate(2.6, h + .1, 0); const sheaveB = sheaveA.clone(); sheaveB.translate(-5.2, 0, 0);
-  return mergeGeometries([colorGeo(leg, '#8c949c'), colorGeo(cross, '#7d858d'), colorGeo(sheaveA, '#3a3f45'), colorGeo(sheaveB, '#3a3f45')].map(g => g.index ? g.toNonIndexed() : g));
+  const mg = a => mergeGeometries(a.map(g => g.index ? g.toNonIndexed() : g)); return [mg([colorGeo(leg, '#8c949c')]), mg([colorGeo(cross, '#7d858d'), colorGeo(sheaveA, '#3a3f45'), colorGeo(sheaveB, '#3a3f45')])];   // mast (stretched to the height it needs) and head
 }
 function station(w, d, h, wall, roof) {
   const g = new THREE.Group();
@@ -321,7 +321,7 @@ function gondolaTop(T, p, yaw) {
   const rim = new THREE.Mesh(new THREE.TorusGeometry(2.6, .12, 8, 40), MT({ color: '#ffd23a', metalness: .3 })); rim.rotation.x = Math.PI / 2; bw.add(rim);
   for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(5.2, .08, .12), steel); sp.rotation.y = i * Math.PI / 6; bw.add(sp); }
   // portal tower outside the bay: two lattice legs, cross beam with sheaves, concrete counterweight
-  const PZ = 15, PY = toLocalY(0, PZ), top = 7.4;
+  const PZ = 26, PY = toLocalY(0, PZ), top = 9.6 + PY;
   for (const s of [-1, 1]) { for (const dz of [-1.1, 1.1]) { const leg = box(.22, top - PY + .4, .22, steel, s * 3.4, (top + PY) / 2, PZ + dz); leg.rotation.x = -dz * .06; }
     for (let y = PY + 1; y < top; y += 1.3) { const d = box(.08, .08, 2.6, steel, s * 3.4, y, PZ); d.rotation.x = .5 * (Math.round(y) % 2 ? 1 : -1); } }
   box(8, .45, .6, steel, 0, top + .2, PZ); box(8, .08, 1.6, steel, 0, top + 1.1, PZ);
@@ -514,31 +514,34 @@ export function makeLifts(T, world, scene) {
     const tall = k === 'gondola' ? 12 : vehicles ? 9.5 : 6.5, R = k === 'gondola' ? 2.6 : 2.2;
     const bwH = k === 'gondola' ? 5.6 : 4.5;      // bullwheel height above the station ground
     // tower positions along the line (every ~110 m gondola / 70 m chairs)
-    const pts = [path[0].clone()];
-    for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], n = Math.max(1, Math.round(a.distanceTo(b) / (k === 'gondola' ? 110 : 70))); for (let s = 1; s <= n; s++) pts.push(a.clone().lerp(b, s / n)); }
+    const real = path.length > 6, pts = [path[0].clone()];   // surveyed lines: every point is a real tower (checked against satellite), so none are invented in between
+    if (real) for (let i = 1; i < path.length; i++) { if (k === 'gondola' && i === path.length - 1) pts.push(path[i].clone().addScaledVector(path[i].clone().sub(path[i - 1]).normalize(), -26)); pts.push(path[i].clone()); }   /* the portal tower just outside the top station (drawn with the station) */
+    else for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], n = Math.max(1, Math.round(a.distanceTo(b) / (k === 'gondola' ? 110 : 70))); for (let s = 1; s <= n; s++) pts.push(a.clone().lerp(b, s / n)); }
     for (const p of pts) p.y = T.heightAt(p.x, p.z);
     const midN = world.nodes.gondola_mid, isMid = p => k === 'gondola' && Math.hypot(p.x - midN[0], p.z - midN[2]) < 30;
-    const top = pts.map((p, i) => new THREE.Vector3(p.x, p.y + (i === 0 || i === pts.length - 1 || isMid(p) ? bwH : tall), p.z));
+    const top = pts.map((p, i) => new THREE.Vector3(p.x, p.y + (i === 0 || i === pts.length - 1 || isMid(p) ? bwH : k === 'gondola' && i === pts.length - 2 ? 10.1 : tall), p.z));
     // add towers where the ground bulges between supports (rounded summits), so cabins / chairs never touch the snow
     if (!drag) {
-      const need = 3.3 + (k === 'gondola' ? 1.5 : 1.1), sagF = (a, b, t) => -Math.sin(t * Math.PI) * a.distanceTo(b) * .011;
-      for (let it = 0; it < 40; it++) {
+      const need = 3.3 + (k === 'gondola' ? 2.6 : 1.6), sagF = (a, b, t) => -Math.sin(t * Math.PI) * a.distanceTo(b) * .011;
+      for (let it = 0; it < (real ? 160 : 40); it++) {
         let worst = null;
-        for (let i = 0; i < top.length - 1; i++) { if (k !== 'gondola' && (i === 0 || i === top.length - 2)) continue; for (let s = 1; s < 12; s++) {
-          const t = s / 12, q = top[i].clone().lerp(top[i + 1], t); q.y += sagF(top[i], top[i + 1], t);
+        for (let i = 0; i < top.length - 1; i++) { const endA = i === 0, endB = i === top.length - 2; for (let s = 1; s < 24; s++) {
+          const t = s / 24, dE = Math.min(endA ? t : 9, endB ? 1 - t : 9) * pts[i].distanceTo(pts[i + 1]); if (dE < 16) continue;   /* the last metres belong to the station platform */
+          const q = top[i].clone().lerp(top[i + 1], t); q.y += sagF(top[i], top[i + 1], t);
           for (const off of [R, -R]) { const x = q.x + side.x * off, z = q.z + side.z * off, def = T.heightAt(x, z) + need - q.y; if (def > .05 && (!worst || def > worst.def)) worst = { def, i, t }; }
         } }
         if (!worst) break;
+        if (real) { const { i, t, def } = worst, fx = n => n > 0 && n < top.length - 1 && !(k === 'gondola' && n === top.length - 2) ? 1 : 0, a = fx(i), b = fx(i + 1), s = (a ? (1 - t) ** 2 : 0) + (b ? t * t : 0); if (a) top[i].y += def * (1 - t) / Math.max(.08, s) * 1.03; if (b) top[i + 1].y += def * t / Math.max(.08, s) * 1.03; if (!a && !b) break; continue; }   // taller towers, not more of them
         const { i, t } = worst, p = pts[i].clone().lerp(pts[i + 1], t); p.y = T.heightAt(p.x, p.z);
         const lo = Math.max(T.heightAt(p.x + side.x * R, p.z + side.z * R), T.heightAt(p.x - side.x * R, p.z - side.z * R), p.y);
         pts.splice(i + 1, 0, p); top.splice(i + 1, 0, new THREE.Vector3(p.x, Math.max(p.y + Math.min(tall, 7.5), lo + need + 1.2), p.z));
       }
     }
     if (k !== 'markudjik_carpet') {
-      const im = new THREE.InstancedMesh(towerGeo(tall), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35 }), pts.length);
+      const [gM, gH] = towerGeo(tall), tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35 }), im = new THREE.InstancedMesh(gM, tm, pts.length), ih = new THREE.InstancedMesh(gH, tm, pts.length), up1 = new THREE.Vector3();
       let c = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), side);
-      for (let i = 1; i < pts.length - 1; i++) if (!isMid(pts[i])) { const sy = (top[i].y - pts[i].y) / tall; im.setMatrixAt(c++, m4.compose(pts[i], q, drag ? new THREE.Vector3(.55, sy, .55) : new THREE.Vector3(1, sy, 1))); }
-      im.count = c; im.castShadow = true; scene.add(im);
+      for (let i = 1; i < pts.length - 1; i++) if (!isMid(pts[i]) && !(k === 'gondola' && i === pts.length - 2)) { const sy = (top[i].y - pts[i].y) / tall; const f = drag ? .55 : 1; ih.setMatrixAt(c, m4.compose(up1.copy(pts[i]).setY(top[i].y - tall), q, new THREE.Vector3(f, 1, f))); im.setMatrixAt(c++, m4.compose(up1.copy(pts[i]).setY(pts[i].y - .8), q, new THREE.Vector3(f, sy + .8 / tall, f))); }
+      for (const o of [im, ih]) { o.count = c; o.castShadow = true; o.frustumCulled = false; scene.add(o); }
     }
     // terminals at both ends (open bay toward the line) + pass-through mid station
     const terms = [];
@@ -666,7 +669,7 @@ export function makeBuildings(T, world, scene) {
   const roadDir = 1.154;   // long sides along the road (gondola top → north-west)
   const placedB = [];
   const clearOf = (x, z, rad) => { for (let it = 0; it < 40; it++) { let worst = null, wd = 0;
-      for (const r of world.runs) { const lim = (r.w >= 14 ? r.w * .5 : r.w) + rad * .55; /* wide pistes: keep off the groomed core only */ for (const q of r.pts) { const d = Math.hypot(q[0] - x, q[2] - z); if (d < lim && lim - d > wd) { wd = lim - d; worst = [q[0], q[2], d]; } } }
+      for (const r of world.runs) { for (const q of r.pts) { const lim = q[3] + rad * .55, d = Math.hypot(q[0] - x, q[2] - z); if (d < lim && lim - d > wd) { wd = lim - d; worst = [q[0], q[2], d]; } } }
       for (const b of placedB) { const lim = b.r + rad * .8, d = Math.hypot(b.x - x, b.z - z); if (d < lim && lim - d > wd) { wd = lim - d; worst = [b.x, b.z, d]; } }
       if (!worst) break; const [qx, qz, d] = worst; x += (x - qx) / (d || 1) * (wd + .3); z += (z - qz) / (d || 1) * (wd + .3); }
     placedB.push({ x, z, r: rad * .8 }); return [x, z]; };
@@ -678,7 +681,7 @@ export function makeBuildings(T, world, scene) {
   out.hut = putAt(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ', roof: '#b0412c' }), 37.2, 88, 9, roadDir2);
   out.cafe = put(chalet(13, 10, 7, '#8a5a34', false, { sign: 'HOT COCOA ☕', shutter: '#8a2b1f' }), n.cocoa_spot[0] + 19, n.cocoa_spot[2] - 13, -.5);
   // Finish Line guest house: small chalet at the end of Popangelov, where the forest path starts towards the Express
-  { const pp = world.runs.find(r => r.id === 'popangelov_path'), fx = 542, fz = -3483.8;   // on the right as you come down Popangelov, just below the path
+  { const pp = world.runs.find(r => r.id === 'popangelov_path'), fx = 520, fz = -3457;   // on the right as you come down Popangelov, just below the path
     let a = [fx, 0, fz + 10], bd = 1e9; if (pp) for (const q of pp.pts) { const d = (q[0] - fx) ** 2 + (q[2] - fz) ** 2; if (d < bd) { bd = d; a = q; } }
     out.finishLine = put(chalet(7, 6, 5.2, '#7a4a28', false, { sign: 'FINISH LINE', shutter: '#2f5d3a' }), fx, fz, Math.atan2(a[0] - fx, a[2] - fz)); }
   out.spin = [];
@@ -692,8 +695,8 @@ export function makeBuildings(T, world, scene) {
   out.chanovete = spot(90.6, -3729.6, -4, 2, chalet(12, 9, 6.5, '#6b4a30', true, { sign: 'CHANOVETE', shutter: '#8a2b1f' }), .6);
   out.rent = spot(n.finish_gondola_base[0] - 26, n.finish_gondola_base[2] + 18, -3, 3, chalet(9, 7, 5.5, '#3f6fa8', false, { sign: 'SKI RENT · SHOP', shutter: '#1a1a1a' }), 2.6);
   const eb = n.express_base, E = world.lifts.yastrebets_express.path, ed = [E[1][0] - E[0][0], E[1][2] - E[0][2]], el = Math.hypot(ed[0], ed[1]), ex = [ed[0] / el, ed[1] / el];   // up-line direction at the express base
-  out.hotelY = spot(248, -3490, -4, 0, chalet(34, 13, 11, '#efe6d6', true, { sign: 'ХОТЕЛ ЯСТРЕБЕЦ · HOTEL YASTREBETS', roof: '#b0412c', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI);
-  out.hotelY2 = put(chalet(22, 11, 9, '#e8dcc8', true, { roof: '#a8432e', shutter: '#5a3a24' }), 180, -3482, Math.PI / 2 - .25);   // annex just above the road, by the tunnel under Yastrebets 3
+  out.hotelY = spot(256, -3530, -4, 0, chalet(34, 13, 11, '#efe6d6', true, { sign: 'ХОТЕЛ ЯСТРЕБЕЦ · HOTEL YASTREBETS', roof: '#b0412c', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI);
+  out.hotelY2 = put(chalet(22, 11, 9, '#e8dcc8', true, { roof: '#a8432e', shutter: '#5a3a24' }), 246, -3466, Math.PI / 2 - .5);   // annex just above the road, by the tunnel under Yastrebets 3
   const sd = [ex[1], -ex[0]], at = (al, sl) => [eb[0] + ex[0] * al + sd[0] * sl, eb[2] + ex[1] * al + sd[1] * sl];   // sd: the side away from the queue
   out.ticketsY = put(woodKiosk(), ...at(-3, 13.5), Math.atan2(-sd[0], -sd[1]));
   { const bb = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 768; cv.height = 384; const c = cv.getContext('2d'); const gr = c.createLinearGradient(0, 0, 0, 384); gr.addColorStop(0, '#2457b8'); gr.addColorStop(1, '#8fb8ea'); c.fillStyle = gr; c.fillRect(0, 0, 768, 384);
@@ -703,7 +706,7 @@ export function makeBuildings(T, world, scene) {
     const back = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3, .1), MT({ color: '#3a3f46' })); back.position.set(0, 2.9, -.07); back.castShadow = true; bb.add(back);
     for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.6, .12), MT({ color: '#3a3f46' })); leg.position.set(s * 2.4, .8, -.07); bb.add(leg); }
     out.expressBillboard = put(bb, ...at(-13, 11), Math.atan2(-sd[0] - ex[0] * .8, -sd[1] - ex[1] * .8)); }
-  { const [a, c] = off(410, -3476, 0, 4); scene.add(frozenPond(T, a, c, 30, 23, .3)); }
+  { const [a, c] = [421, -3452]; scene.add(frozenPond(T, a, c, 34, 25, .5)); }
   // Yastrebets Express top (2,049 m): rescue post, webcam + weather station
   { const t = E[E.length - 1]; out.rescueY = spot(t[0] + 16, t[2] - 10, 3, -2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), Math.atan2(ex[0], ex[1]) + Math.PI);
     const wm = weatherMast(out.spin); const [a, c] = off(t[0] + 24, t[2] - 4, 3, 0); wm.position.set(a, T.heightAt(a, c), c); scene.add(wm); }
@@ -749,19 +752,19 @@ export function makePisteStuff(T, world, scene) {
   // no poles inside another run's piste (where runs merge), and never two poles closer than ~14 m
   const placed = new Map(), cellK = (x, z) => ((x / 14) | 0) + ',' + ((z / 14) | 0);
   const markerOk = (r, x, z) => {
-    for (const o of world.runs) { if (o === r || o.free || (o.link && o.w < 14)) continue; const lim = (o.w * 1.08) ** 2; for (let i = 0; i < o.pts.length; i += 2) { const q = o.pts[i]; if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < lim) return false; } }
+    for (const o of world.runs) { if (o === r || o.free || o.minor) continue; for (let i = 0; i < o.pts.length; i += 2) { const q = o.pts[i], lim = (q[3] * 1.05) ** 2; if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < lim) return false; } }
     for (const rd of world.roads || []) for (const pc of rd.pieces) for (const q of pc) if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < 64) return false;   // keep the road clear
     const ci = (x / 14) | 0, cj = (z / 14) | 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of placed.get((ci + a) + ',' + (cj + b)) || []) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 14 * 14) return false;
     const k = cellK(x, z); (placed.get(k) || placed.set(k, []).get(k)).push([x, z]); return true;
   };
   for (const r of world.runs) {
-    if (r.free || (r.link && r.w < 14)) continue;   // the Musala freeride is unmarked
+    if (r.free || r.minor) continue;   // the Musala freeride is unmarked
     const pts = r.pts; let acc = 0;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[2] - a[2]); acc += d; if (acc < 26) continue; acc = 0;
       const nx = -(b[2] - a[2]) / d, nz = (b[0] - a[0]) / d;
-      for (const s of [-1, 1]) { const x = b[0] + nx * s * (r.w * 1.02 + 1.5), z = b[2] + nz * s * (r.w * 1.02 + 1.5); if (!markerOk(r, x, z)) continue; const v = new THREE.Vector3(x, T.heightAt(x, z) - .15, z); v.ry = Math.atan2(b[0] - a[0], b[2] - a[2]); (byColor[r.color] ||= []).push(v); }
+      for (const s of [-1, 1]) { const x = b[0] + nx * s * (b[3] + 1.2), z = b[2] + nz * s * (b[3] + 1.2); if (!markerOk(r, x, z)) continue; const v = new THREE.Vector3(x, T.heightAt(x, z) - .15, z); v.ry = Math.atan2(b[0] - a[0], b[2] - a[2]); (byColor[r.color] ||= []).push(v); }
     }
   }
   for (const [c, list] of Object.entries(byColor)) {
@@ -774,7 +777,7 @@ export function makePisteStuff(T, world, scene) {
   for (const r of world.runs) {
     if (!r.name || r.free || r.id.includes('_1') && r.key !== 'yastrebets_1' && r.key !== 'markudjik_1') continue;
     const p = r.pts[Math.min(3, r.pts.length - 1)], a = r.pts[0], b = r.pts[Math.min(6, r.pts.length - 1)];
-    const nx = -(b[2] - a[2]), nz = b[0] - a[0], L = Math.hypot(nx, nz) || 1, x = p[0] + nx / L * (r.w + 4), z = p[2] + nz / L * (r.w + 4);
+    const nx = -(b[2] - a[2]), nz = b[0] - a[0], L = Math.hypot(nx, nz) || 1, x = p[0] + nx / L * (p[3] + 4), z = p[2] + nz / L * (p[3] + 4);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const g = cv.getContext('2d');
     g.fillStyle = '#5b3b22'; g.fillRect(0, 0, 512, 160); g.fillStyle = '#f5ecd8'; g.fillRect(8, 8, 496, 144);
     g.fillStyle = RUNCOL[r.color]; g.beginPath(); g.arc(80, 80, 48, 0, 7); g.fill();
@@ -805,9 +808,9 @@ export function makePisteStuff(T, world, scene) {
   const flakeTex = crispFlake('#eaff00', '#fbffc4');   // neon yellow, dark rim: pops on bright snow
   const flakes = []; const R = rnd(5); const fmat = new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false, toneMapped: false });
   for (const r of world.runs) {
-    if (r.link && r.w < 14) continue; const every = r.key === 'musala_pathway' ? 46 : 36;
+    if (r.minor) continue; const every = r.key === 'musala_pathway' ? 46 : 36;
     for (let i = 8; i < r.pts.length - 4; i += every) {
-      const a = r.pts[i - 1], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), o = (R() - .5) * r.w * 1.1;
+      const a = r.pts[i - 1], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), o = (R() - .5) * r.pts[i][3] * 1.1;
       const x = r.pts[i][0] - dz / L * o, z = r.pts[i][2] + dx / L * o, s = new THREE.Sprite(fmat); s.scale.set(1, 1, 1);
       s.position.set(x, T.heightAt(x, z) + 1.1, z); scene.add(s); flakes.push({ s, x, z, got: false, ph: R() * 6 });
     }

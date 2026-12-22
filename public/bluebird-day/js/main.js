@@ -57,10 +57,12 @@ const roads = makeRoads(T, world, scene);
 const mus = makeMusala(T, world, scene);
 { const t = performance.now(); addSolids(T, T.buildings || []); window.__solidMs = Math.round(performance.now() - t);
   // a piste never runs into a wall: carve each run's corridor out of any building that pokes into it
-  for (const r of world.runs) { const rad = String(r.id).startsWith('link') ? 12.5 : Math.max(6.5, (r.w || 8) * .7), dense = []; r.pts.forEach((p, i) => { const q = r.pts[i + 1]; if (!q) return dense.push(p); const n = Math.ceil(Math.hypot(q[0] - p[0], q[2] - p[2]) / 2); for (let k = 0; k < n; k++) dense.push([p[0] + (q[0] - p[0]) * k / n, 0, p[2] + (q[2] - p[2]) * k / n]); });
+  for (const r of world.runs) { const rad = Math.max(5, (r.w || 8) * .7), dense = []; r.pts.forEach((p, i) => { const q = r.pts[i + 1]; if (!q) return dense.push(p); const n = Math.ceil(Math.hypot(q[0] - p[0], q[2] - p[2]) / 2); for (let k = 0; k < n; k++) dense.push([p[0] + (q[0] - p[0]) * k / n, 0, p[2] + (q[2] - p[2]) * k / n]); });
     for (const p of dense) for (const w of T.solidHash.get(Math.floor(p[0] / 64) + ',' + Math.floor(p[2] / 64)) || []) {
     if (w.top || w.off) continue; if (Math.hypot(p[0] - w.cx, p[2] - w.cz) > Math.hypot(w.hu, w.hv) + rad) continue; if (w.clear) w.clear(p[0], p[2], rad); else if (T.wallAt(p[0], p[2], T.heightAt(p[0], p[2]) + .05) === w) w.off = true; } } }   // every building: rideable roof, solid walls
 const park = makePark(T, world, scene);
+{ const C = 40, h = new Map(); for (const r of world.runs) if (!r.free) for (const p of r.pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((p[0] / C | 0) + a) + ',' + ((p[2] / C | 0) + b); (h.get(k) || h.set(k, []).get(k)).push(p); }   // no trunk closer than 2 m to the edge of a piste
+  trees.remove(t => { for (const p of h.get((t.x / C | 0) + ',' + (t.z / C | 0)) || []) { const w = p[3] + 2; if ((p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < w * w) return true; } return false; }); }
 if (T.carpetDist) trees.remove(t => T.carpetDist(t.x, t.z)[0] < 4.5);   // clear the forest off the magic carpet
 { // one colour per line: no yellow flakes on a kicker's ride-in or inside the park lane
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
@@ -218,7 +220,7 @@ function updateGuide(dt, S) {
   guide.idx = bi; guide.flash = Math.max(0, guide.flash - dt);
   const off = Math.sqrt(bd), a = r.pts[bi], b = r.pts[Math.min(r.pts.length - 1, bi + 2)], want = Math.atan2(b[0] - a[0], b[2] - a[2]);
   let herr = want - Math.atan2(S.vel.x, S.vel.z); herr = Math.abs(Math.atan2(Math.sin(herr), Math.cos(herr)));
-  const need = Math.max(guide.flash / 2.5, THREE.MathUtils.smoothstep(off, r.w * .6, r.w * 1.3), THREE.MathUtils.smoothstep(herr, .9, 1.6) * .8, r.link ? .5 : 0);
+  const need = Math.max(guide.flash / 2.5, THREE.MathUtils.smoothstep(off, a[3] * .9, a[3] * 1.5 + 5), THREE.MathUtils.smoothstep(herr, .9, 1.6) * .8, r.link ? .5 : 0);
   const col = new THREE.Color(COL[r.color] === '#111' ? '#1a1a1a' : COL[r.color]);
   guide.meshes.forEach((mesh, k) => {
     const j = Math.min(r.pts.length - 1, bi + 3 + k * 3), j2 = Math.min(r.pts.length - 1, j + 1), p = r.pts[j], q = r.pts[j2];
@@ -425,7 +427,7 @@ function updateLift(dt) {
   if (k >= 1) {
     l.hideD = null; l.lock = null; myBar.visible = myChair.visible = false; S.barP = null; S.mode = 'ride';
     const e = l.U.c[l.U.c.length - 1].clone().addScaledVector(F, 10); let best = null, bd = 1e9;
-    for (const r of runs) if (!r.link || r.w >= 14) for (let i = 0; i < r.pts.length - 6; i++) { const p = r.pts[i], dd = (p[0] - e.x) ** 2 + (p[2] - e.z) ** 2; if (dd < bd) { bd = dd; best = [r, i]; } }
+    for (const r of runs) if (!r.minor) for (let i = 0; i < r.pts.length - 6; i++) { const p = r.pts[i], dd = (p[0] - e.x) ** 2 + (p[2] - e.z) ** 2; if (dd < bd) { bd = dd; best = [r, i]; } }
     const [r, i] = best, a = r.pts[i], b = r.pts[i + 3]; rider.setStart(T, new THREE.Vector3(a[0], 0, a[2]), Math.atan2(b[0] - a[0], b[2] - a[2])); camSnap = true; lastRun = -1;
     setMode('ride'); if (l.key === 'markudjik_3' && world.musala) toast(`Top of Markudjik 3 · ${MOBILE ? 'tap ⛰' : 'press M'} to hike up Musala`, 3200); else toast(`Top of ${l.name} → ${r.name || 'piste'}`, 1700);
   }
@@ -780,8 +782,8 @@ function autopilot(ids) {
     if (idx < 0) { let bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p[0] - S.pos.x, p[2] - S.pos.z); if (d < bd) { bd = d; idx = i; } }); }
     while (idx < pts.length - 2 && Math.hypot(pts[idx][0] - S.pos.x, pts[idx][2] - S.pos.z) < 14) idx++;
     for (let k = idx; k < Math.min(pts.length, idx + 40); k++) if (Math.hypot(pts[k][0] - S.pos.x, pts[k][2] - S.pos.z) < Math.hypot(pts[idx][0] - S.pos.x, pts[idx][2] - S.pos.z)) idx = k;
-    const tg = pts[Math.min(pts.length - 1, idx + 4)], want = Math.atan2(tg[0] - S.pos.x, tg[2] - S.pos.z); let d = want - S.h; d = Math.atan2(Math.sin(d), Math.cos(d));
-    return { steer: clamp(d * 2.2), brake: S.vel.length() > 17, done: idx >= pts.length - 3 };
+    const tg = pts[Math.min(pts.length - 1, idx + (S.vel.length() > 11 ? 4 : 2))], want = Math.atan2(tg[0] - S.pos.x, tg[2] - S.pos.z); let d = want - S.h; d = Math.atan2(Math.sin(d), Math.cos(d));
+    return { steer: clamp(d * 2.2), brake: S.vel.length() > clamp((pts[Math.min(pts.length - 1, idx + 6)][3] || 10) * .85, 7.5, 17), done: idx >= pts.length - 3 };
   };
 }
 function sim(sec, ids, shotEvery = 0) {

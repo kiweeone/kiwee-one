@@ -92,14 +92,14 @@ export function makeNPCs(T, world, scene, count = 14) {
     ['haramia', 'popangelov', 'popangelov_lower', 'popangelov_path', 'yastrebets_1_lower'],
     ['haramia', 'yastrebets_3', 'yastrebets_3_lower', 'yastrebets_1_lower'],
     ['popangelov', 'popangelov_lower', 'popangelov_path'], ['yastrebets_3', 'yastrebets_3_lower'], ['markudjik_3'], ['markudjik_2b'], ['markudjik_1'], ['suhar'], ['fonfon', 'yastrebets_1', 'yastrebets_1_mid'], ['markudjik_2a'], ['link_646083', 'musala_pathway', 'musala_pathway_to_gondola_base'], ['suhar_1'], ['yastrebets_1_mid', 'yastrebets_1_lower'], ['haramia', 'fonfon'],
-  ].map(ids => { const pts = []; for (const id of ids) { const r = byId[id]; if (!r) continue; for (const p of r.pts) pts.push({ x: p[0], z: p[2], w: r.w }); } const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)); return { pts, s, L: s[s.length - 1] }; }).filter(r => r.L > 200);
+  ].map(ids => { const pts = []; for (const id of ids) { const r = byId[id]; if (!r) continue; for (const p of r.pts) pts.push({ x: p[0], z: p[2], w: p[3] }); } const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)); return { pts, s, L: s[s.length - 1] }; }).filter(r => r.L > 200);
   const npcs = [];
   for (let i = 0; i < count; i++) {
     const f = figure(R, R() < .45); scene.add(f.fig);
     const route = ROUTES[i % ROUTES.length];
     npcs.push({ f, route, d: R() * route.L, v: 7 + R() * 5, ph: R() * 6.28, freq: .35 + R() * .3, amp: .25 + R() * .35, prev: new THREE.Vector3(), lean: 0, yaw: 0 });
   }
-  const at = (r, d) => { let i = 1; while (i < r.s.length - 1 && r.s[i] < d) i++; const a = r.pts[i - 1], b = r.pts[i], t = (d - r.s[i - 1]) / ((r.s[i] - r.s[i - 1]) || 1); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, w: a.w, dx: b.x - a.x, dz: b.z - a.z }; };
+  const at = (r, d) => { let i = 1; while (i < r.s.length - 1 && r.s[i] < d) i++; const a = r.pts[i - 1], b = r.pts[i], t = (d - r.s[i - 1]) / ((r.s[i] - r.s[i - 1]) || 1); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, w: a.w + (b.w - a.w) * t, dx: b.x - a.x, dz: b.z - a.z }; };
   const tmp = new THREE.Vector3();
   function update(dt, t, player) {
     for (const n of npcs) {

@@ -35,41 +35,45 @@ function facadeTex(key, wall, win, floors, cols, balcony) {
     }
   });
 }
+function facadeGlow(key, floors, cols) { return ctex(key, 256, 256, (g, W, H) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); const fh = H / floors, cw = W / cols; for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) { if (R0() < .42) continue; g.fillStyle = R0() < .5 ? '#fff' : '#a98'; g.fillRect(c * cw + cw * .2, f * fh + fh * .22, cw * .6, fh * .55); } }); }
 const MT = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: .85 }, o));
 
 // ---------- trees ----------
-function spruceGeo(detail) {
-  const parts = [];
-  const trunk = new THREE.CylinderGeometry(.18, .32, 3, 6); trunk.translate(0, 1.5, 0); parts.push(colorGeo(trunk, '#4a3426'));
-  const layers = detail ? 6 : 3;
-  for (let i = 0; i < layers; i++) {
-    const t = i / (layers - 1), r = 2.7 * (1 - t * .82), h = 4.4 * (1 - t * .45), y = 1.6 + t * 10.2;
-    const cone = new THREE.ConeGeometry(r, h, detail ? 9 : 6, 1, false); cone.translate(0, y + h / 2, 0);
-    if (detail) { const p = cone.attributes.position; for (let k = 0; k < p.count; k++) { if (p.getY(k) < y + .1) { const a = Math.atan2(p.getZ(k), p.getX(k)); const s = 1 + .14 * Math.sin(a * 5 + i * 2); p.setX(k, p.getX(k) * s); p.setZ(k, p.getZ(k) * s); p.setY(k, p.getY(k) - .35 * Math.abs(Math.sin(a * 4.5 + i))); } } cone.computeVertexNormals(); }
-    parts.push(tint(colorGeo(cone, i % 2 ? '#1d3a2c' : '#21402f'), .45));
-  }
-  return mergeGeometries(parts.map(g => g.toNonIndexed()));
+function spruceGeo(detail, seed = 1) {   // whorls of drooping boughs, each carrying its own load of snow; seed changes the build
+  const R = rnd(seed * 97 + 11), parts = [], slim = [1, .78, 1.12][seed % 3], trunk = new THREE.CylinderGeometry(.05, .3, 11, 5); trunk.translate(0, 5.5, 0); parts.push(colorGeo(trunk, '#4a3426').toNonIndexed());
+  const H = 12.6, W = new THREE.Color('#f2f6fc'), G1 = new THREE.Color('#24503a'), G2 = new THREE.Color('#3a6a4c'), D = new THREE.Color('#12291f');
+  if (!detail) { for (let i = 0; i < 4; i++) { const t = i / 3, r = 2.5 * slim * (1 - t * .8), h = 4.6 * (1 - t * .3), y = 1.2 + t * 8.2, c = new THREE.ConeGeometry(r, h, 6, 1, true); c.rotateY(i * .7); c.translate(0, y + h / 2, 0); parts.push(tint(colorGeo(c, i % 2 ? '#2a5640' : '#234a37'), .22).toNonIndexed()); } return mergeGeometries(parts); }
+  const core = new THREE.ConeGeometry(1.15 * slim, H - 1.6, 7, 1, true); core.translate(0, 1.5 + (H - 1.6) / 2, 0); parts.push(colorGeo(core, D).toNonIndexed());
+  const pos = [], col = [], tri = (...v) => { for (const [p, c] of v) { pos.push(...p); col.push(c.r, c.g, c.b); } }, N = 10;
+  for (let l = 0; l < N; l++) { const t = l / (N - 1), y = 1.7 + t * (H - 2.6), r0 = 2.75 * slim * (1 - t) ** .82 + .22, B = l > 7 ? 5 : 7, a0 = R() * 6.28;
+    for (let b = 0; b < B; b++) { const a = a0 + (b + (R() - .5) * .5) / B * 6.283, r = r0 * (.8 + R() * .38), dr = r * (.34 + R() * .16), w = r * .46 + .12, ca = Math.cos(a), sa = Math.sin(a), P = (d, o, h) => [ca * d - sa * o, y + h, sa * d + ca * o];
+      const load = R() < .82 ? .72 + R() * .28 : .2, top = G1.clone().lerp(W, load), edge = G2.clone().lerp(W, load * .35 * R()), tip = G2.clone().lerp(W, load * .6), root = P(.1, 0, .42), m = P(r * .56, 0, .34 - dr * .42), L = P(r * .6, -w, -dr * .75 - .1), Q = P(r * .6, w, -dr * .75 - .1), T = P(r, 0, -dr);
+      tri([root, G1], [L, edge], [m, top]); tri([L, edge], [T, tip], [m, top]); tri([T, tip], [Q, edge], [m, top]); tri([Q, edge], [root, G1], [m, top]); } }
+  const tipG = new THREE.ConeGeometry(.2, 1.3, 5); tipG.translate(0, H - .1, 0); parts.push(colorGeo(tipG, '#dfe9ee').toNonIndexed());
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); parts.push(g);
+  const out = mergeGeometries(parts), n = out.attributes.normal, p = out.attributes.position; for (let k = 0; k < n.count; k++) { const x = p.getX(k), z = p.getZ(k), l = Math.hypot(x, z) || 1, v = new THREE.Vector3(n.getX(k), Math.abs(n.getY(k)), n.getZ(k)).add(new THREE.Vector3(x / l * .8, .35, z / l * .8)).normalize(); n.setXYZ(k, v.x, v.y, v.z); }   // soft, rounded light over the whole tree
+  return out;
 }
 function pineGeo() { // dwarf pine (klek) clump
   const parts = [];
-  for (let i = 0; i < 4; i++) { const s = new THREE.IcosahedronGeometry(1 + i * .15, 0); s.scale(1.5, .7, 1.3); s.translate(Math.cos(i * 1.7) * 1.2, .5, Math.sin(i * 1.7) * 1.1); parts.push(tint(colorGeo(s, '#2b4a33'), .35)); }
+  for (let i = 0; i < 4; i++) { const s = new THREE.IcosahedronGeometry(1 + i * .15, 0); s.scale(1.5, .7, 1.3); s.translate(Math.cos(i * 1.7) * 1.2, .5, Math.sin(i * 1.7) * 1.1); parts.push(tint(colorGeo(s, '#3a5e44'), .3)); }
   return mergeGeometries(parts.map(g => g.toNonIndexed()));
 }
-export function makeTrees(T, scene, mobile = false) {
+export function makeTrees(T, scene, mobile = false, world = { WS: 1 }) {
   // phones/tablets: same forest near Maya, a shorter and thinner far belt (draw distance 650 instead of 950)
-  const FAR = mobile ? 650 : 950, THIN = mobile ? 330 : 600, KEEP = mobile ? 3 : 2, FARCAP = mobile ? 16000 : 42000, DWR = mobile ? 380 : 520;
+  const FAR = mobile ? 800 : 1300, THIN = mobile ? 380 : 700, KEEP = mobile ? 3 : 2, FARCAP = mobile ? 16000 : 42000, DWR = mobile ? 380 : 520;
   const G = T.G, R = rnd(42), list = [];
   for (let i = 1; i < G.rows - 1; i++) for (let j = 1; j < G.cols - 1; j++) {
     const d = T.dens[i * G.cols + j] / 255; if (d < .04) continue;
-    if (R() > d * .56) continue;
+    if (R() > d * .34) continue;
     const x = G.x0 + (j + R() - .5) * G.step, z = G.z0 + (i + R() - .5) * G.step, y = T.rawH(x, z);
-    const real = y / 0.5 + 1250, dwarf = real > 1990 + R() * 90;
+    const real = y / world.WS + 1250, dwarf = real > 1990 + R() * 90;
     list.push({ x, y, z, s: dwarf ? .7 + R() * .6 : .55 + R() * .75 + d * .25, r: R() * 6.28, dwarf });
   }
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: false });
-  const near = new THREE.InstancedMesh(spruceGeo(true), mat, 6000), far = new THREE.InstancedMesh(spruceGeo(false), mat, FARCAP), dw = new THREE.InstancedMesh(pineGeo(), mat, 7000);
-  for (const m of [near, far, dw]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
-  near.castShadow = true; dw.castShadow = true; near.receiveShadow = true;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: false }), matN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide }), NEAR = mobile ? 120 : 190;
+  const near = [1, 2, 3].map(k => new THREE.InstancedMesh(spruceGeo(true, k), matN, 2600)), far = new THREE.InstancedMesh(spruceGeo(false), mat, FARCAP), dw = new THREE.InstancedMesh(pineGeo(), mat, 7000);
+  for (const m of [...near, far, dw]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
+  for (const m of near) m.castShadow = m.receiveShadow = true; dw.castShadow = true;
   // spatial hash for collisions + fast rebuilds
   const cell = 64, hash = new Map();
   for (const t of list) { const k = ((t.x / cell) | 0) + ',' + ((t.z / cell) | 0); (hash.get(k) || hash.set(k, []).get(k)).push(t); }
@@ -77,18 +81,18 @@ export function makeTrees(T, scene, mobile = false) {
   let lx = 1e9, lz = 1e9;
   function update(px, pz, force) {
     if (!force && Math.hypot(px - lx, pz - lz) < 25) return; lx = px; lz = pz;
-    let a = 0, b = 0, c = 0;
+    const a = [0, 0, 0]; let b = 0, c = 0;
     for (const t of list) {
       const d2 = (t.x - px) ** 2 + (t.z - pz) ** 2;
       if (d2 > FAR * FAR) continue;
       q.setFromAxisAngle(up, t.r); v.set(t.x, t.y - .3, t.z);
       if (t.dwarf) { if (d2 < DWR * DWR && c < 7000) { sc.set(t.s, t.s, t.s); dw.setMatrixAt(c++, m4.compose(v, q, sc)); } continue; }
       sc.set(t.s, t.s * (1 + (t.r % 1) * .2), t.s);
-      if (d2 < 240 * 240) { if (a < 6000) near.setMatrixAt(a++, m4.compose(v, q, sc)); }
+      if (d2 < NEAR * NEAR) { const k = (t.r * 733 | 0) % 3; if (a[k] < 2600) near[k].setMatrixAt(a[k]++, m4.compose(v, q, sc)); }
       else if (b < FARCAP && (d2 < THIN * THIN || (t.r * 997 | 0) % KEEP === 0)) far.setMatrixAt(b++, m4.compose(v, q, sc));   // thin out the far belt so whole areas never drop off the cap
     }
-    near.count = a; far.count = b; dw.count = c;
-    for (const m of [near, far, dw]) m.instanceMatrix.needsUpdate = true;
+    near.forEach((m, k) => m.count = a[k]); far.count = b; dw.count = c;
+    for (const m of [...near, far, dw]) m.instanceMatrix.needsUpdate = true;
   }
   function nearby(x, z) { const out = [], ci = (x / cell) | 0, cj = (z / cell) | 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hash.get((ci + a) + ',' + (cj + b)); if (l) out.push(...l); } return out; }
   function remove(fn) { for (let i = list.length - 1; i >= 0; i--) if (fn(list[i])) list.splice(i, 1); hash.clear(); for (const t of list) { const k = ((t.x / cell) | 0) + ',' + ((t.z / cell) | 0); (hash.get(k) || hash.set(k, []).get(k)).push(t); } lx = 1e9; }
@@ -191,7 +195,8 @@ function hotel(w, d, floors, wall, win) {
   const g = new THREE.Group(), fh = 3.1, h = floors * fh;
   const ft = facadeTex('fac' + wall + floors, wall, win, 4, 4, true).clone(); ft.needsUpdate = true; ft.repeat.set(w / 12, floors / 4);
   const ft2 = ft.clone(); ft2.needsUpdate = true; ft2.repeat.set(d / 12, floors / 4);
-  const side = MT({ map: ft2 }), front = MT({ map: ft }), roofM = MT({ color: '#5b4636' });
+  const em = facadeGlow('glow' + floors, 4, 4).clone(); em.needsUpdate = true; em.repeat.copy(ft.repeat); const em2 = em.clone(); em2.needsUpdate = true; em2.repeat.copy(ft2.repeat);
+  const side = MT({ map: ft2, emissive: '#ffb75a', emissiveMap: em2, emissiveIntensity: .1 }), front = MT({ map: ft, emissive: '#ffb75a', emissiveMap: em, emissiveIntensity: .1 }), roofM = MT({ color: '#5b4636' });
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, roofM, roofM, front, front]); b.position.y = h / 2; g.add(b);
   const st = stoneTex().clone(); st.needsUpdate = true; st.repeat.set(w / 3, 1.5);
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + .2, 2.4, d + .2), MT({ map: st, color: '#b8b0a6' })); plinth.position.y = 1.2; g.add(plinth);
@@ -512,7 +517,7 @@ export function makeLifts(T, world, scene) {
     const pts = [path[0].clone()];
     for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], n = Math.max(1, Math.round(a.distanceTo(b) / (k === 'gondola' ? 110 : 70))); for (let s = 1; s <= n; s++) pts.push(a.clone().lerp(b, s / n)); }
     for (const p of pts) p.y = T.heightAt(p.x, p.z);
-    const midN = world.nodes.gondola_mid, isMid = p => k === 'gondola' && Math.hypot(p.x - midN[0], p.z - midN[2]) < 25;
+    const midN = world.nodes.gondola_mid, isMid = p => k === 'gondola' && Math.hypot(p.x - midN[0], p.z - midN[2]) < 30;
     const top = pts.map((p, i) => new THREE.Vector3(p.x, p.y + (i === 0 || i === pts.length - 1 || isMid(p) ? bwH : tall), p.z));
     // add towers where the ground bulges between supports (rounded summits), so cabins / chairs never touch the snow
     if (!drag) {
@@ -670,10 +675,10 @@ export function makeBuildings(T, world, scene) {
   const putAt = (b, x, z, rad, ry) => { for (let it = 0; it < 30; it++) { let moved = false; for (const q of placedB) { const lim = q.r + rad * .8, d = Math.hypot(q.x - x, q.z - z); if (d < lim) { x += (x - q.x) / (d || 1) * (lim - d + .2); z += (z - q.z) / (d || 1) * (lim - d + .2); moved = true; } } if (!moved) break; }
     placedB.push({ x, z, r: rad * .8 }); return put(b, x, z, ry); };
   const roadDir2 = 1.0;   // the road/carpet axis at the top, from the satellite
-  out.hut = putAt(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ', roof: '#b0412c' }), 18.6, 44, 9, roadDir2);
+  out.hut = putAt(chalet(17, 12, 8, '#6a4a2e', true, { sign: 'ХИЖА ЯСТРЕБЕЦ', roof: '#b0412c' }), 37.2, 88, 9, roadDir2);
   out.cafe = put(chalet(13, 10, 7, '#8a5a34', false, { sign: 'HOT COCOA ☕', shutter: '#8a2b1f' }), n.cocoa_spot[0] + 19, n.cocoa_spot[2] - 13, -.5);
   // Finish Line guest house: small chalet at the end of Popangelov, where the forest path starts towards the Express
-  { const pp = world.runs.find(r => r.id === 'popangelov_path'), fx = 271.0, fz = -1741.9;   // on the right as you come down Popangelov, just below the path
+  { const pp = world.runs.find(r => r.id === 'popangelov_path'), fx = 542, fz = -3483.8;   // on the right as you come down Popangelov, just below the path
     let a = [fx, 0, fz + 10], bd = 1e9; if (pp) for (const q of pp.pts) { const d = (q[0] - fx) ** 2 + (q[2] - fz) ** 2; if (d < bd) { bd = d; a = q; } }
     out.finishLine = put(chalet(7, 6, 5.2, '#7a4a28', false, { sign: 'FINISH LINE', shutter: '#2f5d3a' }), fx, fz, Math.atan2(a[0] - fx, a[2] - fz)); }
   out.spin = [];
@@ -681,14 +686,14 @@ export function makeBuildings(T, world, scene) {
   const L = world.lifts, clearAt = (x, z, r) => { for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * .7, r * .7], [-r * .7, r * .7], [r * .7, -r * .7], [-r * .7, -r * .7]]) if (T.sample(T.groom, x + dx, z + dz) > 20) return false; return true; };
   const off = (x, z, ox, oz, r = 6) => { for (let i = 0; i < 40 && !clearAt(x, z, r); i++) { x += ox; z += oz; } return [x, z]; };   // step sideways until the whole footprint is off the piste
   const spot = (x, z, ox, oz, o, ry) => { o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o), r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * .55 + 2; const [a, c] = off(x, z, ox, oz, r); return put(o, a, c, ry); };
-  out.tea = putAt(chalet(16, 8, 5.5, '#7a5232', true, { sign: 'ЧАЙНА ЯСТРЕБЕЦ · TEAHOUSE', shutter: '#8a2b1f', roof: '#8d939b' }), -52, 125.7, 7, roadDir2);
+  out.tea = putAt(chalet(16, 8, 5.5, '#7a5232', true, { sign: 'ЧАЙНА ЯСТРЕБЕЦ · TEAHOUSE', shutter: '#8a2b1f', roof: '#8d939b' }), -104, 251.4, 7, roadDir2);
   out.mk3 = spot(L.markudjik_3.path[0][0] + 14, L.markudjik_3.path[0][2] + 10, 4, 4, chalet(6, 5, 4, '#6b4a30', false, { sign: 'ЧАЙ · TEA' }), 2.4);
-  out.hills = spot(63.5, -1900.2, -4, 0, hotel(30, 14, 6, '#e8dcc8', '#2e4156'), .9);
-  out.chanovete = spot(45.3, -1864.8, -4, 2, chalet(12, 9, 6.5, '#6b4a30', true, { sign: 'CHANOVETE', shutter: '#8a2b1f' }), .6);
+  out.hills = spot(127, -3800.4, -4, 0, hotel(30, 14, 6, '#e8dcc8', '#2e4156'), .9);
+  out.chanovete = spot(90.6, -3729.6, -4, 2, chalet(12, 9, 6.5, '#6b4a30', true, { sign: 'CHANOVETE', shutter: '#8a2b1f' }), .6);
   out.rent = spot(n.finish_gondola_base[0] - 26, n.finish_gondola_base[2] + 18, -3, 3, chalet(9, 7, 5.5, '#3f6fa8', false, { sign: 'SKI RENT · SHOP', shutter: '#1a1a1a' }), 2.6);
   const eb = n.express_base, E = world.lifts.yastrebets_express.path, ed = [E[1][0] - E[0][0], E[1][2] - E[0][2]], el = Math.hypot(ed[0], ed[1]), ex = [ed[0] / el, ed[1] / el];   // up-line direction at the express base
-  out.hotelY = spot(124, -1745, -4, 0, chalet(34, 13, 11, '#efe6d6', true, { sign: 'ХОТЕЛ ЯСТРЕБЕЦ · HOTEL YASTREBETS', roof: '#b0412c', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI);
-  out.hotelY2 = put(chalet(22, 11, 9, '#e8dcc8', true, { roof: '#a8432e', shutter: '#5a3a24' }), 90, -1741, Math.PI / 2 - .25);   // annex just above the road, by the tunnel under Yastrebets 3
+  out.hotelY = spot(248, -3490, -4, 0, chalet(34, 13, 11, '#efe6d6', true, { sign: 'ХОТЕЛ ЯСТРЕБЕЦ · HOTEL YASTREBETS', roof: '#b0412c', shutter: '#5a3a24' }), Math.atan2(ex[0], ex[1]) + Math.PI);
+  out.hotelY2 = put(chalet(22, 11, 9, '#e8dcc8', true, { roof: '#a8432e', shutter: '#5a3a24' }), 180, -3482, Math.PI / 2 - .25);   // annex just above the road, by the tunnel under Yastrebets 3
   const sd = [ex[1], -ex[0]], at = (al, sl) => [eb[0] + ex[0] * al + sd[0] * sl, eb[2] + ex[1] * al + sd[1] * sl];   // sd: the side away from the queue
   out.ticketsY = put(woodKiosk(), ...at(-3, 13.5), Math.atan2(-sd[0], -sd[1]));
   { const bb = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 768; cv.height = 384; const c = cv.getContext('2d'); const gr = c.createLinearGradient(0, 0, 0, 384); gr.addColorStop(0, '#2457b8'); gr.addColorStop(1, '#8fb8ea'); c.fillStyle = gr; c.fillRect(0, 0, 768, 384);
@@ -698,7 +703,7 @@ export function makeBuildings(T, world, scene) {
     const back = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3, .1), MT({ color: '#3a3f46' })); back.position.set(0, 2.9, -.07); back.castShadow = true; bb.add(back);
     for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.6, .12), MT({ color: '#3a3f46' })); leg.position.set(s * 2.4, .8, -.07); bb.add(leg); }
     out.expressBillboard = put(bb, ...at(-13, 11), Math.atan2(-sd[0] - ex[0] * .8, -sd[1] - ex[1] * .8)); }
-  { const [a, c] = off(205, -1738, 0, 4); scene.add(frozenPond(T, a, c, 16, 12, .3)); }
+  { const [a, c] = off(410, -3476, 0, 4); scene.add(frozenPond(T, a, c, 30, 23, .3)); }
   // Yastrebets Express top (2,049 m): rescue post, webcam + weather station
   { const t = E[E.length - 1]; out.rescueY = spot(t[0] + 16, t[2] - 10, 3, -2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), Math.atan2(ex[0], ex[1]) + Math.PI);
     const wm = weatherMast(out.spin); const [a, c] = off(t[0] + 24, t[2] - 4, 3, 0); wm.position.set(a, T.heightAt(a, c), c); scene.add(wm); }
@@ -707,18 +712,18 @@ export function makeBuildings(T, world, scene) {
     const wm = weatherMast(out.spin); const [a, c] = off(t[0] - 22, t[2] + 4, -3, 0); wm.position.set(a, T.heightAt(a, c), c); scene.add(wm); }
   { const b = L.markudjik_2.path[0]; out.wc = spot(b[0] + 12, b[2] + 16, 3, 3, flatHouse(6, 4, 2.8, '#f2f2f0', { sign: 'WC · WiFi' }), 2.4);
     const wm = weatherMast(out.spin); wm.scale.setScalar(.7); const [a, c] = off(b[0] + 18, b[2] + 22, 3, 3); wm.position.set(a, T.heightAt(a, c), c); scene.add(wm); }
-  out.white = putAt(flatHouse(14, 9, 4.6, '#f4f3ef', { sign: 'THE WHITE HOUSE', trim: '#9aa0a8' }), -39.4, 77.7, 7.5, roadDir2 + .5 + Math.PI);
-  out.white2 = putAt(flatHouse(9, 7, 3.6, '#e9e6df', { trim: '#9aa0a8' }), -13.5, 76, 5.5, roadDir2);
-  out.bonkers = putAt(chalet(18, 7, 4.6, '#6e4b2e', false, { sign: 'BONKERS · HOT FOOD', shutter: '#c8352b', roof: '#8d939b' }), -62.9, 109.4, 9, roadDir2);
-  out.shed = putAt(flatHouse(6, 5, 3, '#cfd2d6', { trim: '#8d939b' }), -70.1, 119.3, 4, roadDir2);
-  out.bonkers2 = putAt(chalet(14, 7, 4.2, '#6e4b2e', false, { roof: '#8d939b' }), -48, 87, 7, roadDir2);
+  out.white = putAt(flatHouse(14, 9, 4.6, '#f4f3ef', { sign: 'THE WHITE HOUSE', trim: '#9aa0a8' }), -78.8, 155.4, 7.5, roadDir2 + .5 + Math.PI);
+  out.white2 = putAt(flatHouse(9, 7, 3.6, '#e9e6df', { trim: '#9aa0a8' }), -27, 152, 5.5, roadDir2);
+  out.bonkers = putAt(chalet(18, 7, 4.6, '#6e4b2e', false, { sign: 'BONKERS · HOT FOOD', shutter: '#c8352b', roof: '#8d939b' }), -125.8, 218.8, 9, roadDir2);
+  out.shed = putAt(flatHouse(6, 5, 3, '#cfd2d6', { trim: '#8d939b' }), -140.2, 238.6, 4, roadDir2);
+  out.bonkers2 = putAt(chalet(14, 7, 4.2, '#6e4b2e', false, { roof: '#8d939b' }), -96, 174, 7, roadDir2);
   // gondola top: rescue post next to the station
   out.rescueTop = spot(n.start_gondola_top[0] + 24, n.start_gondola_top[2] - 14, 3, -2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), -1.2);
-  out.school = putAt(chalet(7, 6, 4.6, '#c8352b', false, { sign: 'SKI SCHOOL' }), 3, 38.5, 4.5, roadDir2);   // the small red-roofed hut by the station
+  out.school = putAt(chalet(7, 6, 4.6, '#c8352b', false, { sign: 'SKI SCHOOL' }), 6, 77, 4.5, roadDir2);   // the small red-roofed hut by the station
   // village: a few hotels near the base
   const R = rnd(9);
   for (let i = 0; i < 14; i++) {
-    const a = R() * 6.28, r = 70 + R() * 120, x = n.finish_gondola_base[0] + 40 + Math.cos(a) * r, z = n.finish_gondola_base[2] - 40 + Math.sin(a) * r * .8;
+    const a = R() * 6.28, r = 110 + R() * 230, x = n.finish_gondola_base[0] + 70 + Math.cos(a) * r, z = n.finish_gondola_base[2] - 70 + Math.sin(a) * r * .8;
     if (T.sample(T.groom, x, z) > 30) continue;
     if (i % 3 === 2) put(chalet(12 + R() * 6, 9 + R() * 4, 7 + R() * 2, '#7a5232'), x, z, R() * 3); else put(hotel(22 + R() * 16, 12 + R() * 4, 4 + (R() * 4 | 0), ['#efe6d6', '#e8dcc8', '#d9cbb4'][i % 3], ['#3a5068', '#2e4156'][i % 2]), x, z, R() * 3);
   }

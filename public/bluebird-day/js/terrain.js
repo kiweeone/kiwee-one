@@ -1,20 +1,30 @@
 import * as THREE from 'three';
+import { K } from './scale.js';
 
 // Height field + chunked LOD terrain with a snow shader.
 export async function loadTerrain(base, world) {
-  const G = world.grid;
+  const G0 = world.grid, F = 2, G = { ...G0, step: G0.step / F, cols: (G0.cols - 1) * F + 1, rows: (G0.rows - 1) * F + 1, base_rows: ((G0.base_rows || G0.rows) - 1) * F + 1 };   // survey grid → finer grid, curved between the survey points
   const [hb, img] = await Promise.all([
     fetch(base + 'data/height.bin').then(r => r.arrayBuffer()),
     new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = base + 'data/maps.png'; }),
   ]);
-  const q = new Uint16Array(hb), H = new Float32Array(q.length);
+  const q = new Uint16Array(hb);
+  let H = new Float32Array(q.length);
+  // cubic (Catmull-Rom) upsampling by 2
+  function up(a, C, R) { const C2 = (C - 1) * 2 + 1, t = new Float32Array(C2 * R), o = new Float32Array(C2 * ((R - 1) * 2 + 1));
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const k = i * C + j; t[i * C2 + j * 2] = a[k]; if (j < C - 1) t[i * C2 + j * 2 + 1] = (9 * (a[k] + a[k + 1]) - a[k - (j ? 1 : 0)] - a[k + (j < C - 2 ? 2 : 1)]) / 16; }
+    for (let i = 0; i < R; i++) for (let j = 0; j < C2; j++) { const k = i * C2 + j, p = i ? k - C2 : k, n = i < R - 1 ? k + C2 : k, m = i < R - 2 ? k + C2 * 2 : n; o[i * 2 * C2 + j] = t[k]; if (i < R - 1) o[(i * 2 + 1) * C2 + j] = (9 * (t[k] + t[n]) - t[p] - t[m]) / 16; }
+    return o; }
   for (let i = 0; i < q.length; i++) H[i] = q[i] * G.yq;
-  const cv = document.createElement('canvas'); cv.width = G.cols; cv.height = G.rows;
+  H = up(H, G0.cols, G0.rows);
+  const cv = document.createElement('canvas'); cv.width = G0.cols; cv.height = G0.rows;
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
-  const px = cx.getImageData(0, 0, G.cols, G.rows).data;
+  const px = cx.getImageData(0, 0, G0.cols, G0.rows).data;
   const groom = new Uint8Array(G.cols * G.rows), dens = new Uint8Array(G.cols * G.rows), runId = new Uint8Array(G.cols * G.rows);
-  for (let i = 0; i < groom.length; i++) { groom[i] = px[i * 4]; dens[i] = px[i * 4 + 1]; runId[i] = px[i * 4 + 2]; }
-  const mapTex = new THREE.CanvasTexture(cv); mapTex.flipY = false; mapTex.colorSpace = THREE.NoColorSpace;
+  const mpx = new Uint8Array(G.cols * G.rows * 4), C0 = G0.cols;
+  for (let i = 0; i < G.rows; i++) for (let j = 0; j < G.cols; j++) { const a = i >> 1, b = j >> 1, c = Math.min(G0.rows - 1, a + (i & 1)), d = Math.min(C0 - 1, b + (j & 1)), k = i * G.cols + j, p = (a * C0 + b) * 4, q1 = (a * C0 + d) * 4, r = (c * C0 + b) * 4, s = (c * C0 + d) * 4;
+    groom[k] = (px[p] + px[q1] + px[r] + px[s]) >> 2; dens[k] = (px[p + 1] + px[q1 + 1] + px[r + 1] + px[s + 1]) >> 2; runId[k] = px[p + 2]; mpx[k * 4] = groom[k]; mpx[k * 4 + 1] = dens[k]; mpx[k * 4 + 2] = runId[k]; mpx[k * 4 + 3] = 255; }
+  const mapTex = new THREE.DataTexture(mpx, G.cols, G.rows); mapTex.generateMipmaps = true; mapTex.needsUpdate = true; mapTex.flipY = false; mapTex.colorSpace = THREE.NoColorSpace;
   mapTex.minFilter = THREE.LinearMipmapLinearFilter; mapTex.magFilter = THREE.LinearFilter; mapTex.anisotropy = 4;
 
   const W = (G.cols - 1) * G.step, D = (G.rows - 1) * G.step;
@@ -64,7 +74,7 @@ vec3 groomed=vec3(.9,.92,.95)*(0.965+.035*cord);
 vec3 col=mix(powder,groomed,groom);
 col=mix(col,col*vec3(.86,.89,.95),dens*.55);                    // forest floor: shade + needles
 float dist=length(vW-uCam);
-col=mix(col,vec3(.24,.32,.29),dens*smoothstep(520.,900.,dist)*.85); // far forest canopy tint
+col=mix(col,vec3(.24,.32,.29),dens*smoothstep(700.,1250.,dist)*.85); // far forest canopy tint
 float rock=smoothstep(.5,.72,slope+n1*.12)*(1.-groom);
 col=mix(col,mix(vec3(.42,.42,.44),vec3(.55,.53,.52),n1),rock*.85);
 { float alp=smoothstep(uAlp-60.,uAlp+60.,vW.z)*(1.-groom)*(1.-step(.5/255.,M.b));
@@ -74,21 +84,30 @@ col=mix(col,mix(vec3(.42,.42,.44),vec3(.55,.53,.52),n1),rock*.85);
   rc=mix(rc,vec3(.92,.94,.99),smoothstep(.45,.75,vn(vW.xz*.12+vW.y*.05)*.7+vn(vW.xz*.5)*.3)*(1.-smoothstep(.3,.6,slope)));   // snow lying on the ledges
   col=mix(col,rc,rk2*.92);
   col=mix(col,col*vec3(.95,.97,1.02),alp*smoothstep(.45,.8,vn(vW.xz*.03))*.6); }   // wind-pressed snow
-diffuseColor.rgb*=col;`)
+diffuseColor.rgb*=col*.9;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec2 p=vW.xz; float e=.35; float b0=vn(p*.9)+vn(p*2.7)*.35, bx=vn((p+vec2(e,0.))*.9)+vn((p+vec2(e,0.))*2.7)*.35, bz=vn((p+vec2(0.,e))*.9)+vn((p+vec2(0.,e))*2.7)*.35;
   vec2 M2=texture2D(uMap,(vW.xz-uGrid.xy)/uGrid.zw).rg; float amp=mix(.38,.07,M2.r)*smoothstep(160.,35.,length(uCam-vW));
-  vec3 g=vec3(-(bx-b0)/e,0.,-(bz-b0)/e)*amp; normal=normalize(normal+mat3(viewMatrix)*g); }`)
+  vec3 g=vec3(-(bx-b0)/e,0.,-(bz-b0)/e)*amp;
+  // wind ripples: long crests across the wind, sharper on the lee side; faint on groomed snow, plus broad swells you can read from far away
+  float far=length(uCam-vW), rr=1.-M2.r; vec2 wd=vec2(.86,.51), q2=vec2(dot(p,wd),dot(p,vec2(-wd.y,wd.x))); float e2=.06;
+#define RIP(o) (vn((q2+o)*vec2(3.1,.55)+vn((q2+o)*.35)*2.6)+vn((q2+o)*vec2(7.3,1.5)+3.)*.42)
+  float r0=RIP(vec2(0.)); vec2 rg=vec2(RIP(vec2(e2,0.))-r0,RIP(vec2(0.,e2))-r0)/e2; float ra=mix(.018,.062,rr)*smoothstep(75.,8.,far)*smoothstep(.15,.6,vn(p*.045)+rr*.25);
+  g-=vec3(rg.x*wd.x-rg.y*wd.y,0.,rg.x*wd.y+rg.y*wd.x)*ra;
+  float e3=1.6; float s0=vn(p*.16)+vn(p*.05)*2.2; g-=vec3(vn((p+vec2(e3,0.))*.16)+vn((p+vec2(e3,0.))*.05)*2.2-s0,0.,vn((p+vec2(0.,e3))*.16)+vn((p+vec2(0.,e3))*.05)*2.2-s0)/e3*mix(.35,.75,rr)*smoothstep(900.,200.,far); normal=normalize(normal+mat3(viewMatrix)*g); }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor=mix(.82,.6,groom);`)
+      .replace('#include <opaque_fragment>', `{ float dl=dot(reflectedLight.directDiffuse,vec3(.333)); outgoingLight*=mix(vec3(.70,.86,1.14),vec3(1.),smoothstep(.02,.42,dl)); }   // light inside snow is blue: shade goes blue, never grey
+#include <opaque_fragment>`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-{ vec3 V=normalize(uCam-vW); vec3 Hh=normalize(V+uSun);
-  float g=step(.9965,h21(floor(vW.xz*14.)+floor(vW.y*14.)))*pow(max(dot(normalize(vNw),Hh),0.),24.)*smoothstep(90.,5.,length(uCam-vW));
-  gl_FragColor.rgb+=vec3(1.,.98,.92)*g*2.2; }`);
+{ vec3 V=uCam-vW; float dd=length(V); V/=dd; vec3 Hh=normalize(V+uSun); float lit=smoothstep(.05,.4,dot(reflectedLight.directDiffuse,vec3(.333)));
+  float sc=dd<9.?46.:dd<22.?22.:10.; vec2 cl=vW.xz*sc, ic=floor(cl); float r1=h21(ic), r2=h21(ic+71.3); float tw=fract(r2+dot(V,vec3(13.1,7.7,17.3))*2.);   // each crystal flashes only from some angles
+  float dotm=1.-smoothstep(.12,.42,length(fract(cl)-.5)); float g=step(.985,r1)*smoothstep(.86,1.,tw)*dotm*lit*smoothstep(70.,12.,dd)*(.35+pow(max(dot(normalize(vNw),Hh),0.),6.));
+  gl_FragColor.rgb+=(vec3(.75)+uSun.y*vec3(.1,.15,.3))*g*1.5; }`);
   };
 
   // ---------- chunked LOD meshes ----------
-  const CH = 128, NX = Math.ceil(W / CH), NZ = Math.ceil(D / CH), LV = [4, 8, 16, 32];
+  const CH = 256, NX = Math.ceil(W / CH), NZ = Math.ceil(D / CH), LV = [4, 8, 16, 32];
   const group = new THREE.Group();
   const chunks = [];
   function buildChunk(ci, cj, step) {
@@ -121,7 +140,7 @@ roughnessFactor=mix(.82,.6,groom);`)
     uniforms.uCam.value.copy(cam.position);
     for (const c of chunks) {
       const d = Math.hypot(c.cx - cam.position.x, c.cz - cam.position.z) - CH * .7;
-      const lv = d < 260 ? 0 : d < 700 ? 1 : d < 1500 ? 2 : 3;
+      const lv = d < 200 ? 0 : d < 700 ? 1 : d < 1700 ? 2 : 3;
       if (lv !== c.lv) { c.geo[lv] ||= buildChunk(c.ci, c.cj, LV[lv]); c.m.geometry = c.geo[lv]; c.lv = lv; }
     }
   }
@@ -131,14 +150,14 @@ roughnessFactor=mix(.82,.6,groom);`)
   // ---------- backdrop: wider mountains incl. Musala ----------
   // high-res Musala massif (separate patch); the coarse backdrop sinks under it
   const MU = await Promise.all([fetch(base + 'data/musala.json').then(r => r.ok ? r.json() : null), fetch(base + 'data/musala.bin').then(r => r.ok ? r.arrayBuffer() : null)]).catch(() => [null, null]);
-  const mu = MU[0] && MU[1] ? MU[0] : null; if (mu) mu.h = new Uint16Array(MU[1]);
+  const mu = MU[0] && MU[1] ? MU[0] : null; if (mu) { mu.h = new Uint16Array(MU[1]); mu.x0 *= K; mu.z0 *= K; mu.step *= K; mu.yq *= K; mu.summit = mu.summit.map(v => v * K); }
   const inMu = (x, z, m) => mu && x > mu.x0 + m && x < mu.x0 + (mu.cols - 1) * mu.step - m && z > mu.z0 + m && z < mu.z0 + (mu.rows - 1) * mu.step - m;
   const B = world.backdrop, bpos = [], bidx = [];
   for (let i = 0; i < B.rows; i++) for (let j = 0; j < B.cols; j++) {
     const x = B.x0 + j * B.dx, z = B.z0 + i * B.dz; let y = B.y[i * B.cols + j];
     const inside = x > G.x0 + 40 && x < G.x0 + W - 40 && z > G.z0 + 40 && z < G.z0 + D - 40;
-    if (inside) y = rawH(x, z) - 25;
-    else if (inMu(x, z, 140)) y -= 40;
+    if (inside) y = rawH(x, z) - 60;
+    else if (inMu(x, z, 140)) y -= 80;
     bpos.push(x, y, z);
   }
   for (let i = 0; i < B.rows - 1; i++) for (let j = 0; j < B.cols - 1; j++) { const k = i * B.cols + j; bidx.push(k, k + B.cols, k + 1, k + 1, k + B.cols, k + B.cols + 1); }
@@ -148,7 +167,7 @@ roughnessFactor=mix(.82,.6,groom);`)
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vNw;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vNw=normalize(objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vNw;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-float sl=1.-vNw.y; float tl=smoothstep(330.,380.,vW.y);
+float sl=1.-vNw.y; float tl=smoothstep(660.,760.,vW.y);
 vec3 c=mix(vec3(.26,.34,.3),vec3(.97,.98,1.),tl);
 c=mix(c,vec3(.5,.5,.52),smoothstep(.45,.65,sl)*tl);
 diffuseColor.rgb*=c;`);
@@ -173,17 +192,17 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 float sl=1.-vNw.y, n1=fb(vW.xz*.045), n2=fb(vW.xz*.011+7.);
-float tl=smoothstep(330.,385.,vW.y+(n2-.5)*40.);                       // tree line ~1950 m
+float tl=smoothstep(660.,770.,vW.y+(n2-.5)*80.);                       // tree line ~1950 m
 vec3 forest=mix(vec3(.16,.24,.2),vec3(.33,.4,.36),smoothstep(.45,.75,n1));
 forest=mix(forest,vec3(.93,.95,.98),smoothstep(.55,.8,fb(vW.xz*.09))*.45); // snow between the trees
 vec3 snow=mix(vec3(.86,.9,.97),vec3(1.),smoothstep(.2,.8,n1));
-float dw=(1.-smoothstep(500.,560.,vW.y))*smoothstep(.55,.7,fb(vW.xz*.06))*.55;   // dwarf pine poking through
+float dw=(1.-smoothstep(1000.,1120.,vW.y))*smoothstep(.55,.7,fb(vW.xz*.06))*.55;   // dwarf pine poking through
 snow=mix(snow,vec3(.3,.36,.32),dw*(1.-smoothstep(.5,.7,sl)));
 float rk=smoothstep(.17,.3,sl+(n1-.5)*.22);                           // cliffs and rocky ribs
 float gul=fb(vec2((vW.x*.7+vW.z*.7)*.22,vW.y*.03)), ledge=smoothstep(.55,.75,fb(vec2((vW.x-vW.z)*.08,vW.y*.6)));   // snowy couloirs + bands
 vec3 rock=mix(vec3(.36,.34,.33),vec3(.6,.57,.54),fb(vW.xz*.2+vec2(0.,vW.y*.3)));
 rock=mix(rock,vec3(.93,.95,1.),max(smoothstep(.5,.72,gul)*.85,ledge*.6)*(1.-smoothstep(.45,.7,sl))+smoothstep(.62,.8,gul)*.5);
-vec3 c=mix(forest,snow,tl); c=mix(c,rock,rk*smoothstep(300.,360.,vW.y));
+vec3 c=mix(forest,snow,tl); c=mix(c,rock,rk*smoothstep(600.,720.,vW.y));
 diffuseColor.rgb*=c;`);
     };
     const musala = new THREE.Mesh(mg, mm); musala.name = 'musala'; back.add(musala);
@@ -197,16 +216,16 @@ diffuseColor.rgb*=c;`);
     const cx = G.x0 + W / 2, cz = G.z0 + D / 2, h1 = x => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); }, N = 360;
     const n1 = (x, p) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return h1(((i % p) + p) % p) * (1 - u) + h1((((i + 1) % p) + p) % p) * u; };
     const rid = (t, k, s) => { let a = 0, m = .55, p = k; for (let o = 0; o < 5; o++) { a += m * (1 - Math.abs(n1(t * p + s * 0, p) * 2 - 1)); m *= .5; p *= 2; } return a; };
-    for (const [L, [R0, H, base, k, ph]] of [[6000, 330, 10, 41, 0], [7800, 640, 90, 31, .37], [9800, 980, 170, 23, .71]].entries()) {
+    for (const [L, [R0, H, base, k, ph]] of [[12000, 660, 20, 41, 0], [15600, 1280, 180, 31, .37], [19600, 1960, 340, 23, .71]].entries()) {
       const rp = [], rc = [], ri = [], Y = 7;
       for (let a = 0; a <= N; a++) { const u = (a / N + ph) % 1, t = a / N * Math.PI * 2, top = base + H * rid(u, k, L) ** 1.9 * (.8 + .35 * Math.sin(t * 2 + L * 2.1)), sp = rid((u * 3) % 1, 37, L);
-        for (let q = 0; q <= Y; q++) { const f = q / Y, r = R0 - (1 - f) * 900, y = -120 + (top + 120) * f ** .8 * (f === 1 ? 1 : .9 + .2 * n1(u * 90 + q * 7, 900)), sn = Math.max(0, Math.min(1, (y - 70 - 110 * (sp - .5)) / 80)), v = .8 + .2 * n1(u * 240 + q * 3, 2400);
+        for (let q = 0; q <= Y; q++) { const f = q / Y, r = R0 - (1 - f) * 1800, y = -240 + (top + 240) * f ** .8 * (f === 1 ? 1 : .9 + .2 * n1(u * 90 + q * 7, 900)), sn = Math.max(0, Math.min(1, (y - 140 - 220 * (sp - .5)) / 160)), v = .8 + .2 * n1(u * 240 + q * 3, 2400);
           rp.push(cx + Math.cos(t) * r, y, cz + Math.sin(t) * r); rc.push((.2 + sn * .72) * v, (.27 + sn * .68) * v, (.34 + sn * .66) * v); } }
       for (let a = 0; a < N; a++) for (let q = 0; q < Y; q++) { const k = a * (Y + 1) + q; ri.push(k, k + 1, k + Y + 1, k + 1, k + Y + 2, k + Y + 1); }
       const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); rg.setIndex(ri); rg.computeVertexNormals();
       ring.add(new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); }
   }
-  const zPow = G.z0 + ((G.base_rows || G.rows) - 1) * G.step - 90;
+  const zPow = G.z0 + ((G.base_rows || G.rows) - 1) * G.step - 180;
   // ---------- rideable roofs + solid walls (the snow-park buildings) ----------
   // roof: oriented rect (cx,cz, axis ux,uz, half sizes hu,hv), top(u,v) = absolute y.  wall: oriented rect up to y1 – riding into it is a crash.
   const roofs = [], walls = [], solidHash = new Map(), clamp = (v, a, b) => Math.min(b, Math.max(a, v));

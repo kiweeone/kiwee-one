@@ -39,7 +39,7 @@ export function makePark(T, world, scene) {
   // ---------- blue boost flakes ----------
   const tex = flakeTex('#00a2ff', '#7fd4ff');
   const bmat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
-  function boosts(k, dists) { for (const d of dists) { const x = k.x - k.ux * d, z = k.z - k.uz * d, s = new THREE.Sprite(bmat); s.scale.set(1.05, 1.05, 1); s.position.set(x, T.heightAt(x, z) + 1.1, z); scene.add(s); const b = { s, x, z, got: false, ph: d * .4, back: 0 }; out.boosts.push(b); (k.bs || (k.bs = [])).push(b); } }
+  function boosts(k, dists) { for (const d of dists) { const x = k.x - k.ux * d, z = k.z - k.uz * d, s = new THREE.Sprite(bmat); s.layers.set(1); s.scale.set(1.05, 1.05, 1); s.position.set(x, T.heightAt(x, z) + 1.1, z); scene.add(s); const b = { s, x, z, got: false, ph: d * .4, back: 0 }; out.boosts.push(b); (k.bs || (k.bs = [])).push(b); } }
   // a landing ramp: a long wedge of snow, highest at the knuckle (s = 0), down to nothing at s = LL
   function landRamp(lx, lz, ux, uz, LL, LH, W) {
     const lf = (x, z) => { const s = (x - lx) * ux + (z - lz) * uz, t = (x - lx) * -uz + (z - lz) * ux; if (s < -3 || s > LL || Math.abs(t) > W) return 0; return LH * ss(-3, 1.5, s) * (1 - s / LL) ** 1.3 * (1 - ss(W - 2, W, Math.abs(t))); };

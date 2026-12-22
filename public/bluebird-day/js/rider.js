@@ -235,10 +235,10 @@ export async function makeRider(base, scene) {
         let nv = v - (slip * 2.2 + S.brake * 7.5) * dt * Math.min(v, 12) * .35;
         // snow friction + air drag
         const mu = pow > .5 ? .046 : S.onPiste ? .032 : .09;
-        const loss = (mu * G * n.y + (S.tuck > .5 ? .0028 : .0042) * nv * nv) * dt;
+        const loss = (mu * G * n.y + (S.tuck > .5 ? .00185 : .0029) * nv * nv) * dt;
         if (S.pushT > 0) S.pushT -= dt;
         if (S.boost > 0) { S.boost -= dt; const k2 = Math.min(1, S.boost); nv += .25 * dt * k2 - loss * (1 - k2) * .6 - loss * .4; } else nv -= loss;
-        S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, S.boost > 0 ? 30 : pow > .5 ? 24 : 27)));
+        S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, S.boost > 0 ? 38 : pow > .5 ? 28 : 36)));
       }
       if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < 0) fp2.negate(); S.vel.addScaledVector(fp2, (speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;
       S.pos.addScaledVector(S.vel, dt);

@@ -130,7 +130,7 @@ export function makeMusala(T, world, scene) {
   { const r = world.runs.find(q => q.free), a = r.pts[2], b = r.pts[5], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), x = a[0] - dz / L * 7, z = a[2] + dx / L * 7;
     out.sign = put(freerideSign(), x, z, Math.atan2(dx, dz) + Math.PI, -.2); }
   // boulders around the summit
-  { const parts = [], R = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(5), st0 = world.grid.step;
+  { const parts = [], R = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(5), st0 = world.lakeStep;
     // rocks poking out of the snow round the lake shores, so the frozen lakes read from the slope above
     for (const L of W.lakes) { const rx = L.cols * st0 / 2 / 1.25, rz = L.rows * st0 / 2 / 1.25, n = Math.round((rx + rz) * .45);
       for (let i = 0; i < n; i++) { const a = R() * 6.28, k = 1.02 + R() * .22, x = L.c[0] + Math.cos(a) * rx * k, z = L.c[1] + Math.sin(a) * rz * k; if (world.runs.find(q => q.free).pts.some(p => Math.hypot(p[0] - x, p[2] - z) < 14)) continue;
@@ -145,7 +145,7 @@ export function makeMusala(T, world, scene) {
   const h21 = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
   const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return (h21(i, j) * (1 - u) + h21(i + 1, j) * u) * (1 - v) + (h21(i, j + 1) * (1 - u) + h21(i + 1, j + 1) * u) * v; };
   const lakeMat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: .35, metalness: .05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const st = world.grid.step;
+  const st = world.lakeStep;
   for (const L of W.lakes) {
     const pos = [], col = [], idx = [], C = L.cols, Rr = L.rows;
     for (let i = 0; i < Rr; i++) for (let j = 0; j < C; j++) {

@@ -16,7 +16,7 @@ export function makePeakPin(world, scene) {
   s.center.set(.5, .02); s.scale.set(.15, .15 * 300 / 512, 1); s.renderOrder = 10;
   const sm = scene.children.find(o => o.userData && o.userData.musala)?.userData.musala, top = world.musala ? world.musala.summit : sm ? sm.summit : [pk.x, (pk.ele - world.Y0) * world.WS, pk.z];
   s.position.set(top[0], top[1] + 8, top[2]); scene.add(s);
-  return { s, update(t, cam) { s.position.y = top[1] + 14 + Math.sin(t * 2) * 3; if (cam) s.visible = Math.hypot(cam.x - top[0], cam.z - top[2]) > 700 && cam.z < 1150; } };   // hidden once you're up there
+  return { s, update(t, cam) { s.position.y = top[1] + 14 + Math.sin(t * 2) * 3; if (cam) s.visible = Math.hypot(cam.x - top[0], cam.z - top[2]) > 1400 && cam.z < 2300; } };   // hidden once you're up there
 }
 
 // ---------- a push pin over a spot: big map pin with a label, sized in screen space, bobbing ----------

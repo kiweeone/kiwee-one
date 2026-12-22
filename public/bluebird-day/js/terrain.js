@@ -193,15 +193,18 @@ diffuseColor.rgb*=c;`);
   // far ring of generic peaks to close the horizon
   const ring = new THREE.Group();
   {
-    const rg = new THREE.BufferGeometry(), rp = [], ri = [], N = 160, R0 = 5200, R1 = 7600;
-    const cx = G.x0 + W / 2, cz = G.z0 + D / 2;
-    for (let a = 0; a <= N; a++) {
-      const t = a / N * Math.PI * 2, n = Math.sin(t * 7) * .5 + Math.sin(t * 13 + 1) * .3 + Math.sin(t * 29 + 2) * .2;
-      rp.push(cx + Math.cos(t) * R0, -60, cz + Math.sin(t) * R0, cx + Math.cos(t) * R1, 380 + n * 260 + (Math.sin(t) > .3 ? 160 : 0), cz + Math.sin(t) * R1);
-    }
-    for (let a = 0; a < N; a++) { const k = a * 2; ri.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setIndex(ri); rg.computeVertexNormals();
-    ring.add(new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#c9d9ee', side: THREE.DoubleSide, fog: true })));
+    // three ridgelines, one behind the other: forest below, snow on top; the haze separates them
+    const cx = G.x0 + W / 2, cz = G.z0 + D / 2, h1 = x => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); }, N = 360;
+    const n1 = (x, p) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return h1(((i % p) + p) % p) * (1 - u) + h1((((i + 1) % p) + p) % p) * u; };
+    const rid = (t, k, s) => { let a = 0, m = .55, p = k; for (let o = 0; o < 5; o++) { a += m * (1 - Math.abs(n1(t * p + s * 0, p) * 2 - 1)); m *= .5; p *= 2; } return a; };
+    for (const [L, [R0, H, base, k, ph]] of [[6000, 330, 10, 41, 0], [7800, 640, 90, 31, .37], [9800, 980, 170, 23, .71]].entries()) {
+      const rp = [], rc = [], ri = [], Y = 7;
+      for (let a = 0; a <= N; a++) { const u = (a / N + ph) % 1, t = a / N * Math.PI * 2, top = base + H * rid(u, k, L) ** 1.9 * (.8 + .35 * Math.sin(t * 2 + L * 2.1)), sp = rid((u * 3) % 1, 37, L);
+        for (let q = 0; q <= Y; q++) { const f = q / Y, r = R0 - (1 - f) * 900, y = -120 + (top + 120) * f ** .8 * (f === 1 ? 1 : .9 + .2 * n1(u * 90 + q * 7, 900)), sn = Math.max(0, Math.min(1, (y - 70 - 110 * (sp - .5)) / 80)), v = .8 + .2 * n1(u * 240 + q * 3, 2400);
+          rp.push(cx + Math.cos(t) * r, y, cz + Math.sin(t) * r); rc.push((.2 + sn * .72) * v, (.27 + sn * .68) * v, (.34 + sn * .66) * v); } }
+      for (let a = 0; a < N; a++) for (let q = 0; q < Y; q++) { const k = a * (Y + 1) + q; ri.push(k, k + 1, k + Y + 1, k + 1, k + Y + 2, k + Y + 1); }
+      const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); rg.setIndex(ri); rg.computeVertexNormals();
+      ring.add(new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); }
   }
   const zPow = G.z0 + ((G.base_rows || G.rows) - 1) * G.step - 90;
   // ---------- rideable roofs + solid walls (the snow-park buildings) ----------
@@ -218,5 +221,5 @@ diffuseColor.rgb*=c;`);
   function wallAt(x, z, y) { const L = near(x, z); if (!L) return null; for (const w of L) { if (w.top || w.off) continue; const [u, v] = loc(w, x, z); if (Math.abs(u) > w.hu || Math.abs(v) > w.hv) continue; if (w.test ? w.test(u, v, y) : y < w.y1 - .9 && y > w.y0) return w; } return null; }
   const powRun = world.musala ? world.musala.run + 1 : -1;
   const powAt = (x, z) => sample(groom, x, z) >= 64 ? 0 : sample(runId, x, z) === powRun ? 1 : z < zPow ? 0 : Math.min(1, (z - zPow) / 60);
-  return { heightAt, rawH, normalAt, sample, powAt, roofs, walls, solidHash, roofAt, groundAt, surfNormal, wallAt, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat };
+  return { heightAt, rawH, normalAt, sample, powAt, roofs, walls, solidHash, roofAt, groundAt, surfNormal, wallAt, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat, backdrop: B };
 }

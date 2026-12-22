@@ -1,3 +1,4 @@
+import { installHaze, makeLook } from './look.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
@@ -29,18 +30,7 @@ addEventListener('resize', fit); fit();
 // bluebird sky: deep blue zenith → pale horizon, sun glow; sun south-east ~27° up (late morning, mid-winter)
 const az = THREE.MathUtils.degToRad(128), el = THREE.MathUtils.degToRad(27);
 const sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
-const sky = new THREE.Mesh(new THREE.SphereGeometry(16000, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: sunDir } },
-  vertexShader: 'varying vec3 vD;void main(){vD=normalize(position);vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
-  fragmentShader: `varying vec3 vD;uniform vec3 uSun;
-  void main(){float h=clamp(vD.y,-.2,1.);
-   vec3 zen=vec3(.07,.30,.78),mid=vec3(.22,.52,.92),hor=vec3(.70,.84,.97);
-   vec3 c=mix(hor,mid,smoothstep(0.,.22,h));c=mix(c,zen,smoothstep(.2,.85,h));
-   float s=max(dot(normalize(vD),uSun),0.);c+=vec3(1.,.93,.78)*(pow(s,900.)*6.+pow(s,24.)*.22+pow(s,4.)*.06);
-   if(h<0.)c=mix(hor,vec3(.86,.9,.95),smoothstep(0.,-.2,h));
-   gl_FragColor=vec4(c,1.);}`
-}));
-sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+installHaze();   // sky, haze and cloud sea live in look.js
 scene.fog = new THREE.Fog('#b9d4f2', 1800, 11000);
 const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .3;
 const hemi = new THREE.HemisphereLight('#6fa6ff', '#eef3fb', .5); scene.add(hemi);
@@ -53,6 +43,7 @@ progress(.05, 'Loading the mountain…');
 const world = await fetch(BASE + 'data/world.json').then(r => r.json());
 const T = await loadTerrain(BASE, world); scene.add(T.group, T.back, T.ring);
 T.uniforms.uSun.value.copy(sunDir);
+const look = makeLook({ R, scene, sun, hemi, sunDir, T, MOBILE }); window.__look = look;
 progress(.35, 'Growing the forest…');
 await new Promise(r => setTimeout(r, 0));
 const furniture = makePisteStuff(T, world, scene);
@@ -179,6 +170,7 @@ function readInput(dt) {
 }
 
 // ---------- game state ----------
+let lookMode = '';
 let nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
 let headBone = null, hikeShown = false, roofT = 0, wasAir = false, wallHit = false, bestCombo = null; const combo = { n: 0, pts: 0, gT: 0 };
 function comboAdd(p) { combo.n++; combo.pts += p; combo.gT = 0; const el = $('combo'); if (combo.n >= 2) { el.innerHTML = `COMBO ×${combo.n}<small>${Math.round(combo.pts)} pts</small>`; el.classList.add('on'); } }
@@ -760,7 +752,7 @@ function frame() {
     $('gclock').textContent = gFromMid ? `${Math.round(k * 12)} / 12 min · 1,836 → 2,369 m` : `${Math.round(k * 25)} / 25 min · 1,315 → 2,369 m`;
     if (k >= 1) { G.lock = null; G.hideD = null; $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); if (gFromMid) { const s = startPos('yastrebets'); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride'; rider.board.visible = true; camSnap = true; lastRun = -1; } else resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
   }
-  sky.position.copy(cam.position); T.update(cam); pin && pin.update(T0, cam.position); for (const p of pins) p.update(T0, mode === 'ride' ? cam.position : { x: 1e6, z: 1e6 });
+  if (camSnap || mode !== lookMode) { look.snap(); lookMode = mode; } look.update(dt, cam, sun.target.position.y); T.update(cam); pin && pin.update(T0, cam.position); for (const p of pins) p.update(T0, mode === 'ride' ? cam.position : { x: 1e6, z: 1e6 });
   if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400); moreCrowd.update(dt, T0, true); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt); updPuff(dt);
   for (const f of furniture.flakes) if (!f.got) { f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }

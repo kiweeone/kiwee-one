@@ -191,7 +191,7 @@ function startPos(which) {
   return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) };
 }
 let carpetRide = null, cocoaHint = false, carpetHint = false;
-let adminRun = false;   // spawned from the admin map: no best time, no top 10, no season kilometres
+let adminRun = false;   // started from the map: counts for the top 10 and the season kilometres, only not as a best time
 function resetRun(which) { adminRun = false; carpetRide = null; cocoaHint = false; carpetHint = false;
   route = which; const s = startPos(which); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride';
   rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false;
@@ -345,9 +345,8 @@ const cocoaSpot = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(
 const pins = [makeSpotPin(scene, T.pipe.point(T.pipe.L * .5, 0)[0], T.pipe.floor(T.pipe.L * .5) + T.pipe.H + 5, T.pipe.point(T.pipe.L * .5, 0)[1], 'HALF PIPE', 'hold push · let go going up', '#1640c8', 48, 420), makeSpotPin(scene, cocoaSpot.x, T.heightAt(cocoaSpot.x, cocoaSpot.z), cocoaSpot.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700)];
 if (park.carpet) { const c = park.carpet.pts[0]; pins.push(makeSpotPin(scene, c[0], c[1], c[2], 'MAGIC CARPET', 'ride up · lap the park', '#2f7bff', 4, 260)); }
 function finishRun(skip = false) {
-  skip = skip || adminRun;
   setMode('cocoa'); cocoaT = 0;
-  if (!skip && started && (!best || runT < best)) { best = runT; try { localStorage.setItem('bbd-best', String(best)); } catch (_) {} }
+  if (!skip && !adminRun && started && (!best || runT < best)) { best = runT; try { localStorage.setItem('bbd-best', String(best)); } catch (_) {} }
   const cf = huts.cafe.position, out = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y));
   const x = cf.x + out.x * 13, z = cf.z + out.z * 13;
   rider.S.mode = 'cocoa'; rider.S.vel.set(0, 0, 0); rider.board.visible = false; rider.binds.front.visible = rider.binds.rear.visible = false; rider.mug.visible = true;
@@ -358,9 +357,9 @@ function finishRun(skip = false) {
   $('lb').innerHTML = '';
   if (!skip && started && nameOk()) { const score = Math.round(trickPts) + flakes * 25, me = nmIn.value;
     $('lb').innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">Posting your run…</div>`;
-    rpc('bbd_submit', { p_name: me, p_route: route || 'yastrebets', p_score: score, p_time: +runT.toFixed(1) }).then(r => showBoard(r, me, score)); }
+    rpc('bbd_submit', { p_name: me, p_route: route || 'yastrebets', p_score: score, p_time: adminRun ? 36000 : +runT.toFixed(1) }).then(r => showBoard(r, me, score)); }
   else {   // the chart is always there, also after a ride that doesn't count
-    const why = adminRun ? 'practice ride from the map · not counted' : 'this ride was not counted';
+    const why = 'this ride was not counted';
     $('lb').innerHTML = `<div class="h">Top 10 · everyone <span>${why}</span></div><div class="wait">Loading…</div>`;
     rpc('bbd_top', {}).then(top => showBoard(top && { top }, nameOk() ? nmIn.value : '', 0, why)); }
   setTimeout(() => { if (mode === 'cocoa') $('cocoa').classList.add('on'); }, 1200);
@@ -372,7 +371,7 @@ function showBoard(r, me, score, why) {
   if (!r || !r.top) { el.innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">The scoreboard is offline right now. Your run still counts here.</div>`; return; }
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rows = r.top.map((t, i) => `<li class="${t.name === me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(t.name)}</b><i>${esc(RLAB[t.route] || t.route)}</i><em>${(+t.score).toLocaleString('en-US')}</em></li>`).join('');
-  if (why) { el.innerHTML = `<div class="h">Top 10 · everyone <span>${why}</span></div><ol>${rows}</ol><div class="wait" style="margin-top:8px">Take the gondola up and ride down from the top to get on the list.</div>`; return; }
+  if (why) { el.innerHTML = `<div class="h">Top 10 · everyone <span>${why}</span></div><ol>${rows}</ol><div class="wait" style="margin-top:8px">Ride down to the café yourself to get on the list.</div>`; return; }
   const mine = r.top.some(t => t.name === me) ? '' : `<li class="me"><span>${r.place}</span><b>${esc(me)}</b><i>your best</i><em>${(+r.best).toLocaleString('en-US')}</em></li>`;
   el.innerHTML = `<div class="h">Top 10 · everyone <span>${esc(me)} · this run ${score.toLocaleString('en-US')} · best ${(+r.best).toLocaleString('en-US')} · #${r.place}</span></div><ol>${rows}</ol>${mine ? `<ol style="margin-top:6px">${mine}</ol>` : ''}`;
 }
@@ -647,7 +646,7 @@ function frame() {
       if ((segD < 2.4 || (S.pos.x - c0[0]) ** 2 + (S.pos.z - c0[2]) ** 2 < 36) && Math.hypot(S.vel.x, S.vel.z) < 16) { carpetRide = { s: 0 }; S.mode = 'stand'; S.rail = null; toast('Magic carpet ↑ back to the top of the park', 1400); blip(523, .1, 'triangle', .1); } }
     rider.sync(dt, T); rider.pose(dt, input);
     const S = rider.S, sp = S.vel.length();
-    if (!adminRun) kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;
+    kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;
     if (MOBILE && document.body.classList.contains('air') !== !!S.air) document.body.classList.toggle('air', !!S.air);   // real kilometres (the map is at half scale)
     if ((T0 * 4 | 0) !== ((T0 - dt) * 4 | 0)) showKm();
     if (!started && S.pos.distanceTo(startPos(route).p) > 12) { started = true; }

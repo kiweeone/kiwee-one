@@ -7,6 +7,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, cabinGeo, chairBody, barGeo, gripGeo, CHAIR } from './world.js';
 import { gorgeWarnings } from './pipe.js';
+import { adminOn, makeAdmin } from './admin.js';
 import { makePeakPin, makeSpotPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeMusala } from './musala.js';
@@ -189,7 +190,8 @@ function startPos(which) {
   return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) };
 }
 let carpetRide = null, cocoaHint = false, carpetHint = false;
-function resetRun(which) { carpetRide = null; cocoaHint = false; carpetHint = false;
+let adminRun = false;   // spawned from the admin map: no best time, no top 10, no season kilometres
+function resetRun(which) { adminRun = false; carpetRide = null; cocoaHint = false; carpetHint = false;
   route = which; const s = startPos(which); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride';
   rider.board.visible = true; rider.binds.front.visible = rider.binds.rear.visible = true; rider.mug.visible = false;
   for (const f of furniture.flakes) { f.got = false; f.s.visible = true; }
@@ -341,6 +343,7 @@ const cocoaSpot = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(
 const pins = [makeSpotPin(scene, T.pipe.point(T.pipe.L * .5, 0)[0], T.pipe.floor(T.pipe.L * .5) + T.pipe.H + 5, T.pipe.point(T.pipe.L * .5, 0)[1], 'HALF PIPE', 'hold push · let go going up', '#1640c8', 48, 420), makeSpotPin(scene, cocoaSpot.x, T.heightAt(cocoaSpot.x, cocoaSpot.z), cocoaSpot.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700)];
 if (park.carpet) { const c = park.carpet.pts[0]; pins.push(makeSpotPin(scene, c[0], c[1], c[2], 'MAGIC CARPET', 'ride up · lap the park', '#2f7bff', 4, 260)); }
 function finishRun(skip = false) {
+  skip = skip || adminRun;
   setMode('cocoa'); cocoaT = 0;
   if (!skip && started && (!best || runT < best)) { best = runT; try { localStorage.setItem('bbd-best', String(best)); } catch (_) {} }
   const cf = huts.cafe.position, out = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y));
@@ -354,7 +357,7 @@ function finishRun(skip = false) {
   if (!skip && started && nameOk()) { const score = Math.round(trickPts) + flakes * 25, me = nmIn.value;
     $('lb').innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">Posting your run…</div>`;
     rpc('bbd_submit', { p_name: me, p_route: route || 'yastrebets', p_score: score, p_time: +runT.toFixed(1) }).then(r => showBoard(r, me, score)); }
-  setTimeout(() => $('cocoa').classList.add('on'), 1200);
+  setTimeout(() => { if (mode === 'cocoa') $('cocoa').classList.add('on'); }, 1200);
   blip(523, .3, 'triangle', .15); setTimeout(() => blip(659, .3, 'triangle', .15), 160); setTimeout(() => blip(784, .5, 'triangle', .15), 320);
 }
 const RLAB = { yastrebets: 'Yastrebets', markudjik: 'Markudjik', musala: 'Musala', park: 'Park' };
@@ -636,7 +639,7 @@ function frame() {
       if ((segD < 2.4 || (S.pos.x - c0[0]) ** 2 + (S.pos.z - c0[2]) ** 2 < 36) && Math.hypot(S.vel.x, S.vel.z) < 16) { carpetRide = { s: 0 }; S.mode = 'stand'; S.rail = null; toast('Magic carpet ↑ back to the top of the park', 1400); blip(523, .1, 'triangle', .1); } }
     rider.sync(dt, T); rider.pose(dt, input);
     const S = rider.S, sp = S.vel.length();
-    kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;
+    if (!adminRun) kmPending += Math.hypot(S.vel.x, S.vel.z) * dt / world.WS / 1000;
     if (MOBILE && document.body.classList.contains('air') !== !!S.air) document.body.classList.toggle('air', !!S.air);   // real kilometres (the map is at half scale)
     if ((T0 * 4 | 0) !== ((T0 - dt) * 4 | 0)) showKm();
     if (!started && S.pos.distanceTo(startPos(route).p) > 12) { started = true; }
@@ -823,5 +826,11 @@ function sim(sec, ids, shotEvery = 0) {
   sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos);
   return { t: +t.toFixed(1), log, wl, wipes: rider.S.events.filter(e => e === 'wipe').length, end: [rider.S.pos.x, rider.S.pos.z].map(Math.round), finish: Math.round(Math.hypot(rider.S.pos.x - finish.x, rider.S.pos.z - finish.z)) };
 }
-window.__ok = true; window.__game = { R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto, squirrels, HBD };
+function spawnAt(x, z, h) {
+  if (mode !== 'ride') quitToTitle(); togglePause(false); $('title').classList.remove('on'); if (!AC) startAudio(); tilt0 = null;
+  resetRun(z > 2300 ? 'markudjik' : 'yastrebets'); setMode('ride'); adminRun = true; const p = new THREE.Vector3(x, 0, z);
+  rider.setStart(T, p, h); rider.S.mode = 'ride'; trees.update(x, z, true); camSnap = true; for (const k in keys) keys[k] = 0;
+}
+let admin = null; adminOn().then(ok => { if (ok) admin = makeAdmin({ T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); }).catch(() => {});
+window.__ok = true; window.__game = { get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

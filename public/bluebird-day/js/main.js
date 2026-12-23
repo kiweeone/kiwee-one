@@ -359,14 +359,20 @@ function finishRun(skip = false) {
   if (!skip && started && nameOk()) { const score = Math.round(trickPts) + flakes * 25, me = nmIn.value;
     $('lb').innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">Posting your run…</div>`;
     rpc('bbd_submit', { p_name: me, p_route: route || 'yastrebets', p_score: score, p_time: +runT.toFixed(1) }).then(r => showBoard(r, me, score)); }
+  else {   // the chart is always there, also after a ride that doesn't count
+    const why = adminRun ? 'practice ride from the map · not counted' : 'this ride was not counted';
+    $('lb').innerHTML = `<div class="h">Top 10 · everyone <span>${why}</span></div><div class="wait">Loading…</div>`;
+    rpc('bbd_top', {}).then(top => showBoard(top && { top }, nameOk() ? nmIn.value : '', 0, why)); }
   setTimeout(() => { if (mode === 'cocoa') $('cocoa').classList.add('on'); }, 1200);
   blip(523, .3, 'triangle', .15); setTimeout(() => blip(659, .3, 'triangle', .15), 160); setTimeout(() => blip(784, .5, 'triangle', .15), 320);
 }
 const RLAB = { yastrebets: 'Yastrebets', markudjik: 'Markudjik', musala: 'Musala', park: 'Park' };
-function showBoard(r, me, score) {
-  const el = $('lb'); if (!r || !r.top) { el.innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">The scoreboard is offline right now. Your run still counts here.</div>`; return; }
+function showBoard(r, me, score, why) {
+  const el = $('lb'); if (why && (!r || !r.top)) { el.innerHTML = `<div class="h">Top 10 · everyone <span>${why}</span></div><div class="wait">The scoreboard is offline right now.</div>`; return; }
+  if (!r || !r.top) { el.innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">The scoreboard is offline right now. Your run still counts here.</div>`; return; }
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rows = r.top.map((t, i) => `<li class="${t.name === me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(t.name)}</b><i>${esc(RLAB[t.route] || t.route)}</i><em>${(+t.score).toLocaleString('en-US')}</em></li>`).join('');
+  if (why) { el.innerHTML = `<div class="h">Top 10 · everyone <span>${why}</span></div><ol>${rows}</ol><div class="wait" style="margin-top:8px">Take the gondola up and ride down from the top to get on the list.</div>`; return; }
   const mine = r.top.some(t => t.name === me) ? '' : `<li class="me"><span>${r.place}</span><b>${esc(me)}</b><i>your best</i><em>${(+r.best).toLocaleString('en-US')}</em></li>`;
   el.innerHTML = `<div class="h">Top 10 · everyone <span>${esc(me)} · this run ${score.toLocaleString('en-US')} · best ${(+r.best).toLocaleString('en-US')} · #${r.place}</span></div><ol>${rows}</ol>${mine ? `<ol style="margin-top:6px">${mine}</ol>` : ''}`;
 }

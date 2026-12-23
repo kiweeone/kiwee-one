@@ -64,6 +64,7 @@ const mus = makeMusala(T, world, scene);
     for (const p of dense) for (const w of T.solidHash.get(Math.floor(p[0] / 64) + ',' + Math.floor(p[2] / 64)) || []) {
     if (w.top || w.off) continue; if (Math.hypot(p[0] - w.cx, p[2] - w.cz) > Math.hypot(w.hu, w.hv) + rad) continue; if (w.clear) w.clear(p[0], p[2], rad); else if (T.wallAt(p[0], p[2], T.heightAt(p[0], p[2]) + .05) === w) w.off = true; } } }   // every building: rideable roof, solid walls
 const park = makePark(T, world, scene);
+trees.remove(t => (t.x - 505) ** 2 + (t.z + 3452) ** 2 < 27 * 27);   // no spruces in front of the Finish Line terrace, only its beeches
 trees.remove(t => { const p = T.pipe.near(t.x, t.z); return p && Math.abs(p.t) < T.pipe.W + 7; });
 { const C = 40, h = new Map(); for (const r of world.runs) if (!r.free) for (const p of r.pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((p[0] / C | 0) + a) + ',' + ((p[2] / C | 0) + b); (h.get(k) || h.set(k, []).get(k)).push(p); }   // no trunk closer than 2 m to the edge of a piste
   trees.remove(t => { for (const p of h.get((t.x / C | 0) + ',' + (t.z / C | 0)) || []) { const w = p[3] + 2; if ((p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < w * w) return true; } return false; }); }
@@ -326,6 +327,7 @@ function menuPanel(id) {   // one panel open at a time; while reading, the menu 
   if (open) $(id === 'howto' ? 'mHow' : 'mTricks').scrollIntoView({ block: 'start' }); else $('pause').scrollTop = $('pause').scrollHeight; }
 $('mHow').onclick = () => menuPanel('howto');
 $('mTricks').onclick = () => menuPanel('tricks');
+$('mMap').onclick = () => { togglePause(false); if (admin) admin.show(true); };
 $('mCocoa').onclick = () => { togglePause(false); finishRun(true); };
 $('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR3').onclick = () => { togglePause(false); if (world.musala) arriveSummit(); }; $('mR4').onclick = () => { togglePause(false); resetRun('park'); toast('🛹 Bluebird Park · blue flakes = speed, hit the kickers, link a combo', 3200); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
 $('mSound').onclick = () => { muted = !muted; $('mSound').firstChild.textContent = muted ? 'Sound: off' : 'Sound: on'; if (A.master) A.master.gain.value = muted ? 0 : .8; };
@@ -831,6 +833,6 @@ function spawnAt(x, z, h) {
   resetRun(z > 2300 ? 'markudjik' : 'yastrebets'); setMode('ride'); adminRun = true; const p = new THREE.Vector3(x, 0, z);
   rider.setStart(T, p, h); rider.S.mode = 'ride'; trees.update(x, z, true); camSnap = true; for (const k in keys) keys[k] = 0;
 }
-let admin = null; adminOn().then(ok => { if (ok) admin = makeAdmin({ T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); }).catch(() => {});
+let admin = null; adminOn().catch(() => false).then(ok => { admin = makeAdmin({ key: ok, T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); });
 window.__ok = true; window.__game = { get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

@@ -235,6 +235,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <div id="howto"></div>
     <button class="band b-violet" id="mTricks">Tricks<span class="arr">★</span></button>
     <div id="tricks" class="howlike"></div>
+    <button class="band" id="mMap" style="background:#1640c8;color:#fff"><span>Map · ride from anywhere<small>practice: these rides don't count for the top 10</small></span><span class="arr">📍</span></button>
     <button class="band b-gold" id="mCocoa" style="background:var(--orange);color:#fff">Go for hot cocoa now<span class="arr">☕</span></button>
     <button class="band b-gold" id="mR1">Restart · Yastrebets<span class="arr">↻</span></button>
     <button class="band b-green" id="mR2">Restart · Markudjik<span class="arr">↻</span></button>
@@ -293,8 +294,9 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
    <li><b>Tuck</b>: ${touch ? 'she tucks by herself on the straights' : 'hold W (or ↑) to go faster'}.</li>
    <li><b>Ollie</b>: ${touch ? 'hold JUMP to load up, let go to pop' : 'hold Space to load up, release to pop'}. Kickers on Haramiya, Yastrebets 1 &amp; 3, Popangelov, Markudjik 1 and Suhar send you higher.</li>
    <li><b>Tricks</b>: in the air ${touch ? 'hold SPIN' : 'hold A or D'} to spin and ${touch ? 'hold GRAB' : 'hold Space'} to grab – full list under <b>Tricks</b> in this menu.</li>
-   <li><b>Push along</b>: on the flats and uphill ${touch ? 'hold PUSH' : 'hold W / ↑'}: she unstraps the back foot and kicks along like on a skateboard (up to 30 km/h). Let go and she straps back in. Yellow flake trails show you the flat bits: each yellow flake is +10 km/h.</li><li><b>Take in the view</b>: slow down anywhere and ${touch ? 'tap the green “Look around” button (it shows when you stop, and at the viewpoints)' : 'press V'} – Maya steps off the board and you can look around. ${touch ? 'Tap it again' : 'V or Space'} to strap back in.</li>
+   <li><b>Push along</b>: on the flats and uphill ${touch ? 'hold PUSH' : 'hold W / ↑'}: she unstraps the back foot and kicks along like on a skateboard (up to about 18 km/h). Let go and she straps back in. Yellow flake trails show you the flat bits: each yellow flake is +10 km/h.</li><li><b>Take in the view</b>: slow down anywhere and ${touch ? 'tap the green “Look around” button (it shows when you stop, and at the viewpoints)' : 'press V'} – Maya steps off the board and you can look around. ${touch ? 'Tap it again' : 'V or Space'} to strap back in.</li>
    <li><b>Bluebird Park</b>: blue flakes are +20 km/h each. Hit the kickers in front of the lift stations with that speed and you land on the roof. Link air, roof and grab without stopping for a <b>COMBO</b> multiplier. Ride into a wall and you crash. The park itself is on the last stretch of Yastrebets 1 above the gondola base.</li>
+   <li><b>Map</b>: ${touch ? 'tap 📍 MAP' : 'press T'} and pick any spot on the mountain to ride from there${touch ? '' : '; B takes you back to the last spot'}. These practice rides don't count for the top 10.</li>
    <li><b>Musala</b>: ride the Markudjik 3 J-bar to the top and ${touch ? 'tap ⛰ Hike to Musala' : 'press M'}. Maya hikes the ridge to the summit (2,925 m) – look around, then strap in and drop into the unmarked powder past the frozen lakes and Musala Hut, back down to the bottom of Markudjik.</li>
    <li><b>Lifts</b>: ride up to the bottom of a chairlift or drag lift (Yastrebets Express, Markudjik 1, 2, 3, 0) and ${touch ? 'tap the yellow button' : 'press E'} to get on.</li>
    <li><b>Camera</b>: ${touch ? 'tap 👀' : 'press C or tap 👀'} to swap between behind Maya and in front of her.</li>

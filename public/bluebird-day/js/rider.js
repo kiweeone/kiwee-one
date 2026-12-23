@@ -168,10 +168,10 @@ export async function makeRider(base, scene) {
       const sway = Math.sin(S.waveT * 1.1) * .02;
       arm('Right', sh.clone().addScaledVector(Y, -.56).addScaledVector(Z, .1).addScaledVector(X, .06 + sway), sh.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5).addScaledVector(Z, .2));
       arm('Left', sl.clone().addScaledVector(Y, -.56).addScaledVector(Z, -.1).addScaledVector(X, .06 - sway), sl.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5).addScaledVector(Z, -.2));
-    } else if (K === 'sit') {   // hands resting on the thighs, near the knees
-      const kr = wpos(B.RightLeg), kl = wpos(B.LeftLeg);
-      arm('Right', wpos(B.RightUpLeg).lerp(kr, .7).addScaledVector(Y, .1), sh.clone().addScaledVector(Y, -.5).addScaledVector(X, -.4).addScaledVector(Z, .3));
-      arm('Left', wpos(B.LeftUpLeg).lerp(kl, .7).addScaledVector(Y, .1), sl.clone().addScaledVector(Y, -.5).addScaledVector(X, -.4).addScaledVector(Z, -.3));
+    } else if (K === 'sit') {   // hands on the thighs, or on the safety bar while it moves and once it's down
+      const kr = wpos(B.RightLeg), kl = wpos(B.LeftLeg), rw = S.railC ? S.railW || 0 : 0, rail = (z, o) => rw > 0 ? o.lerp(S.railC.clone().addScaledVector(Z, z).addScaledVector(Y, .035), rw) : o;
+      arm('Right', rail(.27, wpos(B.RightUpLeg).lerp(kr, .7).addScaledVector(Y, .1)), sh.clone().addScaledVector(Y, -.5).addScaledVector(X, -.4).addScaledVector(Z, .3));
+      arm('Left', rail(-.27, wpos(B.LeftUpLeg).lerp(kl, .7).addScaledVector(Y, .1)), sl.clone().addScaledVector(Y, -.5).addScaledVector(X, -.4).addScaledVector(Z, -.3));
     } else if (K === 'drag' && S.barP) {   // rear hand on the J-bar, front arm loose
       arm('Left', S.barP.clone(), sl.clone().addScaledVector(Y, -.5).addScaledVector(Z, -.5));
       arm('Right', sh.clone().addScaledVector(Z, .3).addScaledVector(Y, -.45).addScaledVector(X, .15), sh.clone().addScaledVector(Y, -.6).addScaledVector(X, -.4));

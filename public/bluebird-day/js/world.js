@@ -114,19 +114,41 @@ export function cabinGeo() {
 const tube = (pts, r = .035) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), Math.max(8, pts.length * 6), r, 6, false);
 const pad = (w, h, d, r) => { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y);
   const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 2, curveSegments: 4 }); g.translate(0, 0, -d / 2); return g; };
-export function chairBody(hang = 3.3) {
-  const parts = [];
-  const seat = pad(2.3, .5, .09, .1); seat.rotateX(-Math.PI / 2 + .1); seat.translate(0, .02, .12); parts.push(colorGeo(seat, '#24324f'));
-  const back = pad(2.3, .62, .08, .1); back.rotateX(-.18); back.translate(0, .42, -.17); parts.push(colorGeo(back, '#24324f'));
-  for (const x of [-1.2, 1.2]) parts.push(colorGeo(tube([[x, .02, .4], [x, .34, .38], [x, .38, .05], [x, .3, -.2], [x, .7, -.26]], .03), '#c9ced6'));
-  parts.push(colorGeo(tube([[-1.2, -.04, -.12], [0, -.06, -.12], [1.2, -.04, -.12]], .045), '#8d939b'));
-  parts.push(colorGeo(tube([[0, -.05, -.12], [0, .3, -.3], [0, .85, -.38], [0, 1.6, -.3], [0, hang, -.15]], .05), '#8d939b'));
-  // safety bar up: rail over the heads, swing arms down to the side pivots
-  parts.push(colorGeo(tube([[-1.18, .78, -.28], [-1.15, 1.3, -.05], [-.9, 1.42, .05], [.9, 1.42, .05], [1.15, 1.3, -.05], [1.18, .78, -.28]], .028), '#e8c66a'));
-  const grip = new THREE.BoxGeometry(.42, .24, .3); grip.translate(0, hang, -.15); parts.push(colorGeo(grip, '#5d6168'));
-  return mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g));
+const flat = a => mergeGeometries(a.map(g => g.index ? g.toNonIndexed() : g));
+const tubeQ = (pts, r, n, m) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), n, r, m, false);
+// one moulded seat: cushion, bend and backrest in a single curved shell
+function seatShell(w, lo) {
+  const c = new THREE.SplineCurve([[.37, -.05], [.33, .005], [.19, .012], [0, -.02], [-.13, -.02], [-.215, .07], [-.265, .3], [-.33, .66]].map(p => new THREE.Vector2(...p))).getPoints(lo ? 7 : 22), up = [], dn = [];
+  c.forEach((p, k) => { const a = c[Math.max(0, k - 1)], b = c[Math.min(c.length - 1, k + 1)], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, f = k / (c.length - 1), th = .034 * (.55 + .45 * Math.sin(Math.min(1, f * 5) * Math.PI / 2) * Math.sin(Math.min(1, (1 - f) * 6) * Math.PI / 2)); up.push(new THREE.Vector2(p.x + dy / L * th, p.y - dx / L * th)); dn.push(new THREE.Vector2(p.x - dy / L * th, p.y + dx / L * th)); });
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape([...up, ...dn.reverse()]), { depth: w - (lo ? 0 : .05), bevelEnabled: !lo, bevelThickness: .025, bevelSize: .02, bevelSegments: 3, curveSegments: 1 }); g.translate(0, 0, -(w - (lo ? 0 : .05)) / 2); g.rotateY(-Math.PI / 2); return g;
 }
-export function chairGeo() { return chairBody(3.3); }
+export const CHAIR = { barY: .64, barZ: -.3, open: -1.72, hangY: 1.0, hangZ: -.42 };   // pivot of the safety bar, its raised angle, and where the hanger starts
+// 4-seat chair: four moulded seats on a tube frame, a yoke behind the backs running into the hanger. hang = null leaves the hanger off
+export function chairBody(hang = 3.3, lo = false) {
+  const st = '#b4bcc5', dk = '#7c858f', P = [], m = lo ? 4 : 8, T_ = (p, r, c, n = 14) => P.push(colorGeo(tubeQ(p, r, lo ? Math.max(3, n >> 2) : n, m), c));
+  if (lo) { const s = seatShell(2.2, true); P.push(colorGeo(s, '#22345c')); }
+  else for (let k = 0; k < 4; k++) { const s = seatShell(.53, false); s.translate((k - 1.5) * .56, 0, 0); P.push(colorGeo(s, '#22345c')); }
+  T_([[-1.16, -.09, .2], [0, -.09, .2], [1.16, -.09, .2]], .026, st, 6); T_([[-1.16, -.1, -.12], [0, -.1, -.12], [1.16, -.1, -.12]], .032, st, 6);
+  if (!lo) for (const x of [-1.16, 1.16]) { T_([[x, -.09, .2], [x, -.1, 0], [x, -.1, -.14], [x, .04, -.29], [x, .34, -.345], [x, .62, -.385]], .026, st, 20); T_([[x, .3, -.33], [x, .29, -.12], [x, .27, .1], [x, .19, .2], [x, -.06, .2]], .022, st, 18); const pad_ = new THREE.CapsuleGeometry(.034, .26, 3, 8); pad_.rotateX(Math.PI / 2 + .07); pad_.translate(x, .3, -.04); P.push(colorGeo(pad_, '#23272d')); }
+  T_([[-1.16, .6, -.385], [0, .6, -.4], [1.16, .6, -.385]], .026, st, 6);
+  for (const s of [-1, 1]) T_([[s * .56, -.1, -.12], [s * .56, .02, -.32], [s * .54, .4, -.41], [s * .4, .72, -.43], [s * .14, .9, -.42], [0, CHAIR.hangY, CHAIR.hangZ]], .034, st, 26);
+  if (hang) { T_([[0, .97, -.42], [0, 1.35, -.45], [0, 2, -.36], [0, 2.7, -.12], [0, hang - .1, 0]], .046, st, 22); const g = gripGeo(lo); g.translate(0, hang, 0); P.push(g); }
+  return flat(P);
+}
+export function gripGeo(lo) {
+  const a = new THREE.CylinderGeometry(.075, .095, .3, lo ? 5 : 12); a.translate(0, -.09, 0); const b = new THREE.BoxGeometry(.15, .13, .46); const P = [colorGeo(a, '#7c858f'), colorGeo(b, '#4d545c')];
+  if (!lo) { for (const z of [-.14, .14]) { const w = new THREE.CylinderGeometry(.075, .075, .05, 14); w.rotateZ(Math.PI / 2); w.translate(.1, .03, z); P.push(colorGeo(w, '#2b3036')); } const sp = new THREE.CylinderGeometry(.04, .04, .26, 10); sp.rotateX(Math.PI / 2); sp.translate(-.11, 0, 0); P.push(colorGeo(sp, '#d8402f')); }
+  return flat(P);
+}
+// safety bar with foam grips and two foot rests, modelled closed, around its own pivot. rotation.x = CHAIR.open lifts it over the heads
+export function barGeo(lo = false) {
+  const st = '#c3cad2', P = [], y0 = -CHAIR.barY, z0 = -CHAIR.barZ, T_ = (p, r, c, n) => P.push(colorGeo(tubeQ(p.map(q => [q[0], q[1] + y0, q[2] + z0]), r, lo ? Math.max(3, n >> 2) : n, lo ? 4 : 8), c));
+  T_([[-1.21, .64, -.3], [-1.21, .6, -.05], [-1.2, .42, .27], [-1.1, .33, .4], [-.8, .32, .42], [0, .32, .42], [.8, .32, .42], [1.1, .33, .4], [1.2, .42, .27], [1.21, .6, -.05], [1.21, .64, -.3]], .022, st, 60);
+  if (!lo) for (let k = 0; k < 4; k++) { const f = new THREE.CapsuleGeometry(.036, .36, 4, 10); f.rotateZ(Math.PI / 2); f.translate((k - 1.5) * .54, .32 + y0, .42 + z0); P.push(colorGeo(f, '#1f2328')); }
+  for (const s of [-1, 1]) { T_([[s * .57, .32, .42], [s * .57, .1, .44], [s * .57, -.2, .43], [s * .57, -.38, .46], [s * .57, -.42, .6]], .019, st, 18); T_([[s * .57 - .42, -.425, .6], [s * .57, -.425, .61], [s * .57 + .42, -.425, .6]], .026, '#3a4048', 6); }
+  return flat(P);
+}
+export function chairGeo(lo) { const b = barGeo(lo); b.rotateX(CHAIR.open); b.translate(0, CHAIR.barY, CHAIR.barZ); return flat([chairBody(3.3, lo), b]); }   // empty chairs travel with the bar up
 export function jbarGeo() {
   const rod = new THREE.CylinderGeometry(.025, .025, 3.1, 5); rod.translate(0, -1.55, 0);
   const box = new THREE.CylinderGeometry(.09, .09, .5, 8); box.translate(0, -.1, 0);
@@ -475,7 +497,7 @@ function woodKiosk() {     // brown timber ticket kiosk with a window band and a
   return g;
 }
 function terminal(kind, label) {
-  const big = kind === 'gondola', W = big ? 13 : 9, L = big ? 16 : 10, H = big ? 6.4 : 5.3;
+  const big = kind === 'gondola', W = big ? 13 : 9, L = big ? 16 : 10, H = big ? 7.02 : 5.92;
   const g = new THREE.Group(), conc = concTex().clone(); conc.needsUpdate = true; conc.repeat.set(3, 2);
   const cM = MT({ map: conc }), steel = MT({ color: '#8e979f', metalness: .5, roughness: .45 }), roofC = big ? '#d9462b' : '#2f5f9e';
   const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 2, 1.2, L + 2), cM); slab.position.y = .6; slab.userData.noSolid = true; g.add(slab);
@@ -503,6 +525,7 @@ function terminal(kind, label) {
   return g;
 }
 
+const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, NEARC = PHONE ? 5 : 14, NEARD = PHONE ? 1225 : 4900;   // how many chairs get the full model, and how close (m²)
 export function makeLifts(T, world, scene) {
   T.parkCand = T.parkCand || []; T.buildings = T.buildings || [];   // park kicker candidates (park.js) + everything that should be solid (solids.js)
   const lifts = {}, Y = new THREE.Vector3(0, 1, 0), spin = [];
@@ -551,10 +574,10 @@ export function makeLifts(T, world, scene) {
         if (k === 'gondola' && sgn > 0) { const p = pts[i], t = gondolaBase(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(dir.x, dir.z)); scene.add(t); terms.push(t); T.buildings.push({ g: t, mode: 'open' }); spin.push({ bw: t.userData.bw, s: .35 }); continue; }
         if (k === 'gondola' && sgn < 0) { const p = pts[i], t = gondolaTop(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(-dir.x, -dir.z)); scene.add(t); terms.push(t); T.parkCand.push({ kind: 'gtop', g: t, name: 'Gondola top' }); T.buildings.push({ g: t, mode: 'open', walls: [[-7, 7, -32, -4, 11.23]] }); spin.push({ bw: t.userData.bw, s: -.35 }); continue; }
         const t = terminal(k === 'gondola' ? 'gondola' : 'chair', k === 'markudjik_2' ? 'МАРКУДЖИК 2 · MARKUDJIK 2' : null), p = pts[i];
-        t.position.set(p.x - dir.x * sgn * t.userData.L * .12, p.y - .6, p.z - dir.z * sgn * t.userData.L * .12);
+        t.position.set(p.x - dir.x * sgn * t.userData.L * .12, p.y - 1.22, p.z - dir.z * sgn * t.userData.L * .12);   // the concrete floor is flush with the snow: you glide onto it, not into it
         t.rotation.y = Math.atan2(dir.x * sgn, dir.z * sgn); scene.add(t); terms.push(t); if (k === 'markudjik_2') T.parkCand.push({ kind: 'term', g: t, name: sgn < 0 ? 'Markudjik 2 top' : 'Markudjik 2 base' }); { const u = t.userData; T.buildings.push({ g: t, mode: 'open', walls: [[-u.W / 2, u.W / 2, -u.L * .5, -u.L * .1, 1.2 + u.H * .62]] }); } spin.push({ bw: t.userData.bw, s: sgn * (k === 'gondola' ? .35 : .5) });
       }
-      if (k === 'gondola') { const t = terminal('gondola'), p = new THREE.Vector3(midN[0], T.heightAt(midN[0], midN[2]), midN[2]); t.userData.bw.visible = false; t.position.set(p.x, p.y - .6, p.z); t.rotation.y = Math.atan2(dir.x, dir.z); t.scale.set(1, 1, 1.5); scene.add(t); T.buildings.push({ g: t, mode: 'open' }); }
+      if (k === 'gondola') { const t = terminal('gondola'), p = new THREE.Vector3(midN[0], T.heightAt(midN[0], midN[2]), midN[2]); t.userData.bw.visible = false; t.position.set(p.x, p.y - 1.22, p.z); t.rotation.y = Math.atan2(dir.x, dir.z); t.scale.set(1, 1, 1.5); scene.add(t); T.buildings.push({ g: t, mode: 'open' }); }
     } else {
       if (k !== 'markudjik_carpet') for (const i of [0, pts.length - 1]) { const p = pts[i], hut = chalet(4.6, 3.8, 2.9, '#6e4b2e', false, { sign: i ? '' : l.name.toUpperCase() }); hut.scale.setScalar(.9); hut.position.set(p.x + side.x * 7, T.heightAt(p.x + side.x * 7, p.z + side.z * 7) - .3, p.z + side.z * 7); hut.rotation.y = Math.atan2(-side.x, -side.z); scene.add(hut); terms.push(hut); T.parkCand.push({ kind: 'hut', g: hut, name: `${l.name} ${i ? 'top' : 'bottom'} hut`, lift: k }); T.buildings.push({ g: hut, mode: 'box' }); }
     }
@@ -573,7 +596,8 @@ export function makeLifts(T, world, scene) {
     let veh = null;
     if (vehicles || (drag && k !== 'markudjik_carpet')) {
       const spacing = k === 'gondola' ? 30 : drag ? 13 : 15, n = Math.floor(LOOP.L / spacing);
-      veh = new THREE.InstancedMesh(k === 'gondola' ? cabinGeo() : drag ? jbarGeo() : chairGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .15 }), n);
+      veh = new THREE.InstancedMesh(k === 'gondola' ? cabinGeo() : drag ? jbarGeo() : chairGeo(true), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .2 }), n);
+      if (!drag && k !== 'gondola') { const hi = new THREE.InstancedMesh(chairGeo(false), veh.material, NEARC); hi.castShadow = true; hi.frustumCulled = false; hi.count = 0; scene.add(hi); veh.hi = hi; }
       veh.castShadow = true; veh.frustumCulled = false; scene.add(veh); veh.userData = { n, spacing, drop: k === 'gondola' ? 3.3 : drag ? 0 : 3.3, gondola: k === 'gondola', drag };
     }
     // loading spot: painted circle on the snow where you wait for the chair / J-bar
@@ -609,17 +633,17 @@ export function makeLifts(T, world, scene) {
     if (k === 'yastrebets_express' && load) expressDressing(T, scene, lifts[k]);
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), p = new THREE.Vector3(), p2 = new THREE.Vector3();
-  function update(dt) {
+  function update(dt, eye) {
     for (const s of spin) s.bw.rotation.y += dt * s.s;
     for (const l of Object.values(lifts)) {
-      if (!l.veh) continue; const { n, spacing, drop, gondola, drag } = l.veh.userData; if (l.lock != null) l.t = l.lock; else l.t += dt * (gondola ? 4.5 : drag ? 2.2 : 5);   // while Maya rides, the whole chain moves with her chair (no overtaking)
+      if (!l.veh) continue; const { n, spacing, drop, gondola, drag } = l.veh.userData, hi = l.veh.hi; let nh = 0; if (l.lock != null) l.t = l.lock; else l.t += dt * (gondola ? 4.5 : drag ? 2.2 : 5);   // while Maya rides, the whole chain moves with her chair (no overtaking)
       for (let i = 0; i < n; i++) {
         const d = i * spacing + l.t; l.at(l.LOOP, d, p); l.at(l.LOOP, d + 1, p2);
         q.setFromAxisAngle(Y, Math.atan2(p2.x - p.x, p2.z - p.z) + (gondola ? Math.PI / 2 : 0));
         let hid = false; if (l.hideD != null) { const dd = (((d - l.hideD) % l.LOOP.L) + l.LOOP.L * 1.5) % l.LOOP.L - l.LOOP.L / 2; hid = Math.abs(dd) < spacing * .55; }
-        p.y -= drop; l.veh.setMatrixAt(i, m4.compose(p, q, hid ? zero : one));
+        p.y -= drop; m4.compose(p, q, hid ? zero : one); if (hi && eye && !hid && nh < NEARC && p.distanceToSquared(eye) < NEARD) { hi.setMatrixAt(nh++, m4); m4.compose(p, q, zero); } l.veh.setMatrixAt(i, m4);
       }
-      l.veh.instanceMatrix.needsUpdate = true;
+      l.veh.instanceMatrix.needsUpdate = true; if (hi) { hi.count = nh; hi.instanceMatrix.needsUpdate = true; }
     }
   }
   return { lifts, update };

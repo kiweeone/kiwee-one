@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { K } from './scale.js';
+import { pipeShape } from './pipe.js';
 
 // Height field + chunked LOD terrain with a snow shader.
 export async function loadTerrain(base, world) {
@@ -47,8 +48,9 @@ export async function loadTerrain(base, world) {
     const j = fj | 0, i = fi | 0, tj = fj - j, ti = fi - i, k = i * G.cols + j;
     return H[k] * (1 - tj) * (1 - ti) + H[k + 1] * tj * (1 - ti) + H[k + G.cols] * (1 - tj) * ti + H[k + G.cols + 1] * tj * ti;
   }
+  const pipe = pipeShape(rawH);
   function heightAt(x, z) {
-    let h = rawH(x, z);
+    let h = pipe.height(x, z, rawH(x, z));
     for (const b of bumps) { const v = b.f(x, z); if (v) h += v; }
     return h;
   }
@@ -59,6 +61,8 @@ export async function loadTerrain(base, world) {
   }
   const nrm = new THREE.Vector3();
   function normalAt(x, z, out = nrm, e = 1.5) {
+    const P = pipe.near(x, z); if (P && Math.abs(P.t) < pipe.W + 1.5) { if (Math.abs(P.t) <= pipe.W + .02) { const a = pipe.on(P.s), t = Math.min(Math.abs(P.t), pipe.W - .03) * Math.sign(P.t), dt = (pipe.wall(t + .02) - pipe.wall(t - .02)) / .04 * a, [x1, z1] = pipe.point(P.s + .6, t), tx = P.tx, tz = P.tz, ax = P.ax, az = P.az, [x0, z0] = pipe.point(P.s - .6, t), ds = (heightAt(x1, z1) - heightAt(x0, z0)) / 1.2;
+        return out.set(-dt * ax - ds * tx, 1, -dt * az - ds * tz).normalize(); } e = Math.min(e, .3); }
     const hx = heightAt(x + e, z) - heightAt(x - e, z), hz = heightAt(x, z + e) - heightAt(x, z - e);
     return out.set(-hx, 2 * e, -hz).normalize();
   }
@@ -128,7 +132,7 @@ roughnessFactor=mix(.82,.6,groom);`)
     const v = new THREE.Vector3();
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
       const x = Math.min(x0 + b * step, G.x0 + W), z = Math.min(z0 + a * step, G.z0 + D);
-      pos.push(x, rawH(x, z), z); normalAt(x, z, v, step * .75); nor.push(v.x, v.y, v.z);
+      pos.push(x, rawH(x, z) - pipe.sink(x, z), z); normalAt(x, z, v, step * .75); nor.push(v.x, v.y, v.z);
     }
     for (let a = 0; a < n - 1; a++) for (let b = 0; b < n - 1; b++) { const k = a * n + b; idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); }
     // skirts
@@ -252,5 +256,5 @@ diffuseColor.rgb*=c;`);
   function wallAt(x, z, y) { const L = near(x, z); if (!L) return null; for (const w of L) { if (w.top || w.off) continue; const [u, v] = loc(w, x, z); if (Math.abs(u) > w.hu || Math.abs(v) > w.hv) continue; if (w.test ? w.test(u, v, y) : y < w.y1 - .9 && y > w.y0) return w; } return null; }
   const powRun = world.musala ? world.musala.run + 1 : -1;
   const powAt = (x, z) => sample(groom, x, z) >= 64 ? 0 : sample(runId, x, z) === powRun ? 1 : z < zPow ? 0 : Math.min(1, (z - zPow) / 60);
-  return { heightAt, rawH, normalAt, sample, powAt, roofs, walls, solidHash, roofAt, groundAt, surfNormal, wallAt, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat, backdrop: B };
+  return { pipe, heightAt, rawH, normalAt, sample, powAt, roofs, walls, solidHash, roofAt, groundAt, surfNormal, wallAt, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat, backdrop: B };
 }

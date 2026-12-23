@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, cabinGeo, chairBody, barGeo, gripGeo, CHAIR } from './world.js';
+import { gorgeWarnings } from './pipe.js';
 import { makePeakPin, makeSpotPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeMusala } from './musala.js';
@@ -49,6 +50,7 @@ T.uniforms.uSun.value.copy(sunDir);
 const look = makeLook({ R, scene, sun, hemi, sunDir, T, MOBILE }); window.__look = look;
 progress(.35, 'Growing the forest…');
 await new Promise(r => setTimeout(r, 0));
+T.pipe.mesh(T, scene); const gorge = gorgeWarnings(T, scene);
 const furniture = makePisteStuff(T, world, scene);
 const trees = makeTrees(T, scene, MOBILE, world);
 const lifts = makeLifts(T, world, scene);
@@ -61,6 +63,7 @@ const mus = makeMusala(T, world, scene);
     for (const p of dense) for (const w of T.solidHash.get(Math.floor(p[0] / 64) + ',' + Math.floor(p[2] / 64)) || []) {
     if (w.top || w.off) continue; if (Math.hypot(p[0] - w.cx, p[2] - w.cz) > Math.hypot(w.hu, w.hv) + rad) continue; if (w.clear) w.clear(p[0], p[2], rad); else if (T.wallAt(p[0], p[2], T.heightAt(p[0], p[2]) + .05) === w) w.off = true; } } }   // every building: rideable roof, solid walls
 const park = makePark(T, world, scene);
+trees.remove(t => { const p = T.pipe.near(t.x, t.z); return p && Math.abs(p.t) < T.pipe.W + 7; });
 { const C = 40, h = new Map(); for (const r of world.runs) if (!r.free) for (const p of r.pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((p[0] / C | 0) + a) + ',' + ((p[2] / C | 0) + b); (h.get(k) || h.set(k, []).get(k)).push(p); }   // no trunk closer than 2 m to the edge of a piste
   trees.remove(t => { for (const p of h.get((t.x / C | 0) + ',' + (t.z / C | 0)) || []) { const w = p[3] + 2; if ((p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < w * w) return true; } return false; }); }
 for (const l of Object.values(lifts.lifts)) if (l.chair) { const A = l.pts[0], L = Math.hypot(l.pts[l.pts.length - 1].x - A.x, l.pts[l.pts.length - 1].z - A.z); trees.remove(t => { const x = t.x - A.x, z = t.z - A.z, u = x * l.dir.x + z * l.dir.z, v = x * l.side.x + z * l.side.z; return u > -12 && u < L + 12 && v < 10.5 && v > -6.5; }); }   // room for the chairs and for the camera beside them
@@ -168,7 +171,7 @@ function readInput(dt) {
 
 // ---------- game state ----------
 let lookMode = '', camRoll = 0, calmT = 0, neckBone = null; const nkP = new THREE.Vector3(), bdP = new THREE.Vector3();
-let nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
+let gorgeT = 0, pipeSeen = false, nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
 let headBone = null, hikeShown = false, roofT = 0, wasAir = false, wallHit = false, bestCombo = null; const combo = { n: 0, pts: 0, gT: 0 };
 function comboAdd(p) { combo.n++; combo.pts += p; combo.gT = 0; const el = $('combo'); if (combo.n >= 2) { el.innerHTML = `COMBO ×${combo.n}<small>${Math.round(combo.pts)} pts</small>`; el.classList.add('on'); } }
 function comboEnd(lost) { const el = $('combo'); el.classList.remove('on');
@@ -206,6 +209,7 @@ const guide = { idx: -1, run: null, flash: 0, meshes: [] };
   for (let i = 0; i < 4; i++) { const mesh = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); mesh.renderOrder = 2; scene.add(mesh); guide.meshes.push(mesh); }
 }
 function updateGuide(dt, S) {
+  if (T.pipe.near(S.pos.x, S.pos.z)) { for (const m of guide.meshes) m.material.opacity = 0; return; }
   if (park.lane) { const L = park.lane, d = (S.pos.x - L.A.x) * L.lux + (S.pos.z - L.A.z) * L.luz, o = -(S.pos.x - L.A.x) * L.luz + (S.pos.z - L.A.z) * L.lux;   // no arrows inside the park
     if (d > -30 && d < L.L + 25 && Math.abs(o) < 20) { for (const m of guide.meshes) m.material.opacity = 0; return; } }
   const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
@@ -253,6 +257,7 @@ function drawMiniBase() {
   for (const r of runs) { g.strokeStyle = COL[r.color]; g.lineWidth = (r.link ? 2.2 : 3.4) * dpr; g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); }
   const fx = X(N.finish_gondola_base[0]), fz = Z(N.finish_gondola_base[2]);
   g.fillStyle = '#E8C66A'; g.strokeStyle = '#1a1a1a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(fx, fz, 6 * dpr, 0, 7); g.fill(); g.stroke();
+  if (!muR) { const [hx, hz] = T.pipe.point(T.pipe.L * .5, 0), a = X(hx) + 9 * dpr, b = Z(hz); g.fillStyle = '#1640c8'; g.beginPath(); g.moveTo(X(hx), b); g.lineTo(a, b - 4.5 * dpr); g.lineTo(a, b + 4.5 * dpr); g.fill(); g.beginPath(); g.arc(a + 1.5 * dpr, b, 5 * dpr, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(a + 1.5 * dpr, b, 2 * dpr, 0, 7); g.fill(); }   // half pipe
   const sx = X(N.start_gondola_top[0]), sz = Z(N.start_gondola_top[2]); g.fillStyle = '#C8F169'; g.beginPath(); g.arc(sx, sz, 5 * dpr, 0, 7); g.fill(); g.stroke();
   if (muR && world.musala) { const h = world.musala.hut, [mx, , mz] = world.musala.summit; g.fillStyle = '#fff'; g.fillRect(X(h.x) - 4 * dpr, Z(h.z) - 4 * dpr, 8 * dpr, 8 * dpr); g.strokeRect(X(h.x) - 4 * dpr, Z(h.z) - 4 * dpr, 8 * dpr, 8 * dpr);
     g.fillStyle = '#f08a00'; g.beginPath(); g.moveTo(X(mx), Z(mz) - 7 * dpr); g.lineTo(X(mx) + 6 * dpr, Z(mz) + 4 * dpr); g.lineTo(X(mx) - 6 * dpr, Z(mz) + 4 * dpr); g.closePath(); g.fill(); g.stroke(); }
@@ -273,19 +278,26 @@ function drawMini() {
 let camSnap = true; const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmpV = new THREE.Vector3();
 let camFront = false;
 function toggleCam() { camFront = !camFront; camSnap = true; $('camBtn').classList.toggle('front', camFront); toast(view.on ? (camFront ? 'Camera: looking at Maya' : 'Camera: looking at the view') : camFront ? 'Camera: in front of Maya' : 'Camera: behind Maya', 1100); }
+const pcW = new THREE.Vector3(), pcL = new THREE.Vector3(), pcD = new THREE.Vector3(); let pcK = 0, pcS = 1;
+function pipeCam(dt, S) { const P = T.pipe, p = P.at(S.pos.x, S.pos.z), on = Math.abs(p.t) < P.W + 2.5 && p.s > 3 && p.s < P.L - 4 && T.pipe.near(S.pos.x, S.pos.z); pcK = clamp(pcK + (on ? 1.6 : -2) * dt, 0, 1); if (pcK <= 0) return 0;
+  const vs = S.vel.x * p.tx + S.vel.z * p.tz; if (Math.abs(vs) > 1.6) pcS += (Math.sign(vs) - pcS) * Math.min(1, dt * 1.5); const d = pcS >= 0 ? 1 : -1, up = Math.max(0, S.pos.y - P.floor(clamp(p.s, 0, P.L)));
+  const sb = p.s - d * 7.6, [x, z] = P.point(clamp(sb, -14, P.L + 14), p.t * .42); pcW.set(x, Math.max(P.floor(clamp(p.s, 0, P.L)) + 2.7 + up * .6, T.heightAt(x, z) + 1.5), z); pcD.set(p.tx * d, 0, p.tz * d);
+  pcL.copy(S.pos).addScaledVector(pcD, 2.2); pcL.x -= p.ax * p.t * .22; pcL.z -= p.az * p.t * .22; pcL.y += .9 - up * .12; return pcK * pcK * (3 - 2 * pcK); }
 function updateCam(dt) {
   const S = rider.S, sp = S.vel.length();
   let dir = tmpV.set(S.vel.x, 0, S.vel.z); if (dir.lengthSq() < .5) dir.set(Math.sin(S.h), 0, Math.cos(S.h)); dir.normalize();
+  const pw = pipeCam(dt, S, dir);
   // the faster she goes, the lower and closer the camera sits and the wider it sees: the ground rushes past
-  const q = Math.min(1, sp / 33), back = camFront ? -(4.2 + sp * .05) : 5.3 - q * 1.3, high = camFront ? 1.3 + sp * .015 : 2.05 - q * .6;
+  const q = Math.min(1, sp / 33), back = camFront ? -(4.2 + sp * .05) : 5.3 - q * 1.3, high = camFront ? 1.3 + sp * .015 : 2.05 - q * .6;   // in the half pipe the camera follows down the middle instead of swinging with every wall
   const want = S.pos.clone().addScaledVector(dir, -back); want.y = Math.max(S.pos.y + high, T.heightAt(want.x, want.z) + (camFront ? 1.0 : 1.35));
   const look = camFront ? S.pos.clone().addScaledVector(dir, -2) : S.pos.clone().addScaledVector(dir, 3.5 + q * 3); look.y += camFront ? .95 : 1.05;
   const k = camSnap ? 1 : Math.min(1, dt * (camFront ? 16 : 5 + sp * .42)), kl = camSnap ? 1 : Math.min(1, dt * (camFront ? 16 : 8 + sp * .3));
+  if (pw > 0 && !camFront) { want.lerp(pcW, pw); look.lerp(pcL, pw); }
   camPos.lerp(want, k); camLook.lerp(look, kl); if (camSnap) cam.fov = 62; camSnap = false;
   cam.position.copy(camPos); if (sp > 12 && !S.air) { const j = (sp - 12) * .0021; cam.position.x += Math.sin(T0 * 61) * j; cam.position.y += Math.sin(T0 * 83 + 1) * j; }
   cam.up.set(0, 1, 0); if (!camFront) { camRoll += (clamp(S.edge * (S.switch ? -1 : 1) * .1 * q, -.09, .09) - camRoll) * Math.min(1, dt * 4); } else camRoll = 0;
   cam.lookAt(camLook); if (camRoll) cam.rotateZ(-camRoll);
-  cam.fov += ((62 + 30 * Math.min(1, Math.max(0, sp - 4) / 28) ** .8) - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix();
+  cam.fov += ((62 + (30 - 22 * pcK) * Math.min(1, Math.max(0, sp - 4) / 28) ** .8) - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix();
 }
 
 // ---------- modes ----------
@@ -326,7 +338,7 @@ async function begin(which) {
 // finish → cocoa
 let cocoaT = 0, rideT = 0; const COC = {};
 const cocoaSpot = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y)); return new THREE.Vector3(cf.x + o.x * 13, 0, cf.z + o.z * 13); })();
-const pins = [makeSpotPin(scene, cocoaSpot.x, T.heightAt(cocoaSpot.x, cocoaSpot.z), cocoaSpot.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700)];
+const pins = [makeSpotPin(scene, T.pipe.point(T.pipe.L * .5, 0)[0], T.pipe.floor(T.pipe.L * .5) + T.pipe.H + 5, T.pipe.point(T.pipe.L * .5, 0)[1], 'HALF PIPE', 'hold push · let go going up', '#1640c8', 48, 420), makeSpotPin(scene, cocoaSpot.x, T.heightAt(cocoaSpot.x, cocoaSpot.z), cocoaSpot.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700)];
 if (park.carpet) { const c = park.carpet.pts[0]; pins.push(makeSpotPin(scene, c[0], c[1], c[2], 'MAGIC CARPET', 'ride up · lap the park', '#2f7bff', 4, 260)); }
 function finishRun(skip = false) {
   setMode('cocoa'); cocoaT = 0;
@@ -634,6 +646,8 @@ function frame() {
     while (S.events.length) {
       const e = S.events.shift();
       if (e === 'pop') { thump(.25); }
+      else if (e === 'pump') { thump(.14); blip(330 + 60 * Math.min(8, S.vel.length() / 2), .08, 'sine', .07); }
+      else if (e === 'lip') { emit(S.pos, new THREE.Vector3(0, 3, 0), 26, 2.2); blip(660, .1, 'triangle', .08); }
       else if (e === 'unstrap') { blip(1900, .03, 'square', .04); setTimeout(() => blip(1300, .03, 'square', .03), 70); }
       else if (e === 'strap') { blip(1300, .03, 'square', .04); setTimeout(() => blip(2100, .04, 'square', .05), 80); }
       else if (e === 'kick') { thump(.12); puff(S.pos.clone().add(new THREE.Vector3(Math.cos(S.h), 0, -Math.sin(S.h)).multiplyScalar(.25)), new THREE.Vector3(-S.vel.x * .2, .5, -S.vel.z * .2), 5, .5, .5, .4); }
@@ -648,11 +662,11 @@ function frame() {
         thump(Math.min(.6, .2 + e.hard * .05)); if (e.land > bigAir) bigAir = e.land; emit(S.pos, new THREE.Vector3(0, 1.5, 0), 40, 3); if (S.pow > .5) puff(S.pos, new THREE.Vector3(S.vel.x * .2, 1.6, S.vel.z * .2), 60, 3.2, 1.6);
         const GN = { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' }, GP = { indy: 150, nose: 180, tail: 180, method: 250 };
         const fl = e.flips ? ['', '', 'Double ', 'Triple ', 'Quad '][Math.min(4, e.flips)] + (e.fdir > 0 ? 'Backflip' : 'Frontflip') : '';
-        const name = [fl, e.spin ? (S.switch ? 'Switch ' : '') + (e.spin >= 180 ? (e.dir > 0 ? 'Frontside ' : 'Backside ') + e.spin : '') : '', e.grab ? GN[e.grab] : ''].filter(Boolean).join(' · ') || 'Air';
-        const pts = Math.round(((e.spin / 180) * 120 + (e.grab ? GP[e.grab] : 0) + e.land * 80 + (e.flips || 0) * (e.fdir > 0 ? 400 : 450) * (e.flips > 1 ? 1.25 : 1)) * (e.clean ? 1 : .5));
+        const name = [fl, e.spin ? (S.switch ? 'Switch ' : '') + (e.spin >= 180 ? (e.dir > 0 ? 'Frontside ' : 'Backside ') + e.spin : '') : '', e.grab ? GN[e.grab] : ''].filter(Boolean).join(' · ') || (e.up > .4 ? 'Half pipe air' : 'Air');
+        const pts = Math.round(((e.spin / 180) * 120 + (e.grab ? GP[e.grab] : 0) + e.land * 80 + (e.up || 0) * 45 + (e.flips || 0) * (e.fdir > 0 ? 400 : 450) * (e.flips > 1 ? 1.25 : 1)) * (e.clean ? 1 : .5));
         const tv = e.spin + (e.flips || 0) * 400;
         trickPts += pts; comboAdd(pts); if (tv > (bestTrick.n || 0) || (!bestTrick && e.grab)) bestTrick = { n: tv, s: name };
-        showTrick(name, `${e.land.toFixed(1)} s air · +${pts}${e.clean ? '' : ' · sketchy'}`);
+        showTrick(name, `${e.up > .4 ? e.up.toFixed(1) + ' m above the lip' : e.land.toFixed(1) + ' s air'} · +${pts}${e.clean ? '' : ' · sketchy'}`);
         blip(e.clean ? 880 : 440, .18, 'triangle', .14); if (e.clean && (e.spin >= 360 || e.flips)) setTimeout(() => blip(1320, .25, 'triangle', .12), 90);
       }
     }
@@ -681,10 +695,13 @@ function frame() {
       const h = world.musala.hut; if (!seenMu.has('hut') && Math.hypot(S.pos.x - h.x, S.pos.z - h.z) < 80) { seenMu.add('hut'); toast('🏠 Musala Hut · 2,389 m', 2200); } }
     // flakes
     for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); { const sp0 = Math.hypot(S.vel.x, S.vel.z); S.vel.addScaledVector(v, Math.max(0, Math.min(10 / 3.6, 95 / 3.6 - sp0)));   /* yellow: +10 km/h, up to 95 */ S.boost = Math.max(S.boost, f.trail ? 1.6 : 2.4); if (!f.trail) showTrick('+10 km/h', 'yellow flake'); } $('spd').parentElement.classList.remove('boost'); void $('spd').offsetWidth; $('spd').parentElement.classList.add('boost'); } }
+    // the gorge: a warning before the edge, a welcome in the pipe
+    if (gorgeT > 0) gorgeT -= dt; else if (gorge.heads(S)) { gorgeT = 9; toast('⚠️ Big drop ahead · half pipe below', 2200); blip(440, .12, 'square', .06); setTimeout(() => blip(440, .12, 'square', .06), 190); }
+    if (S.inPipe && !pipeSeen) { pipeSeen = true; toast(`You found the half pipe! Hold ${MOBILE ? 'PUSH' : '↑'} on the way down, let go on the way up`, 4200); chime(); }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
     if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg && innerWidth > 560 ? ' · ' + r.name_bg : '');   /* phones: English name only, so it fits */ toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }
-    if (S.onPiste) offT = 0; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
+    if (S.onPiste || S.inPipe) offT = 0; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
     // finish
     if (Math.hypot(S.pos.x - cocoaSpot.x, S.pos.z - cocoaSpot.z) < 7 && started && !carpetRide) finishRun();   // the cocoa pin, not the whole base area
     else if (!cocoaHint && started && Math.hypot(S.pos.x - finish.x, S.pos.z - finish.z) < 70) { cocoaHint = true; toast('☕ Ride to the red pin for your cocoa', 2400); }
@@ -773,7 +790,8 @@ function frame() {
 }
 function respawnNear() {
   // back onto the nearest piste centre, facing downhill
-  const S = rider.S; let best = null, bd = 1e9;
+  const S = rider.S; let best = null, bd = 1e9; const pp = T.pipe.near(S.pos.x, S.pos.z);
+  if (pp) { const d = S.vel.x * pp.tx + S.vel.z * pp.tz < 0 ? -1 : 1, q = T.pipe.at(...T.pipe.point(clamp(pp.s, 6, T.pipe.L - 12), 0)), [x, z] = T.pipe.point(q.s, 0); rider.setStart(T, new THREE.Vector3(x, 0, z), Math.atan2(q.tx * d, q.tz * d)); S.vel.set(q.tx * d, 0, q.tz * d).multiplyScalar(7); camSnap = true; return; }   // back on the floor of the half pipe, rolling
   for (const r of runs) for (let i = 0; i < r.pts.length - 1; i++) { const p = r.pts[i], d = (p[0] - S.pos.x) ** 2 + (p[2] - S.pos.z) ** 2; if (d < bd) { bd = d; best = [r, i]; } }
   const [r, i] = best, a = r.pts[i], b = r.pts[i + 1];
   rider.setStart(T, new THREE.Vector3(a[0], 0, a[2]), Math.atan2(b[0] - a[0], b[2] - a[2])); camSnap = true;

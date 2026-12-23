@@ -86,7 +86,7 @@ export async function makeRider(base, scene) {
   // turn, comes up between turns, soaks up dips and landings. Nothing snaps from one pose to the next.
   const D = {}; let vy0 = 0, air0 = false, inp0 = 0;
   const spr = (k, tgt, w, z, dt) => { const s = D[k] || (D[k] = [tgt, 0]); const n = Math.max(1, Math.ceil(dt / .01)), h = dt / n; for (let i = 0; i < n; i++) { s[1] += (w * w * (tgt - s[0]) - 2 * z * w * s[1]) * h; s[0] += s[1] * h; } return s[0]; };
-  const PUSH = { un: .62, go: .86, in: .58 };
+  const PUSH = { stop: 5, /* m/s: 18 km/h, about as fast as you can kick along on one foot */ un: .62, go: .86, in: .58 };
   function dynamics(dt, input) {
     dt = Math.min(.05, Math.max(1e-4, dt)); const sp = Math.hypot(S.vel.x, S.vel.z), fast = ss(3, 24, sp), st = S.wipe > 0 ? 0 : clamp((input && input.steer) || 0) * (S.switch ? -1 : 1);
     D.st = spr('steer', st, 9, .8, dt); D.hp = spr('hip', S.edge, 13, .72, dt); D.to = spr('torso', S.edge, 8, .58, dt); D.ar = spr('arms', S.edge, 5.6, .45, dt);
@@ -114,7 +114,7 @@ export async function makeRider(base, scene) {
     const pf = ride ? D.foot : 0, pr = ride ? D.reach : 0, pd = S.pk ? -1 : 1, P0 = stride(S.pu || 0);
     // crouch: lower hips (armature units are cm)
     const wph = S.walkPh || 0;
-    const cr = K === 'walk' ? .035 + .018 * Math.abs(Math.cos(wph)) : K === 'sit' ? .44 : K === 'wave' ? .03 : K === 'stand' ? .015 : ride ? D.c + S.charge * .13 + S.tuck * .12 + S.grab * .14 + (S.ftuck || 0) * .22 + pr * .3 + pf * (.05 + (P0.on ? Math.sin(P0.k * Math.PI) * .07 : 0)) : .045 + S.crouch * .07 + Math.abs(S.edge) * .055;
+    const cr = K === 'walk' ? .035 + .018 * Math.abs(Math.cos(wph)) : K === 'sit' ? .44 : K === 'wave' ? .03 : K === 'stand' ? .015 : ride ? D.c + S.charge * .13 + (S.inPipe && !S.air ? (S.pl || 0) * .16 : 0) + S.tuck * .12 + S.grab * .14 + (S.ftuck || 0) * .22 + pr * .3 + pf * (.05 + (P0.on ? Math.sin(P0.k * Math.PI) * .07 : 0)) : .045 + S.crouch * .07 + Math.abs(S.edge) * .055;
     B.Hips.position.y = hipY - cr * 100;
     if (!ride) B.Hips.position.x += S.edge * 6;
     root.updateMatrixWorld(true);
@@ -246,6 +246,8 @@ export async function makeRider(base, scene) {
     fwd.set(Math.sin(S.h), 0, Math.cos(S.h));
     const speed = S.vel.length();
     if (speed > 1.5 && !S.air) S.switch = (S.vel.x * fwd.x + S.vel.z * fwd.z) < 0;
+    const P = T.pipe && !S.onRoof ? T.pipe.inside(S.pos.x, S.pos.z) : null; S.inPipe = !!P;
+    if (P && !S.air && !S.pm && speed > 1 && !(speed < 3 && Math.abs(P.t) < 3 && (input.push || input.tuck))) { pipeStep(dt, T, input, P); return; }
     if (!S.air) {
       // edge angle follows steering; lower max edge at low speed
       const maxE = .35 + .6 * ss(2, 12, speed);
@@ -287,19 +289,19 @@ export async function makeRider(base, scene) {
         S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, S.boost > 0 ? 38 : pow > .5 ? 28 : 36)));
       }
       // push: strap out, kick along like on a skateboard, let go and she straps back in
-      if (input.push && !S.pm && speed < 7.2 && !input.brake && S.mode === 'ride' && !S.onRoof) { S.pm = 'un'; S.pt = 0; S.pu = 0; S.pk = S.switch && speed > 3; }
+      if (input.push && !S.pm && speed < 4.4 && !input.brake && S.mode === 'ride' && !S.onRoof) { S.pm = 'un'; S.pt = 0; S.pu = 0; S.pk = S.switch && speed > 3; }
       if (S.pm) {   // uphill: the free foot holds her, every kick climbs a little; the steeper it is, the slower
         const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1), up = Math.max(0, -gS.dot(f)), grade = up / G; S.pg = grade;
-        if (grade > .01 && grade < .42) { const cap = Math.max(1.5, 7.5 - grade * 24); if (speed > cap) S.vel.multiplyScalar(1 - dt * 1.6); S.vel.addScaledVector(f, up * dt); const a = S.vel.dot(f); if (a < 0) S.vel.addScaledVector(f, -a * Math.min(1, dt * 14)); }
-        S.pt += dt; const quit = !input.push || input.brake || speed > 8.6;
+        if (grade > .01 && grade < .42) { const cap = Math.max(1.5, 5.3 - grade * 13); if (speed > cap) S.vel.multiplyScalar(1 - dt * 1.6); S.vel.addScaledVector(f, up * dt); const a = S.vel.dot(f); if (a < 0) S.vel.addScaledVector(f, -a * Math.min(1, dt * 14)); }
+        S.pt += dt; const quit = !input.push || input.brake || speed > PUSH.stop;
         if (S.pm === 'un' && S.pt > PUSH.un) { S.pm = 'go'; S.pt = 0; S.pu = 0; S.events.push('unstrap'); }
-        else if (S.pm === 'go') { const u0 = S.pu; S.pu += dt / PUSH.go; const st = stride(S.pu); if (st.on && speed < Math.max(1.9, 8.4 - S.pg * 26)) { const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1); S.vel.addScaledVector(f, 5.6 * Math.max(.35, 1 - S.pg * 1.9) * Math.sin(st.k * Math.PI) * dt); } if (stride(u0).on !== st.on && st.on) S.events.push('kick');
+        else if (S.pm === 'go') { const u0 = S.pu; S.pu += dt / PUSH.go; const st = stride(S.pu); if (st.on && speed < Math.max(1.9, 5.3 - S.pg * 12)) { const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1); S.vel.addScaledVector(f, 4.6 * Math.max(.42, 1 - S.pg * 1.7) * Math.sin(st.k * Math.PI) * dt); } if (stride(u0).on !== st.on && st.on) S.events.push('kick');
           if (S.pu >= 1) { if (quit) { S.pu = 0; S.pm = 'in'; S.pt = 0; } else S.pu -= 1; } }
         else if (S.pm === 'in' && S.pt > PUSH.in) { S.pm = null; S.events.push('strap'); } }
       if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < -1.2) fp2.negate(); S.vel.addScaledVector(fp2, (S.pm ? .5 : speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;
       S.pos.addScaledVector(S.vel, dt);
       const h2 = gAt(S.pos.x, S.pos.z);
-      if (S.pos.y > h2 + .06 && S.vel.y > -.5) { S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.onRoof = false; }
+      if (S.pos.y > h2 + .06 && (S.vel.y > -.5 || (T.pipe && T.pipe.inside(S.pos.x, S.pos.z) && S.pos.y > h2 + .3))) { S.pa = null; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.onRoof = false; }
       else { S.pos.y = h2; S.onRoof = h2 > T.heightAt(S.pos.x, S.pos.z) + .3; }
       // ollie
       if (input.pop && S.pm) input.pop = false;   // one foot out: no ollie
@@ -308,13 +310,13 @@ export async function makeRider(base, scene) {
     } else {
       S.airT += dt; if (S.pm) S.pm = null;
       S.ftuck = (S.ftuck || 0) + ((S.flipDir ? 1 : 0) - (S.ftuck || 0)) * Math.min(1, dt * 12);   // flipping: tucked up tight, which keeps the speed
-      S.vel.y -= G * .75 * dt; S.vel.multiplyScalar(1 - .0035 * (1 - .8 * S.ftuck) * S.vel.length() * dt);   // floaty game air: more hang time for grabs
+      S.vel.y -= G * .75 * dt; if (S.pa) { S.pa.t += dt; S.h += S.pa.turn * dt / S.pa.T; S.pa.top = Math.max(S.pa.top, S.pos.y); } else S.vel.multiplyScalar(1 - .0035 * (1 - .8 * S.ftuck) * S.vel.length() * dt);   // floaty game air: more hang time for grabs
       input.pop = false;
       S.edge *= Math.max(0, 1 - dt * 2);
       const spinW = input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins
       // flips: hold ↓/↑ (FLIP pad) to rotate, let go and the flip finishes itself before the landing
       const hg0 = Math.max(0, S.pos.y - T.heightAt(S.pos.x, S.pos.z)), tl0 = (S.vel.y + Math.sqrt(Math.max(0, S.vel.y * S.vel.y + 2 * G * .75 * hg0))) / (G * .75);
-      if (input.flip && S.airT > .06 && S.wipe <= 0 && (tl0 > .4 || !S.flipDir)) { if (!S.flipDir) S.flipDir = input.flip; S.flipHold = true; } else S.flipHold = false;   // close to the snow she stops adding rotation and finishes the flip
+      if (input.flip && S.airT > .06 && S.wipe <= 0 && (tl0 > (S.pa && !S.flipDir ? .85 : .4) || (!S.flipDir && !S.pa))) { if (!S.flipDir) S.flipDir = input.flip; S.flipHold = true; } else S.flipHold = false;   // close to the snow she stops adding rotation and finishes the flip
       if (S.flipDir) { const TAU = Math.PI * 2;
         if (S.flipHold) S.flip += 7.2 * dt;
         else { const tgt = Math.max(TAU, Math.ceil(S.flip / TAU - .12) * TAU), rest = tgt - S.flip;
@@ -327,7 +329,7 @@ export async function makeRider(base, scene) {
       if (S.pos.y <= h2) {
         S.pos.y = h2; S.air = false; nAt(S.pos.x, S.pos.z, n); S.onRoof = h2 > T.heightAt(S.pos.x, S.pos.z) + .3;
         const vn = S.vel.dot(n); S.vel.addScaledVector(n, -vn);
-        const vd = S.vel.clone().setY(0).normalize(), f2 = new V3(Math.sin(S.h), 0, Math.cos(S.h)), off = Math.abs(vd.x * f2.z - vd.z * f2.x);  // sin of board/velocity angle
+        const vd = pipeDir(T, S.vel) || S.vel.clone().setY(0).normalize(), f2 = new V3(Math.sin(S.h), 0, Math.cos(S.h)), off = Math.abs(vd.x * f2.z - vd.z * f2.x);  // sin of board/velocity angle
         const turns = Math.round(Math.abs(S.spinAcc) / Math.PI), spin = turns * 180;
         const TAU = Math.PI * 2, flips = S.flipDir ? Math.round(S.flip / TAU) : 0, flipOff = S.flipDir ? Math.abs(S.flip - flips * TAU) : 0;
         const clean = off < .5 && flipOff < .5, sketchy = !clean && off < .82 && flipOff < 1.35;   // a flip landed up to ~75° off is sketchy (speed loss), not a crash
@@ -337,9 +339,9 @@ export async function makeRider(base, scene) {
           if (sketchy) S.vel.multiplyScalar(.75);
           // snap the board to the nearest line with the velocity (regular or switch)
           const vh = Math.atan2(vd.x, vd.z); let d = vh - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > Math.PI / 2) d = d - Math.sign(d) * Math.PI; S.h += d * (clean ? 1 : .6);
-          if (S.airT > .35 || spin >= 180 || S.grabT > .2 || flips) S.events.push({ land: S.airT, hard: -vn, spin, dir: Math.sign(S.spinAcc), grab: S.grabT > .2 ? (S.grabType || 'indy') : null, clean, flips, fdir });
+          if (S.airT > .35 || spin >= 180 || S.grabT > .2 || flips) S.events.push({ land: S.airT, hard: -vn, spin, dir: Math.sign(S.spinAcc), grab: S.grabT > .2 ? (S.grabType || 'indy') : null, clean, flips, fdir, up: S.pa ? S.pa.top - S.pa.lip : 0 });
         }
-        S.grab = 0; S.grabT = 0; S.spinAcc = 0;
+        S.grab = 0; S.grabT = 0; S.spinAcc = 0; S.pa = null; S.pl = 0;
       }
     }
     // walls of the park buildings: riding into one is a crash
@@ -388,11 +390,56 @@ export async function makeRider(base, scene) {
       S.events.push({ rail: R.time, kind: r.kind, name: r.name, side: R.side, spin: R.spin, clean: !stall });
     }
   }
-  function wipeout() { S.wipe = 1.6; S.vel.y += 2.5; S.events.push('wipe'); }
+  // ---------------- half pipe ----------------
+  // Speed is split into along the pipe (vs) and across it, up and down the walls (vc). Gravity swaps vc for height and back.
+  // Pumping: get low on the way down (hold push or jump), stand up on the way up. Each good pump adds speed, so every wall goes higher.
+  const eS = new V3(), eC = new V3();
+  function frame3(T, x, z, nn) { const P = T.pipe.inside(x, z); if (!P) return null; T.normalAt(x, z, nn); eS.set(P.tx, 0, P.tz); eS.addScaledVector(nn, -eS.dot(nn)).normalize(); eC.set(P.ax, 0, P.az); eC.addScaledVector(nn, -eC.dot(nn)).addScaledVector(eS, -eC.dot(eS)).normalize(); return P; }
+  function pipeDir(T, v) { if (!T.pipe) return null; const P = frame3(T, S.pos.x, S.pos.z, n); if (!P) return null; const a = v.dot(eS), c = v.dot(eC); return new V3(P.tx * a + P.ax * c, 0, P.tz * a + P.az * c).normalize(); }
+  function pipeStep(dt, T, input, P0) {
+    const Q = T.pipe; let P = frame3(T, S.pos.x, S.pos.z, n), s0 = P.s, t0 = P.t; S.onPiste = true; S.pow = 0;
+    let vs = S.vel.dot(eS), vc = S.vel.dot(eC);
+    const gs = -G * eS.y, gc = -G * eC.y; vs += gs * dt; vc += gc * dt;
+    const hgt = Q.wall(t0) * Q.on(s0), up = vc * t0 > 0, a = Math.abs(t0), hold = !!(input.push || input.tuck || S.charge > .02), E = .5 * vc * vc + G * hgt, EL = G * Q.H;
+    // steering bends the line; let go and she follows it
+    if (input.steer && !input.brake) { const an = input.steer * 1.25 * dt * (S.vel.lengthSq() > 9 ? 1 : .5), c = Math.cos(an), q = Math.sin(an), v1 = vs * c + vc * q, v2 = vc * c - vs * q; vs = v1; vc = v2; }
+    // pump
+    S.pl = S.pl || 0; let add = 0;
+    if (hold && (!up || a < Q.flat + 1.2)) S.pl = Math.min(1, S.pl + dt * 2.4);
+    const lipK = ss(Q.flat, Q.W * .92, a);
+    if (up && S.pl > 0 && a > Q.flat && (!hold || a > Q.W * .6)) { const use = Math.min(S.pl, dt * 7); if (!S.pq) { S.pq = hold ? .95 : .62 + .5 * lipK; if (S.pl > .5) S.events.push('pump'); } S.pl -= use; add = use * 32 * S.pq; }
+    if (!up) { S.pq = 0; if (!hold) S.pl = Math.max(0, S.pl - dt * .8); }
+    // rolling straight along the floor and pumping: the line opens up toward a wall
+    if (hold && a < Q.flat + 2 && Math.abs(vc) < .8 * Math.abs(vs) + 1 && !input.steer) { const sd = Math.sign(vc || t0 || 1), v = Math.hypot(vs, vc), an = Math.atan2(Math.abs(vc), Math.abs(vs)) + 1.5 * dt; vc = sd * v * Math.sin(an); vs = Math.sign(vs || 1) * v * Math.cos(an); }
+    // the faster she runs down the pipe, the more of it a hard edge turns up the wall
+    const lim = hold || Math.abs(vc) > 5 ? 6 : 10; if (Math.abs(vs) > lim && Math.abs(vc) > 1) { const v1 = Math.sign(vs) * (Math.abs(vs) - (Math.abs(vs) - lim) * Math.min(1, 1.6 * dt)); add += .5 * (vs * vs - v1 * v1) * .8; vs = v1; }
+    if (hold && Math.abs(vs) < 3.2 && Math.abs(vc) > 3) vs += Math.sign(vs || 1) * 1.2 * dt;
+    const cap = EL + G * .75 * 9.5, e1 = Math.min(Math.max(cap, E - 12 * dt), E + add), v2 = Math.max(0, vc * vc + 2 * (e1 - E)); vc = Math.sign(vc || (t0 >= 0 ? 1 : -1)) * Math.sqrt(v2);
+    // very little friction on polished snow; braking still brakes
+    S.brake += ((input.brake ? 1 : 0) - S.brake) * Math.min(1, dt * 6); const v = Math.hypot(vs, vc) || 1e-6, nv = Math.max(0, v - (.012 * G + .0008 * v * v + S.brake * 9) * dt); vs *= nv / v; vc *= nv / v;
+    S.vel.copy(eS).multiplyScalar(vs).addScaledVector(eC, vc);
+    // the board points where she is going (or the other way round, riding switch)
+    if (nv > .8) { const hd = Math.atan2(P0.tx * vs + P0.ax * vc, P0.tz * vs + P0.az * vc); let d = hd - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); S.switch = Math.abs(d) > Math.PI / 2; if (S.switch) d -= Math.sign(d) * Math.PI; S.h += d * Math.min(1, dt * 9); }
+    const lean = clamp((input.steer || 0) * .5, -.6, .6) * (S.switch ? -1 : 1); S.edge += (lean - S.edge) * Math.min(1, dt * 7);
+    S.crouchP = S.pl; S.skate = 0; S.grab = Math.max(0, S.grab - dt * 6); if (S.ftuck) S.ftuck = Math.max(0, S.ftuck - dt * 5);
+    S.pos.addScaledVector(S.vel, dt);
+    if (input.pop) { input.pop = false; S.charge = 0; if (a < Q.flat && nv < 9) { S.vel.addScaledVector(n, 3.6); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pa = null; S.pos.y += .05; S.events.push('pop'); return; } }
+    P = Q.at(S.pos.x, S.pos.z, {}); const sd = Math.sign(t0);
+    if (Math.abs(P.t) >= Q.W - .02 && up && Q.on(P.s) > .55) {   // over the lip: straight up, and back down onto the same wall
+      const vy = Math.max(1.2, Math.abs(vc) * .99), g = G * .75, lip = Q.floor(P.s) + Q.H * Q.on(P.s), dn = 1.7, T1 = (vy + Math.sqrt(vy * vy + 2 * g * dn)) / g;
+      const [x0, z0] = Q.point(P.s, sd * (Q.W - .05)); S.pos.set(x0, lip + .03, z0);
+      const s1 = clamp(P.s + vs * T1, 7, Q.L - 12), [x1, z1] = Q.point(s1, sd * Q.tAt(Q.H - dn)), R1 = Q.at(x1, z1, {}), v1 = (s1 - P.s) / T1;
+      S.vel.set((x1 - x0) / T1, vy, (z1 - z0) / T1);
+      const h1 = Math.atan2(R1.tx * (v1 || .01) - R1.ax * sd * vy, R1.tz * (v1 || .01) - R1.az * sd * vy) + (S.switch ? Math.PI : 0); let turn = h1 - S.h; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      S.pa = { t: 0, T: T1, turn, lip, top: lip, ax: -P.ax * sd, az: -P.az * sd }; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.grabT = 0; S.edge = 0; S.events.push('lip'); return; }
+    S.pos.y = T.heightAt(S.pos.x, S.pos.z);
+  }
+  function wipeout() { S.pa = null; S.wipe = 1.6; S.vel.y += 2.5; S.events.push('wipe'); }
 
   function sync(dt, T) {
     const n2 = S.onRoof && T.surfNormal ? T.surfNormal(S.pos.x, S.pos.z, S.pos.y + .05, new V3()) : T.normalAt(S.pos.x, S.pos.z, new V3(), 1.2);
-    const upv = S.rail ? new V3(0, 1, 0) : S.air ? new V3(0, 1, 0).lerp(n2, ss(.6, 0, S.airT) * .6 + .4) : n2;
+    const pk = S.air && S.pa ? Math.sin(Math.PI * clamp(S.pa.t / S.pa.T, 0, 1)) : 0;
+    const upv = S.air && S.pa ? new V3(S.pa.ax, .28 + pk * .75, S.pa.az).normalize() : S.rail ? new V3(0, 1, 0) : S.air ? new V3(0, 1, 0).lerp(n2, ss(.6, 0, S.airT) * .6 + .4) : n2;
     const yaw = new Q().setFromAxisAngle(up, S.h);
     const align = new Q().setFromUnitVectors(up, upv);
     root.quaternion.slerp(align.multiply(yaw), Math.min(1, dt * 14));
@@ -403,7 +450,7 @@ export async function makeRider(base, scene) {
     else if (S.air && S.flipDir) { const a = -S.flip * S.flipDir, hp = .9; tilt.rotation.x += a; tilt.position.set(0, hp * (1 - Math.cos(a)), -hp * Math.sin(a)); }   // flip around the hips, not the feet
     else tilt.position.set(0, 0, 0);
   }
-  function setStart(T, p, h) { S.pm = null; S.pu = 0; S.boost = 0; S.flip = 0; S.flipDir = 0; S.rail = null; S.railCool = 0; S.onRoof = false; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
+  function setStart(T, p, h) { S.pm = null; S.pa = null; S.pl = 0; S.pu = 0; S.boost = 0; S.flip = 0; S.flipDir = 0; S.rail = null; S.railCool = 0; S.onRoof = false; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
   S.events = [];
   return { S, root, tilt, model: m, board: b, binds, mug, pose, step, sync, setStart, bones: B, deckTop };
 }

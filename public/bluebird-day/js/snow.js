@@ -52,7 +52,7 @@ export function makeTracks(T, scene, world, MOBILE) {
   // ---- what others left: long curving tracks down every run, built piece by piece as she gets near ----
   const old = [], CH = 90, ST = MOBILE ? 1.1 : .75, SEE = MOBILE ? 120 : 190;
   world.runs.forEach((r, ri) => { if (r.pts.length < 6) return; const c = new THREE.CatmullRomCurve3(r.pts.map(p => new THREE.Vector3(p[0], 0, p[2])), false, 'centripetal'); let L = 0; for (let i = 1; i < r.pts.length; i++) L += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][2] - r.pts[i - 1][2]);
-    c.arcLengthDivisions = Math.min(1200, r.pts.length * 8); const n = MOBILE ? 2 : r.free ? 3 : 4;
+    c.arcLengthDivisions = Math.min(1200, r.pts.length * 8); const n = MOBILE ? 2 : r.free || r.wild ? 3 : 4;
     for (let l = 0; l < n; l++) for (let s = 0; s < L; s += CH) { const m = c.getPointAt(Math.min(1, (s + CH / 2) / L)); old.push({ c, L, s, x: m.x, z: m.z, sd: ri * 17 + l * 5.3, wa: r.pts.map(p => p[3] * .8), n: r.pts.length - 1, ski: l % 2 === 0, free: r.free, m: null }); } });
   function build(o) {
     const n = Math.floor(Math.min(CH, o.L - o.s) / ST) + 1; if (n < 3) return false; const J = o.ski ? 2 : 1, ps = new Float32Array(n * M * 3 * J), ns = new Float32Array(ps.length), as = new Float32Array(n * M * 2 * J), id = [], p = new THREE.Vector3(), t = new THREE.Vector3();

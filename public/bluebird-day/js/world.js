@@ -837,7 +837,7 @@ export function makePisteStuff(T, world, scene) {
     const k = cellK(x, z); (placed.get(k) || placed.set(k, []).get(k)).push([x, z]); return true;
   };
   for (const r of world.runs) {
-    if (r.free || r.minor || r.hidden) continue;   // the Musala freeride is unmarked
+    if (r.free || r.minor || r.hidden || r.wild) continue;   // the Musala freeride is unmarked
     const pts = r.pts; let acc = 0;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[2] - a[2]); acc += d; if (acc < 26) continue; acc = 0;
@@ -853,7 +853,7 @@ export function makePisteStuff(T, world, scene) {
   }
   // run name signs at run starts
   for (const r of world.runs) {
-    if (!r.name || r.free || r.hidden || r.id.includes('_1') && r.key !== 'yastrebets_1' && r.key !== 'markudjik_1') continue;
+    if (!r.name || r.free || r.hidden || r.wild || r.id.includes('_1') && r.key !== 'yastrebets_1' && r.key !== 'markudjik_1') continue;
     const p = r.pts[Math.min(3, r.pts.length - 1)], a = r.pts[0], b = r.pts[Math.min(6, r.pts.length - 1)];
     const nx = -(b[2] - a[2]), nz = b[0] - a[0], L = Math.hypot(nx, nz) || 1, x = p[0] + nx / L * (p[3] + 4), z = p[2] + nz / L * (p[3] + 4);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const g = cv.getContext('2d');

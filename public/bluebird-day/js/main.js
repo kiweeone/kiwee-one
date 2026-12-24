@@ -11,7 +11,7 @@ import { adminOn, makeAdmin } from './admin.js';
 import { makePeakPin, makeSpotPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeMusala } from './musala.js';
-import { addCrazy } from './crazy.js';
+import { addCrazy, clearCrazy, crazySign } from './crazy.js';
 import { makeSecrets } from './secrets.js';
 import { makePark } from './park.js';
 import { addSolids } from './solids.js';
@@ -73,7 +73,7 @@ trees.remove(t => { if (t.z > -3380) return false; for (const [x, z, r] of T.vil
   trees.remove(t => { const k = Math.max(-.3, Math.min(1, ((t.x - B[0]) * dx + (t.z - B[2]) * dz) / l2)); return Math.hypot(t.x - B[0] - dx * k, t.z - B[2] - dz * k) < 17 || Math.hypot(t.x - c.x, t.z - c.z) < 15; }); }
 { const k = park.fonfon; if (k) trees.remove(t => (Math.abs(t.x - k.x - Math.max(0, (t.z + 1990) * .3)) < 13 && t.z > -2125 && t.z < -1950) || Math.hypot(t.x - k.target.x, t.z - k.target.z) < 24); }   // room for the Fonfon big air
 trees.remove(t => { const p = T.pipe.near(t.x, t.z); return p && Math.abs(p.t) < T.pipe.W + 7; });
-{ const C = 40, h = new Map(); for (const r of world.runs) if (!r.free) for (const p of r.pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((p[0] / C | 0) + a) + ',' + ((p[2] / C | 0) + b); (h.get(k) || h.set(k, []).get(k)).push(p); }   // no trunk closer than 2 m to the edge of a piste
+{ const C = 40, h = new Map(); clearCrazy(world, trees); crazySign(T, scene); for (const r of world.runs) if (!r.free && !r.wild) for (const p of r.pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((p[0] / C | 0) + a) + ',' + ((p[2] / C | 0) + b); (h.get(k) || h.set(k, []).get(k)).push(p); }   // no trunk closer than 2 m to the edge of a piste
   trees.remove(t => { for (const p of h.get((t.x / C | 0) + ',' + (t.z / C | 0)) || []) { const w = p[3] + 2; if ((p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < w * w) return true; } return false; }); }
 for (const l of Object.values(lifts.lifts)) if (l.chair) { const A = l.pts[0], L = Math.hypot(l.pts[l.pts.length - 1].x - A.x, l.pts[l.pts.length - 1].z - A.z); trees.remove(t => { const x = t.x - A.x, z = t.z - A.z, u = x * l.dir.x + z * l.dir.z, v = x * l.side.x + z * l.side.z; return u > -12 && u < L + 12 && v < 10.5 && v > -6.5; }); }   // room for the chairs and for the camera beside them
 if (T.carpetDist) trees.remove(t => T.carpetDist(t.x, t.z)[0] < 4.5);   // clear the forest off the magic carpet
@@ -268,7 +268,8 @@ function drawMiniBase() {
     g.fillStyle = '#9fd0f0'; for (const L of mus.lakes) { g.beginPath(); g.ellipse(X(L.c[0]), Z(L.c[1]), Math.max(2, L.cols * world.lakeStep * .42 * s), Math.max(2, L.rows * world.lakeStep * .42 * s), 0, 0, 7); g.fill(); }
     g.strokeStyle = '#7a4fd0'; g.lineWidth = 1.6 * dpr; g.setLineDash([4 * dpr, 3 * dpr]); g.beginPath(); world.musala.hike.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); g.setLineDash([]);
   }
-  for (const r of runs) { if (r.hidden) continue; g.strokeStyle = COL[r.color]; g.lineWidth = (r.link ? 2.2 : 3.4) * dpr; g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); }
+  for (const r of runs) { if (r.hidden) continue; g.strokeStyle = COL[r.color]; g.lineWidth = (r.wild ? 1.6 : r.link ? 2.2 : 3.4) * dpr; g.setLineDash(r.wild ? [4 * dpr, 3 * dpr] : []); g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); }
+  g.setLineDash([]);
   const fx = X(N.finish_gondola_base[0]), fz = Z(N.finish_gondola_base[2]);
   g.fillStyle = '#E8C66A'; g.strokeStyle = '#1a1a1a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(fx, fz, 6 * dpr, 0, 7); g.fill(); g.stroke();
   if (!muR) { const [hx, hz] = T.pipe.point(T.pipe.L * .5, 0), a = X(hx) + 9 * dpr, b = Z(hz); g.fillStyle = '#1640c8'; g.beginPath(); g.moveTo(X(hx), b); g.lineTo(a, b - 4.5 * dpr); g.lineTo(a, b + 4.5 * dpr); g.fill(); g.beginPath(); g.arc(a + 1.5 * dpr, b, 5 * dpr, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(a + 1.5 * dpr, b, 2 * dpr, 0, 7); g.fill(); }   // half pipe
@@ -727,7 +728,7 @@ function frame() {
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
     if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg && innerWidth > 560 ? ' · ' + r.name_bg : '');   /* phones: English name only, so it fits */ toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }
-    if (S.onPiste || S.inPipe) offT = 0; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
+    if (S.onPiste || S.inPipe) offT = 0; else if (rid >= 0 && runs[rid].wild) offT = 4; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
     // finish
     if (Math.hypot(S.pos.x - cocoaSpot.x, S.pos.z - cocoaSpot.z) < 7 && started && !carpetRide) finishRun();   // the cocoa pin, not the whole base area
     else if (!cocoaHint && started && Math.hypot(S.pos.x - finish.x, S.pos.z - finish.z) < 70) { cocoaHint = true; toast('☕ Ride to the red pin for your cocoa', 2400); }

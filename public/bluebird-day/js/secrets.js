@@ -2,7 +2,7 @@
 export function makeSecrets({ T, world, park, HBD, onFind, onUnlock }) {
   const L = [
     ['fonfon', '✈️', 'Fonfon big air', 'Left of the mid station there is a bump. Fly, and land on the blue path', 803, -2050],
-    ['crazy', '💀', 'Crazy Downhill', 'From below the Yastrebets hut straight down to the Musala pathway, without a wipeout', 58, 97],
+    ['crazy', '💀', 'Crazy Downhill', 'The wild line from the Yastrebets hut straight down to the Musala pathway, without a wipeout', 48, 109],
     ['pipe', '🌊', 'The half pipe', 'Look at the bottom of the gorge', ...T.pipe.point(T.pipe.L * .5, 0)],
     ['palace', '🏰', 'Tsarska Bistritsa', 'A path leaves Yastrebets 1 into the forest, on the right', 1205, -3470],
     ['splash', '💦', 'Cold feet', 'The river behind the palace never freezes', 1275, -3470],
@@ -33,7 +33,7 @@ export function makeSecrets({ T, world, park, HBD, onFind, onUnlock }) {
       const h = world.musala.hut; if (d > 30 && park.hutKick && Math.hypot(st.x - park.hutKick.x, st.z - park.hutKick.z) < 16) st.wait = { id: 'hut', t: .5, d }; }
     if (st.wait && (st.wait.t -= dt) <= 0) { o.lastD = st.wait.d; const i = st.wait.id; st.wait = null; if (i === 'fonfon' && got.has(i)) o.again && o.again(o.lastD); o.find(i); }
     // Crazy Downhill from top to bottom
-    if (!S.air && S.pos.x > 40 && S.pos.x < 1040 && Math.abs(S.pos.z) < 140) { let b = 1e9, k = 0; for (let i = 0; i < CP.length; i++) { const d = Math.hypot(CP[i][0] - S.pos.x, CP[i][2] - S.pos.z); if (d < b) { b = d; k = i; } } if (b > 26) st.cz = -1; else if (k < 14) st.cz = k; else if (st.cz >= 0) { st.cz = Math.max(st.cz, k); if (k > CP.length - 14) { st.cz = -1; o.find('crazy'); } } }
+    if (!S.air && S.pos.x > 30 && S.pos.x < 1000 && S.pos.z > 80 && S.pos.z < 400) { let b = 1e9, k = 0; for (let i = 0; i < CP.length; i++) { const d = Math.hypot(CP[i][0] - S.pos.x, CP[i][2] - S.pos.z); if (d < b) { b = d; k = i; } } if (b > 32) st.cz = -1; else if (k < 14) st.cz = k; else if (st.cz >= 0) { st.cz = Math.max(st.cz, k); if (k > CP.length - 14) { st.cz = -1; o.find('crazy'); } } }
     // between the trees
     const sp = Math.hypot(S.vel.x, S.vel.z); let close = 0; if (!S.onPiste && !S.air && sp > 5) for (const t of trees.nearby(S.pos.x, S.pos.z)) if (!t.dwarf && (t.x - S.pos.x) ** 2 + (t.z - S.pos.z) ** 2 < 64 && ++close > 2) break;
     if (close > 2) { st.tree += dt; if (st.tree > 8) { st.tree = 0; o.find('tree'); } } else st.tree = Math.max(0, st.tree - dt * .7);

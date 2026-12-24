@@ -66,6 +66,8 @@ const mus = makeMusala(T, world, scene);
 const park = makePark(T, world, scene);
 trees.remove(t => (t.x - 505) ** 2 + (t.z + 3452) ** 2 < 27 * 27);   // no spruces in front of the Finish Line terrace, only its beeches
 trees.remove(t => { if (t.z > -3380) return false; for (const [x, z, r] of T.village || []) if ((x - t.x) ** 2 + (z - t.z) ** 2 < r * r) return true; return false; });
+{ const c = huts.cafe.position, B = world.nodes.finish_gondola_base, ox = Math.sin(huts.cafe.rotation.y), oz = Math.cos(huts.cafe.rotation.y), px = c.x + ox * 13, pz = c.z + oz * 13, dx = px - B[0], dz = pz - B[2], l2 = dx * dx + dz * dz;   // open view from the base square to the cocoa hut
+  trees.remove(t => { const k = Math.max(-.3, Math.min(1, ((t.x - B[0]) * dx + (t.z - B[2]) * dz) / l2)); return Math.hypot(t.x - B[0] - dx * k, t.z - B[2] - dz * k) < 17 || Math.hypot(t.x - c.x, t.z - c.z) < 15; }); }
 trees.remove(t => { const p = T.pipe.near(t.x, t.z); return p && Math.abs(p.t) < T.pipe.W + 7; });
 { const C = 40, h = new Map(); for (const r of world.runs) if (!r.free) for (const p of r.pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((p[0] / C | 0) + a) + ',' + ((p[2] / C | 0) + b); (h.get(k) || h.set(k, []).get(k)).push(p); }   // no trunk closer than 2 m to the edge of a piste
   trees.remove(t => { for (const p of h.get((t.x / C | 0) + ',' + (t.z / C | 0)) || []) { const w = p[3] + 2; if ((p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < w * w) return true; } return false; }); }

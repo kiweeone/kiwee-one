@@ -1,40 +1,12 @@
 // The gondola base area from Zhelyo's map: Hotel Rila and its neighbours, Tsarska Bistritsa in the forest, the Airstream at the Express.
 import * as THREE from 'three';
+import { makePalace } from './palace.js';
 const M = o => new THREE.MeshStandardMaterial({ roughness: .8, ...o });
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const shade = g => { g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g; };
 const signTex = (t, bg, fg, w = 768, h = 128) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${h * .6}px Inter, sans-serif`; x.fillText(t, w / 2, h * .54, w - 140); const s = new THREE.CanvasTexture(c); s.colorSpace = THREE.SRGBColorSpace; s.anisotropy = 4; return s; };
 
-// hunting palace, 1898-1914: pale stone ground floor with arches, dark carved timber above, steep roofs, a tower
-let facade = null;
-function palaceFacade() {
-  if (facade) return facade; const c = document.createElement('canvas'); c.width = 512; c.height = 704; const x = c.getContext('2d');
-  x.fillStyle = '#5b3b24'; x.fillRect(0, 0, 512, 400); for (let i = 0; i < 50; i++) { x.fillStyle = `rgba(${30 + i % 3 * 12},18,8,.28)`; x.fillRect(0, i * 8, 512, 2); }                         // log and board cladding
-  x.fillStyle = '#eee6d6'; x.fillRect(0, 400, 512, 304); for (let i = 0; i < 240; i++) { x.fillStyle = `rgba(150,140,120,${Math.random() * .16})`; x.fillRect(Math.random() * 512, 400 + Math.random() * 304, 26, 12); }
-  x.fillStyle = '#3a2413'; for (const y of [0, 190, 384]) x.fillRect(0, y, 512, 18); for (const a of [0, 248, 496]) x.fillRect(a, 0, 16, 400);
-  const win = (a, y, w, h, arch) => { x.fillStyle = arch ? '#cbbfa8' : '#f4ecd9'; x.beginPath(); if (arch) { x.moveTo(a - 12, y + h); x.lineTo(a - 12, y + 30); x.arc(a + w / 2, y + 30, w / 2 + 12, Math.PI, 0); x.lineTo(a + w + 12, y + h); } else x.rect(a - 12, y - 12, w + 24, h + 24); x.fill();
-    x.fillStyle = '#27333f'; x.beginPath(); if (arch) { x.moveTo(a, y + h); x.lineTo(a, y + 32); x.arc(a + w / 2, y + 32, w / 2, Math.PI, 0); x.lineTo(a + w, y + h); } else x.rect(a, y, w, h); x.fill(); x.fillStyle = '#f4ecd9'; x.fillRect(a + w / 2 - 3, y, 6, h); if (!arch) x.fillRect(a, y + h * .4, w, 5); };
-  for (const a of [70, 318]) { win(a, 46, 124, 116); win(a, 238, 124, 116); win(a, 470, 124, 190, true); }
-  facade = new THREE.CanvasTexture(c); facade.colorSpace = THREE.SRGBColorSpace; facade.wrapS = facade.wrapT = THREE.RepeatWrapping; facade.anisotropy = 4; return facade;
-}
 function gable(L, D, h, t, ov, mat) { const p = new THREE.Shape(); p.moveTo(-D / 2 - ov, 0); p.lineTo(0, h); p.lineTo(D / 2 + ov, 0); p.lineTo(D / 2 + ov, -t); p.lineTo(0, h - t); p.lineTo(-D / 2 - ov, -t); p.closePath(); const g = new THREE.ExtrudeGeometry(p, { depth: L, bevelEnabled: false }); g.translate(0, 0, -L / 2); g.rotateY(Math.PI / 2); return new THREE.Mesh(g, mat); }
-// long house, ridge along its length (x)
-function wing(L, D, H, o = {}) {
-  const g = new THREE.Group(), tx = (w) => { const t = palaceFacade().clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, Math.round(w / 8)), 1); return M({ map: t }); }, side = tx(L), end = tx(D), plain = M({ color: '#4a2f1c' });
-  const b = new THREE.Mesh(box(L, H, D), [end, end, plain, plain, side, side]); b.position.y = H / 2; g.add(b); const f = new THREE.Mesh(box(L + .3, 9, D + .3), M({ color: '#a8a094' })); f.position.y = -4.4; g.add(f);
-  const rh = o.rh || D * .55, roof = gable(L + 2.4, D, rh, .35, 1.4, M({ color: '#6c7076', roughness: .7 })); roof.position.y = H + .55; g.add(roof); const sn = gable(L + 2.2, D, rh, .22, 1.2, M({ color: '#f7f9fc', roughness: .95 })); sn.position.y = H + .85; g.add(sn);
-  for (const s of [-1, 1]) { const t = new THREE.Shape(); t.moveTo(-D / 2, 0); t.lineTo(0, rh); t.lineTo(D / 2, 0); t.closePath(); const m = new THREE.Mesh(new THREE.ShapeGeometry(t), plain); m.position.set(s * (L / 2 - .05), H, 0); m.rotation.y = s * Math.PI / 2; g.add(m); }
-  const n = o.dormers || 0; for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const d = new THREE.Group(), w = new THREE.Mesh(box(2.4, 2.2, 3), plain), r = gable(3.6, 2.8, 1.5, .2, .4, M({ color: '#f7f9fc', roughness: .95 })); r.rotation.y = Math.PI / 2; r.position.y = 1.25; const gl = new THREE.Mesh(box(1.3, 1.2, .1), M({ color: '#27333f', roughness: .2 })); gl.position.z = s * 1.52; d.add(w, r, gl); d.position.set(-L / 2 + (i + .5) * L / n, H + rh * .42, s * D * .3); g.add(d); }
-  for (const cx of o.chimneys || []) { const c = new THREE.Mesh(box(1, 4, 1.3), M({ color: '#d9cfbd' })); c.position.set(cx, H + rh + .4, 0); g.add(c); }
-  return shade(g);
-}
-function tower() {
-  const g = new THREE.Group(), H = 17, t = palaceFacade().clone(); t.needsUpdate = true; t.repeat.set(1, 1); const b = new THREE.Mesh(box(8, H, 8), M({ map: t })); b.position.y = H / 2; g.add(b); const f = new THREE.Mesh(box(8.3, 9, 8.3), M({ color: '#a8a094' })); f.position.y = -4.4; g.add(f);
-  const gal = new THREE.Mesh(box(9.6, .5, 9.6), M({ color: '#3a2413' })); gal.position.y = H; g.add(gal);
-  for (const [r, y, c] of [[7.2, 0, '#6c7076'], [6.6, .5, '#f7f9fc']]) { const p = new THREE.Mesh(new THREE.ConeGeometry(r, 9, 4), M({ color: c, roughness: .9 })); p.rotation.y = Math.PI / 4; p.position.y = H + 4.7 + y; g.add(p); }
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 6, 6), M({ color: '#e8e8e8' })); pole.position.y = H + 12; g.add(pole); ['#ffffff', '#00966e', '#d62612'].forEach((c, i) => { const s = new THREE.Mesh(box(2.8, .55, .05), M({ color: c })); s.position.set(1.45, H + 14.4 - i * .55, 0); g.add(s); });
-  return shade(g);
-}
 function gateSign() { const g = new THREE.Group(), w = M({ color: '#4a2f1c' }); for (const x of [-2.6, 2.6]) { const p = new THREE.Mesh(box(.3, 3.4, .3), w); p.position.set(x, 1.3, 0); g.add(p); } const s = new THREE.Mesh(box(5.6, 1, .16), [w, w, w, w, M({ map: signTex('ЦАРСКА БИСТРИЦА · 1898', '#3a2413', '#f0d999') }), w]); s.position.y = 2.6; g.add(s); const r = gable(6.4, .8, .5, .12, .3, M({ color: '#f7f9fc' })); r.position.y = 3.3; g.add(r); return shade(g); }
 function fountain() { const g = new THREE.Group(), st = M({ color: '#cfc7b8' }), sn = M({ color: '#f7f9fc', roughness: .95 }); for (const [r, h, y, m] of [[3.4, 1.4, .3, st], [3.1, .25, 1.05, sn], [.5, 2.4, 1.4, st], [1.5, .3, 2.5, st], [1.3, .25, 2.75, sn]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * .92, h, 20), m); c.position.y = y; g.add(c); } return shade(g); }
 
@@ -62,8 +34,7 @@ function kiosk(col, name) { const g = new THREE.Group(), w = M({ color: '#7a5232
 export function makeVillage(T, world, scene, { chalet, hotel, put }) {
   const out = {}, H = Math.PI / 2, spots = [], at = (o, x, z, ry = 0, r = 14) => { spots.push([x, z, r]); return put(o, x, z, ry); };
   const deep = (o, w, d) => { const f = new THREE.Mesh(box(w + .1, 9, d + .1), M({ color: '#a8a094' })); f.position.y = -4.3; f.castShadow = true; o.add(f); return o; };
-  // Tsarska Bistritsa: old wing across the north end, a low link, the long main house and the tower between them
-  out.palace = at(wing(56, 15, 11, { dormers: 4, chimneys: [-16, 14] }), 1238, -3448, H, 12); at(wing(34, 10, 8.4, { chimneys: [6] }), 1238, -3508, H, 8); at(wing(28, 12, 10.4, { dormers: 2, chimneys: [8] }), 1222, -3548, 0, 12); at(wing(13, 10, 10.4, {}), 1226, -3436, 0, 8); at(tower(), 1227, -3482, 0, 6);
+  out.palace = makePalace(at);
   at(fountain(), 1204, -3524, 0, 5); at(gateSign(), 1176, -3508, -1.9, 4);
   // the Airstream on the open space by the Express, with somewhere to sit
   out.trailer = at(foodTrailer(), 797, -3503, -2.5, 6); at(seating(4), 788, -3512, -2.5, 6);

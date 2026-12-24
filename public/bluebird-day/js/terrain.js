@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { K } from './scale.js';
 import { pipeShape } from './pipe.js';
+import { shapeRiver } from './bistritsa.js';
 
 // Height field + chunked LOD terrain with a snow shader.
 export async function loadTerrain(base, world) {
@@ -25,6 +26,7 @@ export async function loadTerrain(base, world) {
         { const yt = y0 - 1.3 * (k === 'gondola' ? sm(1, 9, s) : sm(9, 18, s)); if (w > 0 && H[q] > yt) H[q] += (yt - H[q]) * w; } } } }
   { const N = world.nodes.gondola_mid, P = world.lifts.gondola.path, A = P[0], B = P[P.length - 1], L = Math.hypot(B[0] - A[0], B[2] - A[2]), ux = (B[0] - A[0]) / L, uz = (B[2] - A[2]) / L, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, c0 = Math.round((N[0] - G.x0) / G.step), r0 = Math.round((N[2] - G.z0) / G.step), y0 = H[r0 * G.cols + c0];   // mid station: the same, a level floor to glide across
     for (let i = r0 - 9; i <= r0 + 9; i++) for (let j = c0 - 9; j <= c0 + 9; j++) { const x = G.x0 + j * G.step - N[0], z = G.z0 + i * G.step - N[2], w = (1 - sm(18, 30, Math.abs(x * ux + z * uz))) * (1 - sm(12, 22, Math.abs(x * uz - z * ux))), q = i * G.cols + j; H[q] += (y0 - H[q]) * w; } }
+  const river = shapeRiver(H, G, world);   // the Bistritsa, the palace terraces and the lanes
   const cv = document.createElement('canvas'); cv.width = G0.cols; cv.height = G0.rows;
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
   const px = cx.getImageData(0, 0, G0.cols, G0.rows).data;
@@ -37,6 +39,7 @@ export async function loadTerrain(base, world) {
         const j0 = Math.max(0, Math.floor((Math.min(p[0], q[0]) - pad - G.x0) / G.step)), j1 = Math.min(G.cols - 1, Math.ceil((Math.max(p[0], q[0]) + pad - G.x0) / G.step)), i0 = Math.max(0, Math.floor((Math.min(p[2], q[2]) - pad - G.z0) / G.step)), i1 = Math.min(G.rows - 1, Math.ceil((Math.max(p[2], q[2]) + pad - G.z0) / G.step));
         for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) { const x = G.x0 + b * G.step, z = G.z0 + a * G.step, t = Math.min(1, Math.max(0, ((x - p[0]) * dx + (z - p[2]) * dz) / L2)), d = Math.hypot(x - p[0] - dx * t, z - p[2] - dz * t), w = p[3] + (q[3] - p[3]) * t, k = a * G.cols + b; near[k] = 1; const u = 1 + (d - w) / 6; if (u < U[k]) U[k] = u; } } }   // u = 1 at the edge, one unit = 6 m
     for (let k = 0; k < N; k++) { const extra = runId[k] & 128; runId[k] &= 127; if (near[k] && !extra) groom[k] = Math.round(255 * (1 - ss(.55, 1.25, U[k]))); if (near[k]) dens[k] = Math.round(dens[k] * ss(1.05, 1.9, U[k])); mpx[k * 4] = groom[k]; mpx[k * 4 + 1] = dens[k]; mpx[k * 4 + 2] = runId[k]; } }
+  river.maps(groom, dens, runId); for (let k = 0; k < G.cols * G.rows; k++) { mpx[k * 4] = groom[k]; mpx[k * 4 + 1] = dens[k]; mpx[k * 4 + 2] = runId[k]; }
   const mapTex = new THREE.DataTexture(mpx, G.cols, G.rows); mapTex.generateMipmaps = true; mapTex.needsUpdate = true; mapTex.flipY = false; mapTex.colorSpace = THREE.NoColorSpace;
   mapTex.minFilter = THREE.LinearMipmapLinearFilter; mapTex.magFilter = THREE.LinearFilter; mapTex.anisotropy = 4;
 
@@ -52,7 +55,7 @@ export async function loadTerrain(base, world) {
   function heightAt(x, z) {
     let h = pipe.height(x, z, rawH(x, z));
     for (const b of bumps) { const v = b.f(x, z); if (v) h += v; }
-    return h;
+    const w = river.water(x, z); return w > h ? w : h;
   }
   function sample(arr, x, z) {
     const j = Math.round((x - G.x0) / G.step), i = Math.round((z - G.z0) / G.step);
@@ -256,5 +259,5 @@ diffuseColor.rgb*=c;`);
   function wallAt(x, z, y) { const L = near(x, z); if (!L) return null; for (const w of L) { if (w.top || w.off) continue; const [u, v] = loc(w, x, z); if (Math.abs(u) > w.hu || Math.abs(v) > w.hv) continue; if (w.test ? w.test(u, v, y) : y < w.y1 - .9 && y > w.y0) return w; } return null; }
   const powRun = world.musala ? world.musala.run + 1 : -1;
   const powAt = (x, z) => sample(groom, x, z) >= 64 ? 0 : sample(runId, x, z) === powRun ? 1 : z < zPow ? 0 : Math.min(1, (z - zPow) / 60);
-  return { pipe, heightAt, rawH, normalAt, sample, powAt, roofs, walls, solidHash, roofAt, groundAt, surfNormal, wallAt, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat, backdrop: B };
+  return { pipe, river, heightAt, rawH, normalAt, sample, powAt, roofs, walls, solidHash, roofAt, groundAt, surfNormal, wallAt, groom, dens, runId, G, W, D, group, back, ring, update, uniforms, bumps, material: mat, backdrop: B };
 }

@@ -176,7 +176,7 @@ function readInput(dt) {
 
 // ---------- game state ----------
 let lookMode = '', camRoll = 0, calmT = 0, neckBone = null; const nkP = new THREE.Vector3(), bdP = new THREE.Vector3();
-let gorgeT = 0, pipeSeen = false, palaceSeen = false, nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
+let gorgeT = 0, pipeSeen = false, palaceSeen = false, splashed = false, nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
 let headBone = null, hikeShown = false, roofT = 0, wasAir = false, wallHit = false, bestCombo = null; const combo = { n: 0, pts: 0, gT: 0 };
 function comboAdd(p) { combo.n++; combo.pts += p; combo.gT = 0; const el = $('combo'); if (combo.n >= 2) { el.innerHTML = `COMBO ×${combo.n}<small>${Math.round(combo.pts)} pts</small>`; el.classList.add('on'); } }
 function comboEnd(lost) { const el = $('combo'); el.classList.remove('on');
@@ -711,6 +711,8 @@ function frame() {
     // the gorge: a warning before the edge, a welcome in the pipe
     if (gorgeT > 0) gorgeT -= dt; else if (gorge.heads(S)) { gorgeT = 9; toast('⚠️ Big drop ahead · half pipe below', 2200); blip(440, .12, 'square', .06); setTimeout(() => blip(440, .12, 'square', .06), 190); }
     if (!palaceSeen && Math.abs(S.pos.x - 1210) < 62 && Math.abs(S.pos.z + 3492) < 105) { palaceSeen = true; toast('🏰 You found Tsarska Bistritsa, the royal hunting palace', 4200); chime(); }
+    if (!S.air && S.pos.x > 1238 && S.pos.z < -3240) { const w = T.river.water(S.pos.x, S.pos.z); if (w > S.pos.y - .4) {   // the Bistritsa never freezes: it slows her down and splashes
+      const v = Math.hypot(S.vel.x, S.vel.z), k = v > 3 ? Math.exp(-1.5 * dt) : 1; S.vel.x *= k; S.vel.z *= k; if (v > 1) puff(S.pos.clone(), new THREE.Vector3(S.vel.x * .3, 2.2, S.vel.z * .3), 3, 1.6, .7); if (!splashed) { splashed = true; toast('💦 Splash! The Bistritsa never freezes', 2600); } } }
     if (S.inPipe && !pipeSeen) { pipeSeen = true; toast(`You found the half pipe! Hold ${MOBILE ? 'PUSH' : '↑'} on the way down, let go on the way up`, 4200); chime(); }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;

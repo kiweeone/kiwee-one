@@ -1,6 +1,7 @@
 // The gondola base area from Zhelyo's map: Hotel Rila and its neighbours, Tsarska Bistritsa in the forest, the Airstream at the Express.
 import * as THREE from 'three';
 import { makePalace } from './palace.js';
+import { makeRiver } from './bistritsa.js';
 const M = o => new THREE.MeshStandardMaterial({ roughness: .8, ...o });
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const shade = g => { g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g; };
@@ -8,7 +9,6 @@ const signTex = (t, bg, fg, w = 768, h = 128) => { const c = document.createElem
 
 function gable(L, D, h, t, ov, mat) { const p = new THREE.Shape(); p.moveTo(-D / 2 - ov, 0); p.lineTo(0, h); p.lineTo(D / 2 + ov, 0); p.lineTo(D / 2 + ov, -t); p.lineTo(0, h - t); p.lineTo(-D / 2 - ov, -t); p.closePath(); const g = new THREE.ExtrudeGeometry(p, { depth: L, bevelEnabled: false }); g.translate(0, 0, -L / 2); g.rotateY(Math.PI / 2); return new THREE.Mesh(g, mat); }
 function gateSign() { const g = new THREE.Group(), w = M({ color: '#4a2f1c' }); for (const x of [-2.6, 2.6]) { const p = new THREE.Mesh(box(.3, 3.4, .3), w); p.position.set(x, 1.3, 0); g.add(p); } const s = new THREE.Mesh(box(5.6, 1, .16), [w, w, w, w, M({ map: signTex('ЦАРСКА БИСТРИЦА · 1898', '#3a2413', '#f0d999') }), w]); s.position.y = 2.6; g.add(s); const r = gable(6.4, .8, .5, .12, .3, M({ color: '#f7f9fc' })); r.position.y = 3.3; g.add(r); return shade(g); }
-function fountain() { const g = new THREE.Group(), st = M({ color: '#cfc7b8' }), sn = M({ color: '#f7f9fc', roughness: .95 }); for (const [r, h, y, m] of [[3.4, 1.4, .3, st], [3.1, .25, 1.05, sn], [.5, 2.4, 1.4, st], [1.5, .3, 2.5, st], [1.3, .25, 2.75, sn]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * .92, h, 20), m); c.position.y = y; g.add(c); } return shade(g); }
 
 // polished aluminium trailer with a serving hatch, a counter and a striped awning
 export function foodTrailer() {
@@ -35,7 +35,7 @@ export function makeVillage(T, world, scene, { chalet, hotel, put }) {
   const out = {}, H = Math.PI / 2, spots = [], at = (o, x, z, ry = 0, r = 14) => { spots.push([x, z, r]); return put(o, x, z, ry); };
   const deep = (o, w, d) => { const f = new THREE.Mesh(box(w + .1, 9, d + .1), M({ color: '#a8a094' })); f.position.y = -4.3; f.castShadow = true; o.add(f); return o; };
   out.palace = makePalace(at);
-  at(fountain(), 1204, -3524, 0, 5); at(gateSign(), 1176, -3508, -1.9, 4);
+at(gateSign(), 1190, -3354, -.6, 4); makeRiver(T, scene);
   // the Airstream on the open space by the Express, with somewhere to sit
   out.trailer = at(foodTrailer(), 797, -3503, -2.5, 6); at(seating(4), 788, -3512, -2.5, 6);
   // coffee and sandwiches in front of the gondola

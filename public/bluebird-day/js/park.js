@@ -186,6 +186,11 @@ export function makePark(T, world, scene) {
       out.picked.push({ name: 'Musala Hut big air', k: [Math.round(k.x), Math.round(k.z)], over: +(Math.max(...k.prof.map(q => q[2])) - T.heightAt(k.x, k.z)).toFixed(1) });
     }
   }
+  // ---------- Fonfon big air: the bump left of the gondola mid station, landing on the blue path below ----------
+  { const blue = world.runs.find(q => q.id === 'link_939646'); if (blue) { const lx = 803, lz = -2054, tp = blue.pts.reduce((a, b) => Math.abs(b[2] + 2178) < Math.abs(a[2] + 2178) ? b : a), k = kicker(lx, lz, 0, -1, 14, 5, 4);
+    k.target = new THREE.Vector3(tp[0], T.heightAt(tp[0], tp[2]), tp[2]); k.name = 'Fonfon big air'; k.big = true; k.minV = 8; k.secret = true; const dx = tp[0] - lx, dz = tp[2] - lz, D = Math.hypot(dx, dz);
+    k.prof = []; for (let d = 6; d < D - 14; d += 5) { const x = lx + dx * d / D, z = lz + dz * d / D; k.prof.push([x, z, T.heightAt(x, z) + 1]); }
+    out.kickers.push(k); boosts(k, [16, 34, 54, 74, 94]); out.fonfon = k; } }
   // ---------- launch assist: off a roof kicker with enough speed, she flies to the roof ----------
   const g2 = 9.81 * .75;
   out.launch = (S, atLip) => {

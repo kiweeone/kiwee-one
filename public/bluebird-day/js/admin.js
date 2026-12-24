@@ -8,7 +8,7 @@ export async function adminOn() {
   const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)))].map(b => b.toString(16).padStart(2, '0')).join(''); if (h !== HASH) return false;
   try { localStorage.setItem('bbd-admin', k); } catch (_) {} return true;
 }
-export function makeAdmin({ T, world, park, spawn, pause, S, COL, toast, key }) {
+export function makeAdmin({ secrets, T, world, park, spawn, pause, S, COL, toast, key }) {
   const st = document.createElement('style'); st.textContent = `
 #admB{position:fixed;left:10px;top:50%;z-index:45;border:0;background:#1a1a1a;color:#fff;font:900 13px var(--font);padding:12px 12px;cursor:pointer}#admR{position:fixed;left:10px;top:calc(50% + 48px);z-index:24;font:700 11px/1.4 ui-monospace,Menlo,monospace;color:#1a1a1a;background:rgba(255,255,255,.8);padding:5px 7px;pointer-events:none;white-space:pre}
 #adm{position:fixed;inset:0;height:100dvh;z-index:70;background:#dfe8f2;display:none;flex-direction:column}#adm.on{display:flex}#adm canvas{flex:1;min-height:0;width:100%;touch-action:none;cursor:crosshair}
@@ -34,6 +34,7 @@ export function makeAdmin({ T, world, park, spawn, pause, S, COL, toast, key }) 
     for (const [k, l] of Object.entries(world.lifts)) line(l.path, k === 'gondola' ? '#f07800' : '#555', 1.4, k === 'gondola' ? [] : [4, 4]);
     for (const r of world.runs) if (!r.hidden) line(r.pts, COL[r.color] || '#3447e8', r.link ? 1.6 : 2.8);
     for (const p of spots) if (p.dot) dot(p.x, p.z, 4, p.dot); const P = S.pos; dot(P.x, P.z, 6, '#e10600'); label('Maya', P.x, P.z, '#e10600'); if (last) dot(last.x, last.z, 4, '#c8f169');
+    if (secrets && secrets.open) for (const s of secrets.all) if (s.x !== undefined) { const ok = secrets.got.has(s.id); dot(s.x, s.z, 8, ok ? '#ffb800' : '#7b2ff7'); g.font = `900 ${11 * dpr}px Inter, sans-serif`; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ok ? '★' : '?', X(s.x, s.z), Z(s.x, s.z) + .5 * dpr); g.textAlign = 'left'; if (ok) label(s.name, s.x + 4 / sc, s.z, '#a86a00'); }
     for (const p of spots) label(p.n, p.x, p.z, '#1a1a1a'); const seen = new Set(); for (const r of world.runs) { if (!r.name || r.hidden || seen.has(r.name)) continue; seen.add(r.name); const p = r.pts[r.pts.length >> 1]; label(r.name, p[0], p[2], COL[r.color] || '#3447e8'); } }
   const later = () => { draw(); clearTimeout(detT); detT = setTimeout(() => { if (!open) return; const st = Math.max(.5, 2.5 * dpr / sc); if (st > 6) { det = null; return draw(); } const a = rot ? cv.height : cv.width, b = rot ? cv.width : cv.height; det = shade(cx - a / 2 / sc, cz - b / 2 / sc, Math.ceil(a / sc / st), Math.ceil(b / sc / st), st); draw(); }, 160); };
   // which way to face: down the run she is put on, otherwise down the slope
@@ -48,9 +49,13 @@ export function makeAdmin({ T, world, park, spawn, pause, S, COL, toast, key }) 
   { const r = world.runs.find(q => q.id === 'popangelov_lower'); if (r) { const p = r.pts[r.pts.length - 12]; add('Popangelov link', p[0], p[2]); } } add('Finish Line hut', 490, -3408, Math.PI + .35); add('Upper path', 501, -3392, 2.4); add('Express · Airstream', 752, -3566, 2.1); add('Musala path · road', 1560, -3604, -2.2); if (key) add('🏰 hidden path', 1005, -3324); { const r = world.runs.find(q => q.id === 'yastrebets_3_lower'), p = r.pts.reduce((a, b) => Math.abs(b[0] - 400) < Math.abs(a[0] - 400) ? b : a); add('Lower path', p[0], p[2]); }
   run('Yastrebets top', 'haramia', 1); run('Yastrebets 1 start', 'yastrebets_1'); run('Markudjik top', 'link_646083', 1); run('Musala', 'musala_freeride', 1); if (park.entry) add('Snow park', park.entry.x, park.entry.z, park.entry.h);
   { const e = world.lifts.yastrebets_express; if (e) for (const [n, p] of [['Express base', e.path[0]], ['Express top', e.path[e.path.length - 1]]]) add(n, p[0], p[2] + 16); }
-  for (const k of park.kickers) if (!/Bluebird|container/i.test(k.name || '')) add('Kicker · ' + (k.label || k.name || ''), k.x - k.ux * (k.len + 42), k.z - k.uz * (k.len + 42), Math.atan2(k.ux, k.uz), '#00a2ff');
-  const row = box.querySelector('#admP'); for (const p of spots) { const b = document.createElement('button'); b.textContent = p.n; b.onclick = () => go(p.x, p.z, p.h, p.n); row.appendChild(b); }
-  function show(v) { open = v; box.classList.toggle('on', v); pause(v); if (!v) return; dpr = Math.min(2, devicePixelRatio || 1); size(); fitAll(); later(); }
+  { const r = world.runs.find(q => q.id === 'crazy'); if (r) add('💀 Crazy Downhill', r.pts[1][0], r.pts[1][2], Math.PI / 2, '#1a1a1a'); }
+  for (const k of park.kickers) if (!k.secret && !/Bluebird|container/i.test(k.name || '')) add('Kicker · ' + (k.label || k.name || ''), k.x - k.ux * (k.len + 42), k.z - k.uz * (k.len + 42), Math.atan2(k.ux, k.uz), '#00a2ff');
+  const row = box.querySelector('#admP'), chip = (p, first) => { const b = document.createElement('button'); b.textContent = p.n; b.onclick = () => go(p.x, p.z, p.h, p.n); if (first) { b.style.background = '#ffd34d'; row.prepend(b); } else row.appendChild(b); }; for (const p of spots) chip(p);
+  // secrets: once the list is open, found ones get a star and a shortcut, the others a question mark
+  const drop = { fonfon: [803, -1985, Math.PI], crazy: [66, 96, Math.PI / 2], palace: [1005, -3324], splash: [1258, -3532, Math.PI / 2], hut: park.hutKick ? [park.hutKick.x - park.hutKick.ux * 58, park.hutKick.z - park.hutKick.uz * 58, Math.atan2(park.hutKick.ux, park.hutKick.uz)] : null }, shown = new Set();
+  const refresh = () => { if (secrets && secrets.open) for (const s of secrets.all) if (secrets.got.has(s.id) && drop[s.id] && !shown.has(s.id)) { shown.add(s.id); chip({ n: '⭐ ' + s.name, x: drop[s.id][0], z: drop[s.id][1], h: drop[s.id][2] }, true); } };
+  function show(v) { open = v; if (v) refresh(); box.classList.toggle('on', v); pause(v); if (!v) return; dpr = Math.min(2, devicePixelRatio || 1); size(); fitAll(); later(); }
   const BB = [1e9, 1e9, -1e9, -1e9]; for (const r of world.runs) for (const p of r.pts) { BB[0] = Math.min(BB[0], p[0]); BB[1] = Math.min(BB[1], p[2]); BB[2] = Math.max(BB[2], p[0]); BB[3] = Math.max(BB[3], p[2]); }
   function size() { cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; rot = cv.width > cv.height; det = null; base = bases[rot] = bases[rot] || shade(RP.x0, RP.z0, Math.ceil(T.W / 10), Math.ceil(T.D / 10), 10); }
   function fitAll() { const w = BB[2] - BB[0] + 260, h = BB[3] - BB[1] + 320; sc = Math.min(cv.width / (rot ? h : w), cv.height / (rot ? w : h)); cx = (BB[0] + BB[2]) / 2; cz = (BB[1] + BB[3]) / 2; }

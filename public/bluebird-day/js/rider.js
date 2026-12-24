@@ -355,7 +355,7 @@ export async function makeRider(base, scene) {
         if (lost > 6.5) { S.events.push('wall'); wipeout(); } } }
     // trees: trunk collision
     if (trees) for (const t of trees.nearby(S.pos.x, S.pos.z)) {
-      const dx = S.pos.x - t.x, dz = S.pos.z - t.z, r = (t.dwarf ? .9 : .45) * t.s + .3;
+      const dx = S.pos.x - t.x, dz = S.pos.z - t.z, r = t.dwarf ? .9 * t.s + .3 : .26 * t.s + .22;   // only the trunk itself is solid, the branches brush past
       if (t.dwarf) { if (dx * dx + dz * dz < r * r && !S.air && S.wipe <= 0 && (S.bushT || 0) <= 0) { const sp = Math.hypot(S.vel.x, S.vel.z);   // snowy dwarf pine: a bumpy kicker, not a crash
           S.vel.y = Math.max(S.vel.y, 0) + 3 + sp * .16; S.vel.x *= .94; S.vel.z *= .94; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.onRoof = false; S.pos.y += .05; S.bushT = .3; S.events.push('bush'); }
         continue; }

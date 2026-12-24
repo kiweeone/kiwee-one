@@ -72,6 +72,13 @@ export function makeTrees(T, scene, mobile = false, world = { WS: 1 }) {
     list.push({ x, y, z, s: dwarf ? .7 + R() * .6 : .55 + R() * .75 + d * .25, r: R() * 6.28, dwarf });
   }
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: false }), matN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide }), NEAR = mobile ? 120 : 190;
+  const see = { me: { value: new THREE.Vector3(0, -1e4, 0) }, on: { value: 0 } };
+  matN.onBeforeCompile = sh => { sh.uniforms.uMe = see.me; sh.uniforms.uSee = see.on;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTw;').replace('#include <project_vertex>', '#include <project_vertex>\nvTw = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTw; uniform vec3 uMe; uniform float uSee;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (uSee > .5) { vec3 a = cameraPosition, d = uMe - a; float L = length(d), t = clamp(dot(vTw - a, d) / (L * L), 0., 1. + 5. / L), r = length(vTw - a - d * t);
+    float keep = smoothstep(1.1, 3.4, r), nz = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));   // a soft hole, wide enough to see her and the next trunks
+    if (vColor.r > vColor.g * 1.12) keep = max(keep, .62); else keep = max(keep, .07 * step(1.6, r)); if (keep < nz) discard; }`); };
   const near = [1, 2, 3].map(k => new THREE.InstancedMesh(spruceGeo(true, k), matN, 2600)), far = new THREE.InstancedMesh(spruceGeo(false), mat, FARCAP), dw = new THREE.InstancedMesh(pineGeo(), mat, 7000);
   for (const m of [...near, far, dw]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
   for (const m of near) m.castShadow = m.receiveShadow = true; dw.castShadow = true;
@@ -97,7 +104,7 @@ export function makeTrees(T, scene, mobile = false, world = { WS: 1 }) {
   }
   function nearby(x, z) { const out = [], ci = (x / cell) | 0, cj = (z / cell) | 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hash.get((ci + a) + ',' + (cj + b)); if (l) out.push(...l); } return out; }
   function remove(fn) { for (let i = list.length - 1; i >= 0; i--) if (fn(list[i])) list.splice(i, 1); hash.clear(); for (const t of list) { const k = ((t.x / cell) | 0) + ',' + ((t.z / cell) | 0); (hash.get(k) || hash.set(k, []).get(k)).push(t); } lx = 1e9; }
-  return { list, update, nearby, remove };
+  return { list, update, nearby, remove, see };
 }
 
 // ---------- lifts ----------

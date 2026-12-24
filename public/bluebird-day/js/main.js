@@ -11,6 +11,8 @@ import { adminOn, makeAdmin } from './admin.js';
 import { makePeakPin, makeSpotPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeMusala } from './musala.js';
+import { addCrazy } from './crazy.js';
+import { makeSecrets } from './secrets.js';
 import { makePark } from './park.js';
 import { addSolids } from './solids.js';
 import { makeNPCs, makeCrowd, makeDiners } from './npc.js';
@@ -46,6 +48,7 @@ sun.shadow.bias = -.0003; sun.shadow.normalBias = .035; sun.shadow.radius = 2; s
 // ---------- load ----------
 progress(.05, 'Loading the mountain…');
 const world = await fetch(BASE + 'data/world.json').then(r => r.json()).then(scaleWorld); for (const r of world.runs) if (r.id === 'palace_path') r.hidden = true;   // not on any map: to be found
+addCrazy(world);
 const T = await loadTerrain(BASE, world); scene.add(T.group, T.back, T.ring);
 T.uniforms.uSun.value.copy(sunDir);
 const look = makeLook({ R, scene, sun, hemi, sunDir, T, MOBILE }); window.__look = look;
@@ -68,6 +71,7 @@ trees.remove(t => (t.x - 505) ** 2 + (t.z + 3452) ** 2 < 27 * 27);   // no spruc
 trees.remove(t => { if (t.z > -3380) return false; for (const [x, z, r] of T.village || []) if ((x - t.x) ** 2 + (z - t.z) ** 2 < r * r) return true; return false; });
 { const c = huts.cafe.position, B = world.nodes.finish_gondola_base, ox = Math.sin(huts.cafe.rotation.y), oz = Math.cos(huts.cafe.rotation.y), px = c.x + ox * 13, pz = c.z + oz * 13, dx = px - B[0], dz = pz - B[2], l2 = dx * dx + dz * dz;   // open view from the base square to the cocoa hut
   trees.remove(t => { const k = Math.max(-.3, Math.min(1, ((t.x - B[0]) * dx + (t.z - B[2]) * dz) / l2)); return Math.hypot(t.x - B[0] - dx * k, t.z - B[2] - dz * k) < 17 || Math.hypot(t.x - c.x, t.z - c.z) < 15; }); }
+{ const k = park.fonfon; if (k) trees.remove(t => (Math.abs(t.x - k.x - Math.max(0, (t.z + 1990) * .3)) < 13 && t.z > -2125 && t.z < -1950) || Math.hypot(t.x - k.target.x, t.z - k.target.z) < 24); }   // room for the Fonfon big air
 trees.remove(t => { const p = T.pipe.near(t.x, t.z); return p && Math.abs(p.t) < T.pipe.W + 7; });
 { const C = 40, h = new Map(); for (const r of world.runs) if (!r.free) for (const p of r.pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((p[0] / C | 0) + a) + ',' + ((p[2] / C | 0) + b); (h.get(k) || h.set(k, []).get(k)).push(p); }   // no trunk closer than 2 m to the edge of a piste
   trees.remove(t => { for (const p of h.get((t.x / C | 0) + ',' + (t.z / C | 0)) || []) { const w = p[3] + 2; if ((p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < w * w) return true; } return false; }); }
@@ -105,6 +109,10 @@ let pi = 0;
 const powder = makePowder(scene, MOBILE ? 420 : 900, sun, hemi, sunDir), tracks = makeTracks(T, scene, world, MOBILE); const lights = makeLights(T, world, scene), scarf = makeScarf(scene), streaks = makeStreaks(scene, MOBILE ? 50 : 90);
 const puff = (p, v, n, spread, life, size) => powder.puff(p, v, MOBILE ? Math.ceil(n * .6) : n, spread, life, size), updPuff = dt => powder.update(dt, R.domElement.height);
 const patrol = makePatrol(T, world, scene, (p, v, n, s) => emit(p, v, n, s));
+const secrets = makeSecrets({ T, world, park, HBD: !!window.HBD,
+  onFind(s, open) { setTimeout(() => { toast(open ? `${s.ic} Secret found: ${s.name} · ${secrets.got.size} of ${secrets.all.length}` : `${s.ic} You found a secret · ${secrets.got.size} of ${secrets.all.length}`, 3200); chime(); }, 2600); },
+  onUnlock() { showTrick('✈️ FONFON BIG AIR', `${Math.round(secrets.lastD)} m through the air · +1000`); trickPts += 1000; for (let i = 0; i < 4; i++) setTimeout(chime, i * 170); setTimeout(() => toast('🔓 Secret list unlocked! See it in the MENU, on the MAP and at the finish', 5200), 1500); } });
+secrets.again = d => { showTrick('✈️ FONFON BIG AIR', `${Math.round(d)} m through the air · +400`); trickPts += 400; chime(); };
 const HBD = !!window.HBD;   // birthday edition (/bluebird-day/hbd): the heart, the photo and the hint
 const bear = makeBear(T, world, scene), heart = HBD ? makeHeart(T, world, scene) : { update: () => false, reset() {}, pos: new THREE.Vector3() }, squirrels = makeSquirrels(T, world, scene);
 function emit(p, v, n, spread) { for (let k = 0; k < n; k++) { const i = pi++ % NP; pPos[i * 3] = p.x + (Math.random() - .5) * .4; pPos[i * 3 + 1] = p.y + .05; pPos[i * 3 + 2] = p.z + (Math.random() - .5) * .4; pVel[i * 3] = v.x + (Math.random() - .5) * spread; pVel[i * 3 + 1] = v.y + Math.random() * spread; pVel[i * 3 + 2] = v.z + (Math.random() - .5) * spread; pLife[i] = .5 + Math.random() * .5; } }
@@ -307,7 +315,7 @@ function updateCam(dt) {
 }
 
 // ---------- modes ----------
-function setMode(m) {
+function setMode(m) { trees.see.on.value = 0;
   mode = m; document.body.dataset.mode = m;
   $('hud').style.display = m === 'ride' ? '' : 'none'; $('pads').style.display = m === 'ride' && MOBILE ? '' : 'none';
   if (m !== 'ride') { nearLift = null; $('liftBtn').style.display = 'none'; hikeShown = false; $('hikeBtn').style.display = 'none'; if (view.on) exitView(true); view.near = null; $('viewBtn').style.display = 'none'; }
@@ -322,14 +330,15 @@ nmIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Ente
 nmIn.addEventListener('keyup', e => e.stopPropagation());
 const needName = () => { if (nameOk()) return true; const w = $('who'); w.classList.remove('bad'); void w.offsetWidth; w.classList.add('bad'); nmIn.focus(); toast('Type your three initials first', 1800); return false; };
 $('go1').onclick = () => needName() && begin('yastrebets'); $('go2').onclick = () => needName() && begin('markudjik');
-function togglePause(force) { paused = force ?? !paused; $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; $('tricks').style.display = 'none'; $('pause').classList.remove('reading', 'r-howto', 'r-tricks'); if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
+function togglePause(force) { paused = force ?? !paused; $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; $('tricks').style.display = 'none'; $('secretsM').style.display = 'none'; $('pause').classList.remove('reading', 'r-howto', 'r-tricks', 'r-secretsM'); if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
 $('pauseBtn').onclick = () => togglePause(true); $('camBtn').onclick = () => toggleCam(); $('mResume').onclick = () => togglePause(false);
 function menuPanel(id) {   // one panel open at a time; while reading, the menu hides the rest and scrolls to the panel's button
-  const h = $(id), open = h.style.display !== 'block'; for (const o of ['howto', 'tricks']) $(o).style.display = 'none';
-  h.style.display = open ? 'block' : 'none'; $('pause').classList.toggle('reading', open); $('pause').classList.toggle('r-howto', open && id === 'howto'); $('pause').classList.toggle('r-tricks', open && id === 'tricks');
-  if (open) $(id === 'howto' ? 'mHow' : 'mTricks').scrollIntoView({ block: 'start' }); else $('pause').scrollTop = $('pause').scrollHeight; }
+  const h = $(id), open = h.style.display !== 'block', B = { howto: 'mHow', tricks: 'mTricks', secretsM: 'mSecrets' }; for (const o of Object.keys(B)) $(o).style.display = 'none';
+  h.style.display = open ? 'block' : 'none'; $('pause').classList.toggle('reading', open); for (const o of Object.keys(B)) $('pause').classList.toggle('r-' + o, open && id === o);
+  if (open) $(B[id]).scrollIntoView({ block: 'start' }); else $('pause').scrollTop = $('pause').scrollHeight; }
 $('mHow').onclick = () => menuPanel('howto');
 $('mTricks').onclick = () => menuPanel('tricks');
+$('mSecrets').onclick = () => { $('secretsM').innerHTML = secrets.html(); menuPanel('secretsM'); };
 $('mMap').onclick = () => { togglePause(false); if (admin) admin.show(true); };
 $('mCocoa').onclick = () => { togglePause(false); finishRun(true); };
 $('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR3').onclick = () => { togglePause(false); if (world.musala) arriveSummit(); }; $('mR4').onclick = () => { togglePause(false); resetRun('park'); toast('🛹 Bluebird Park · blue flakes = speed, hit the kickers, link a combo', 3200); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
@@ -357,7 +366,7 @@ function finishRun(skip = false) {
   trees.update(x, z, true);   // the forest streams in around the rider; after a jump to the café, load it here at once
   rider.root.position.set(x, T.heightAt(x, z), z); rider.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-COC.face.z, COC.face.x)); rider.tilt.rotation.set(0, 0, 0); rider.tilt.position.set(0, 0, 0);
   $('cstats').innerHTML = `<div><b>${fmt(runT)}</b><span>time</span></div><div><b>${Math.round(topSpeed * 3.6)}</b><span>top km/h</span></div><div><b>${flakes}</b><span>flakes</span></div><div><b>${bigAir.toFixed(1)}s</b><span>big air</span></div><div><b>${Math.round(trickPts)}</b><span>trick pts</span></div>` + `<div class="best">Best time today: ${best ? fmt(best) : "–"}${bestTrick ? ' · best trick: ' + bestTrick.s : ''}${bestCombo ? ` · best combo ×${bestCombo.n} (${bestCombo.p.toLocaleString('en-US')})` : ''}</div>`;
-  $('lb').innerHTML = '';
+  $('lb').innerHTML = ''; $('secrets').innerHTML = secrets.html();
   if (!skip && started && nameOk()) { const score = Math.round(trickPts) + flakes * 25, me = nmIn.value;
     $('lb').innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">Posting your run…</div>`;
     rpc('bbd_submit', { p_name: me, p_route: route || 'yastrebets', p_score: score, p_time: adminRun ? 36000 : +runT.toFixed(1) }).then(r => showBoard(r, me, score)); }
@@ -618,7 +627,7 @@ rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null) kmTotal = +t;
 setInterval(() => { flushKm(); rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null && !kmSending) { kmTotal = +t; showKm(); } }); }, 30000);
 addEventListener('pagehide', () => flushKm(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) flushKm(true); });
 
-function giveHoney() { showTrick('🍯 Honey!', 'a gift from the bear'); toast('🐻 The bear gave you a jar of honey!', 3200); chime(); setTimeout(chime, 180); trickPts += 300; honey++; }
+function giveHoney() { showTrick('🍯 Honey!', 'a gift from the bear'); toast('🐻 The bear gave you a jar of honey!', 3200); chime(); setTimeout(chime, 180); trickPts += 300; honey++; secrets.find('honey'); }
 let honey = 0;
 
 // ---------- what to drink at the bottom ----------
@@ -669,7 +678,7 @@ function frame() {
       else if (e === 'railOn') { thump(.18); blip(988, .08, 'square', .06); }
       else if (e.rail !== undefined) {   // slid a box, the container or the pipe
         const nm = (e.spin >= 180 ? e.spin + ' ' : '') + (e.side ? 'Boardslide' : '50-50') + ' · ' + e.name, pts = Math.round((120 + e.rail * 320 + (e.side ? 120 : 0) + (e.spin / 180) * 120) * (e.clean ? 1 : .6));
-        trickPts += pts; comboAdd(pts); if (!bestTrick) bestTrick = { n: 0, s: nm }; showTrick(nm, `${e.rail.toFixed(1)} s slide · +${pts}${e.clean ? '' : ' · stalled'}`); blip(e.clean ? 784 : 440, .16, 'triangle', .13); }
+        secrets.find('slide'); trickPts += pts; comboAdd(pts); if (!bestTrick) bestTrick = { n: 0, s: nm }; showTrick(nm, `${e.rail.toFixed(1)} s slide · +${pts}${e.clean ? '' : ' · stalled'}`); blip(e.clean ? 784 : 440, .16, 'triangle', .13); }
       else if (e === 'wipe') { wipes++; thump(.6); comboEnd(true); roofT = 0; toast(wallHit ? 'Ouch! Straight into the wall…' : 'Wipeout! Shake it off…', 1400); wallHit = false; setTimeout(() => respawnNear(), 1500); }
       else if (e.land) {
         thump(Math.min(.6, .2 + e.hard * .05)); if (e.land > bigAir) bigAir = e.land; emit(S.pos, new THREE.Vector3(0, 1.5, 0), 40, 3); if (S.pow > .5) puff(S.pos, new THREE.Vector3(S.vel.x * .2, 1.6, S.vel.z * .2), 60, 3.2, 1.6);
@@ -677,7 +686,7 @@ function frame() {
         const fl = e.flips ? ['', '', 'Double ', 'Triple ', 'Quad '][Math.min(4, e.flips)] + (e.fdir > 0 ? 'Backflip' : 'Frontflip') : '';
         const name = [fl, e.spin ? (S.switch ? 'Switch ' : '') + (e.spin >= 180 ? (e.dir > 0 ? 'Frontside ' : 'Backside ') + e.spin : '') : '', e.grab ? GN[e.grab] : ''].filter(Boolean).join(' · ') || (e.up > .4 ? 'Half pipe air' : 'Air');
         const pts = Math.round(((e.spin / 180) * 120 + (e.grab ? GP[e.grab] : 0) + e.land * 80 + (e.up || 0) * 45 + (e.flips || 0) * (e.fdir > 0 ? 400 : 450) * (e.flips > 1 ? 1.25 : 1)) * (e.clean ? 1 : .5));
-        const tv = e.spin + (e.flips || 0) * 400;
+        const tv = e.spin + (e.flips || 0) * 400; if (e.clean && e.flips && e.fdir > 0) secrets.find('flip'); if (e.clean && e.spin >= 720) secrets.find('spin');
         trickPts += pts; comboAdd(pts); if (tv > (bestTrick.n || 0) || (!bestTrick && e.grab)) bestTrick = { n: tv, s: name };
         showTrick(name, `${e.up > .4 ? e.up.toFixed(1) + ' m above the lip' : e.land.toFixed(1) + ' s air'} · +${pts}${e.clean ? '' : ' · sketchy'}`);
         blip(e.clean ? 880 : 440, .18, 'triangle', .14); if (e.clean && (e.spin >= 360 || e.flips)) setTimeout(() => blip(1320, .25, 'triangle', .12), 90);
@@ -687,7 +696,7 @@ function frame() {
     if (S.air && !wasAir && S.airT < .2 && park.launch(S)) blip(660, .15, 'triangle', .12);   // an ollie off a roof kicker
     wasAir = S.air;
     if (S.onRoof && !S.air && S.wipe <= 0) roofT += dt;
-    else if (roofT > 0) { if (roofT > .1) { const p = Math.round(100 + roofT * 250); trickPts += p; showTrick(roofT < .6 ? '🏠 Roof bonk' : '🏠 Roof ride', `${roofT.toFixed(1)} s on the roof · +${p}`); blip(990, .15, 'triangle', .12); comboAdd(p); } roofT = 0; }
+    else if (roofT > 0) { if (roofT > .1) { secrets.find('roof'); const p = Math.round(100 + roofT * 250); trickPts += p; showTrick(roofT < .6 ? '🏠 Roof bonk' : '🏠 Roof ride', `${roofT.toFixed(1)} s on the roof · +${p}`); blip(990, .15, 'triangle', .12); comboAdd(p); } roofT = 0; }
     if (combo.n) { if (!S.air && !S.onRoof && !S.rail) combo.gT += dt; if (combo.gT > 2.2) comboEnd(); }
     for (const b of park.boosts) if (!b.got) { const dx = b.x - S.pos.x, dz = b.z - S.pos.z; if (dx * dx + dz * dz < 6.5 && Math.abs(b.s.position.y - S.pos.y - 1) < 2.6) {
       b.got = true; b.s.visible = false; b.back = 5; const vh = Math.hypot(S.vel.x, S.vel.z), dir = vh > .7 ? new THREE.Vector3(S.vel.x / vh, 0, S.vel.z / vh) : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)), ns = Math.min(Math.max(vh + 20 / 3.6, 9), 32);   /* blue: +20 km/h */
@@ -712,7 +721,8 @@ function frame() {
     if (gorgeT > 0) gorgeT -= dt; else if (gorge.heads(S)) { gorgeT = 9; toast('⚠️ Big drop ahead · half pipe below', 2200); blip(440, .12, 'square', .06); setTimeout(() => blip(440, .12, 'square', .06), 190); }
     if (!palaceSeen && Math.abs(S.pos.x - 1210) < 62 && Math.abs(S.pos.z + 3492) < 105) { palaceSeen = true; toast('🏰 You found Tsarska Bistritsa, the royal hunting palace', 4200); chime(); }
     if (!S.air && S.pos.x > 1238 && S.pos.z < -3240) { const w = T.river.water(S.pos.x, S.pos.z); if (w > S.pos.y - .4) {   // the Bistritsa never freezes: it slows her down and splashes
-      const v = Math.hypot(S.vel.x, S.vel.z), k = v > 3 ? Math.exp(-1.5 * dt) : 1; S.vel.x *= k; S.vel.z *= k; if (v > 1) puff(S.pos.clone(), new THREE.Vector3(S.vel.x * .3, 2.2, S.vel.z * .3), 3, 1.6, .7); if (!splashed) { splashed = true; toast('💦 Splash! The Bistritsa never freezes', 2600); } } }
+      const v = Math.hypot(S.vel.x, S.vel.z), k = v > 3 ? Math.exp(-1.5 * dt) : 1; S.vel.x *= k; S.vel.z *= k; if (v > 1) puff(S.pos.clone(), new THREE.Vector3(S.vel.x * .3, 2.2, S.vel.z * .3), 3, 1.6, .7); secrets.find('splash'); if (!splashed) { splashed = true; toast('💦 Splash! The Bistritsa never freezes', 2600); } } }
+    secrets.update(dt, S, trees); if (S.inPipe) secrets.find('pipe'); if (palaceSeen) secrets.find('palace');
     if (S.inPipe && !pipeSeen) { pipeSeen = true; toast(`You found the half pipe! Hold ${MOBILE ? 'PUSH' : '↑'} on the way down, let go on the way up`, 4200); chime(); }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
@@ -735,11 +745,12 @@ function frame() {
     if (br === 'spawn') { toast('🐻 A big brown bear is crossing the path ahead – give it room!', 2800); blip(110, .5, 'sawtooth', .08); }
     else if (br === 'bump' && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
     else if (br === 'honey') giveHoney();
-    if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); if (!heartFound) trickPts += 1000; setTimeout(showPhoto, 900); heartFound = true; $('hint').classList.remove('on'); }
+    if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); if (!heartFound) trickPts += 1000; setTimeout(showPhoto, 900); heartFound = true; secrets.find('heart'); $('hint').classList.remove('on'); }
     updViewBtn();
     // HUD
     $('pts').textContent = Math.round(trickPts); $('spd').textContent = Math.round(sp * 3.6); $('tim').textContent = fmt(runT); $('flk').textContent = flakes;
     updateGuide(dt, S);
+    trees.see.on.value = 1; trees.see.me.value.set(S.pos.x, S.pos.y + .9, S.pos.z);
     treeT += dt; if (treeT > .3) { trees.update(S.pos.x, S.pos.z); treeT = 0; }
     if (!window.__camHold) updateCam(dt); drawMini();
     // audio
@@ -844,6 +855,6 @@ function spawnAt(x, z, h) {
   resetRun(z > 2300 ? 'markudjik' : 'yastrebets'); setMode('ride'); adminRun = true; const p = new THREE.Vector3(x, 0, z);
   rider.setStart(T, p, h); rider.S.mode = 'ride'; trees.update(x, z, true); camSnap = true; for (const k in keys) keys[k] = 0;
 }
-let admin = null; adminOn().catch(() => false).then(ok => { admin = makeAdmin({ key: ok, T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); });
-window.__ok = true; window.__game = { get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, diners, showPhoto, hidePhoto, squirrels, HBD };
+let admin = null; adminOn().catch(() => false).then(ok => { admin = makeAdmin({ secrets, key: ok, T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); });
+window.__ok = true; window.__game = { get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

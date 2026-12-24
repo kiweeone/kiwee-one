@@ -42,7 +42,7 @@ export function makeVillage(T, world, scene, { chalet, hotel, put }) {
   [['#c8202c', 'COFFEE'], ['#2f5f9e', 'SANDWICHES'], ['#1f7a45', 'TOAST · TEA'], ['#e08a1e', 'PANCAKES']].forEach(([c, n], i) => at(kiosk(c, n), 1874 + i * 4.6, -4384 + i * 2.6, -.5, 4));
   // Hotel Rila: three long stepped blocks round a court, the biggest house in the village
   const W = '#ece8df', G = '#3a5068'; for (const [x, z, w, fl, ry] of [[2196, -4238, 62, 8, .5], [2142, -4256, 66, 9, .45], [2084, -4252, 52, 7, -.35]]) at(deep(hotel(w, 18, fl, W, G), w, 18), x, z, ry, 34);
-  { const s = new THREE.Mesh(box(24, 4.4, .4), M({ map: signTex('HOTEL RILA', '#d8456b', '#ffffff'), emissive: '#d8456b', emissiveIntensity: .15 })), y = T.heightAt(2142, -4256) + 9 * 3.1 + 6.5; s.position.set(2142, y, -4256); s.rotation.y = .45 + Math.PI; scene.add(s); const p = s.clone(); p.rotation.y = .45; scene.add(p); }
+  { const s = new THREE.Mesh(box(24, 4.4, .4), M({ map: signTex('HOTEL RILA', '#d8456b', '#ffffff'), emissive: '#d8456b', emissiveIntensity: .15 })), y = T.heightAt(2142, -4256) + 9 * 3.1 + 6.5; s.position.set(2142, y, -4256); s.rotation.y = .45; scene.add(s); }
   // neighbours, where they stand on the satellite
   const C = (x, z, w, d, h, ry, wall, roof) => at(deep(chalet(w, d, h, wall || '#efe6d6', true, { roof: roof || '#a8432e', shutter: '#5a3a24' }), w, d), x, z, ry, Math.max(w, d) * .7), Hh = (x, z, w, d, f, ry, wall = '#e8dcc8') => at(deep(hotel(w, d, f, wall, '#2e4156'), w, d), x, z, ry, w * .55);
   C(1888, -3946, 30, 14, 12, -.7); Hh(1950, -3795, 54, 16, 5, .6); C(1812, -4118, 24, 14, 11, .4, '#d9cbb4', '#8d939b'); C(1866, -4126, 22, 12, 10, .1, '#efe6d6', '#8d939b');

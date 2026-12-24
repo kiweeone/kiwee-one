@@ -294,7 +294,7 @@ export function makeSquirrels(T, world, scene) {
     const pick = forest.length >= n ? forest : pts; const out = [];
     for (let k = 0; k < n; k++) out.push(pick[Math.floor((k + .5) / n * pick.length)]); return out;
   };
-  for (const s of [...spotsOn(['musala_pathway'], 8), ...spotsOn(['yastrebets_1', 'yastrebets_1_mid', 'yastrebets_1_lower'], 7), ...spotsOn(['yastrebets_3_lower', 'popangelov_lower', 'popangelov_path'], 3), ...spotsOn(['fonfon'], 2)]) {
+  for (const s of [...spotsOn(['musala_pathway'], 8), ...spotsOn(['yastrebets_1', 'yastrebets_1_direct', 'yastrebets_1_lower'], 7), ...spotsOn(['yastrebets_3_lower', 'popangelov_lower', 'popangelov_path'], 3), ...spotsOn(['fonfon'], 2)]) {
     if (!s) continue; const { q, i } = s, a = q.pts[i - 1], b = q.pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1;
     const across = new THREE.Vector3(-dz / L, 0, dx / L).multiplyScalar(R() < .5 ? 1 : -1), c = new THREE.Vector3(q.pts[i][0], 0, q.pts[i][2]);
     const m = squirrelModel(); m.visible = false; scene.add(m);

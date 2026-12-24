@@ -1,3 +1,4 @@
+import { makeVillage } from './village.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flakeTex as crispFlake } from './park.js';
@@ -797,13 +798,7 @@ export function makeBuildings(T, world, scene) {
   // gondola top: rescue post next to the station
   out.rescueTop = spot(n.start_gondola_top[0] + 24, n.start_gondola_top[2] - 14, 3, -2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), -1.2);
   out.school = putAt(chalet(7, 6, 4.6, '#c8352b', false, { sign: 'SKI SCHOOL' }), 6, 77, 4.5, roadDir2);   // the small red-roofed hut by the station
-  // village: a few hotels near the base
-  const R = rnd(9);
-  for (let i = 0; i < 14; i++) {
-    const a = R() * 6.28, r = 110 + R() * 230, x = n.finish_gondola_base[0] + 70 + Math.cos(a) * r, z = n.finish_gondola_base[2] - 70 + Math.sin(a) * r * .8;
-    if (T.sample(T.groom, x, z) > 30) continue;
-    if (i % 3 === 2) put(chalet(12 + R() * 6, 9 + R() * 4, 7 + R() * 2, '#7a5232'), x, z, R() * 3); else put(hotel(22 + R() * 16, 12 + R() * 4, 4 + (R() * 4 | 0), ['#efe6d6', '#e8dcc8', '#d9cbb4'][i % 3], ['#3a5068', '#2e4156'][i % 2]), x, z, R() * 3);
-  }
+  Object.assign(out, makeVillage(T, world, scene, { chalet, hotel, put }));   // palace, village, food trailer at the Express
   // café terrace: tables + umbrellas
   const terrace = new THREE.Group();
   for (let i = 0; i < 4; i++) {
@@ -835,7 +830,7 @@ export function makePisteStuff(T, world, scene) {
     const k = cellK(x, z); (placed.get(k) || placed.set(k, []).get(k)).push([x, z]); return true;
   };
   for (const r of world.runs) {
-    if (r.free || r.minor) continue;   // the Musala freeride is unmarked
+    if (r.free || r.minor || r.hidden) continue;   // the Musala freeride is unmarked
     const pts = r.pts; let acc = 0;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[2] - a[2]); acc += d; if (acc < 26) continue; acc = 0;
@@ -851,7 +846,7 @@ export function makePisteStuff(T, world, scene) {
   }
   // run name signs at run starts
   for (const r of world.runs) {
-    if (!r.name || r.free || r.id.includes('_1') && r.key !== 'yastrebets_1' && r.key !== 'markudjik_1') continue;
+    if (!r.name || r.free || r.hidden || r.id.includes('_1') && r.key !== 'yastrebets_1' && r.key !== 'markudjik_1') continue;
     const p = r.pts[Math.min(3, r.pts.length - 1)], a = r.pts[0], b = r.pts[Math.min(6, r.pts.length - 1)];
     const nx = -(b[2] - a[2]), nz = b[0] - a[0], L = Math.hypot(nx, nz) || 1, x = p[0] + nx / L * (p[3] + 4), z = p[2] + nz / L * (p[3] + 4);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const g = cv.getContext('2d');
@@ -931,7 +926,7 @@ export function makeRoads(T, world, scene) {
         pos.push(p[0] + nx, y, p[2] + nz, p[0] - nx, y, p[2] - nz); uv.push(0, acc / 6, 1, acc / 6);
         if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
         // snow berms thrown up by the plough
-        if (i % 2 === 0 && !r.portals.some(q => Math.hypot(q.x - p[0], q.z - p[2]) < 7)) for (const s of [-1, 1]) { const bx = p[0] + nx * s * 1.12, bz = p[2] + nz * s * 1.12; berms.push(new THREE.Matrix4().compose(new THREE.Vector3(bx, T.heightAt(bx, bz) + .05, bz), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz)), new THREE.Vector3(1.3, .45, 1.6))); }
+        if (T.sample(T.groom, p[0], p[2]) < 25 && !r.portals.some(q => Math.hypot(q.x - p[0], q.z - p[2]) < 7)) for (const s of [-1, 1]) { const bx = p[0] + nx * s * 1.12, bz = p[2] + nz * s * 1.12; berms.push(new THREE.Matrix4().compose(new THREE.Vector3(bx, T.heightAt(bx, bz) + .05, bz), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz)), new THREE.Vector3(.75, .55, 2.6))); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);

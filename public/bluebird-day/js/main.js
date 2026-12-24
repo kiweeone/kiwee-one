@@ -45,7 +45,7 @@ sun.shadow.bias = -.0003; sun.shadow.normalBias = .035; sun.shadow.radius = 2; s
 
 // ---------- load ----------
 progress(.05, 'Loading the mountain…');
-const world = await fetch(BASE + 'data/world.json').then(r => r.json()).then(scaleWorld);
+const world = await fetch(BASE + 'data/world.json').then(r => r.json()).then(scaleWorld); for (const r of world.runs) if (r.id === 'palace_path') r.hidden = true;   // not on any map: to be found
 const T = await loadTerrain(BASE, world); scene.add(T.group, T.back, T.ring);
 T.uniforms.uSun.value.copy(sunDir);
 const look = makeLook({ R, scene, sun, hemi, sunDir, T, MOBILE }); window.__look = look;
@@ -65,6 +65,7 @@ const mus = makeMusala(T, world, scene);
     if (w.top || w.off) continue; if (Math.hypot(p[0] - w.cx, p[2] - w.cz) > Math.hypot(w.hu, w.hv) + rad) continue; if (w.clear) w.clear(p[0], p[2], rad); else if (T.wallAt(p[0], p[2], T.heightAt(p[0], p[2]) + .05) === w) w.off = true; } } }   // every building: rideable roof, solid walls
 const park = makePark(T, world, scene);
 trees.remove(t => (t.x - 505) ** 2 + (t.z + 3452) ** 2 < 27 * 27);   // no spruces in front of the Finish Line terrace, only its beeches
+trees.remove(t => { if (t.z > -3380) return false; for (const [x, z, r] of T.village || []) if ((x - t.x) ** 2 + (z - t.z) ** 2 < r * r) return true; return false; });
 trees.remove(t => { const p = T.pipe.near(t.x, t.z); return p && Math.abs(p.t) < T.pipe.W + 7; });
 { const C = 40, h = new Map(); for (const r of world.runs) if (!r.free) for (const p of r.pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((p[0] / C | 0) + a) + ',' + ((p[2] / C | 0) + b); (h.get(k) || h.set(k, []).get(k)).push(p); }   // no trunk closer than 2 m to the edge of a piste
   trees.remove(t => { for (const p of h.get((t.x / C | 0) + ',' + (t.z / C | 0)) || []) { const w = p[3] + 2; if ((p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < w * w) return true; } return false; }); }
@@ -173,7 +174,7 @@ function readInput(dt) {
 
 // ---------- game state ----------
 let lookMode = '', camRoll = 0, calmT = 0, neckBone = null; const nkP = new THREE.Vector3(), bdP = new THREE.Vector3();
-let gorgeT = 0, pipeSeen = false, nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
+let gorgeT = 0, pipeSeen = false, palaceSeen = false, nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
 let headBone = null, hikeShown = false, roofT = 0, wasAir = false, wallHit = false, bestCombo = null; const combo = { n: 0, pts: 0, gT: 0 };
 function comboAdd(p) { combo.n++; combo.pts += p; combo.gT = 0; const el = $('combo'); if (combo.n >= 2) { el.innerHTML = `COMBO ×${combo.n}<small>${Math.round(combo.pts)} pts</small>`; el.classList.add('on'); } }
 function comboEnd(lost) { const el = $('combo'); el.classList.remove('on');
@@ -257,7 +258,7 @@ function drawMiniBase() {
     g.fillStyle = '#9fd0f0'; for (const L of mus.lakes) { g.beginPath(); g.ellipse(X(L.c[0]), Z(L.c[1]), Math.max(2, L.cols * world.lakeStep * .42 * s), Math.max(2, L.rows * world.lakeStep * .42 * s), 0, 0, 7); g.fill(); }
     g.strokeStyle = '#7a4fd0'; g.lineWidth = 1.6 * dpr; g.setLineDash([4 * dpr, 3 * dpr]); g.beginPath(); world.musala.hike.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); g.setLineDash([]);
   }
-  for (const r of runs) { g.strokeStyle = COL[r.color]; g.lineWidth = (r.link ? 2.2 : 3.4) * dpr; g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); }
+  for (const r of runs) { if (r.hidden) continue; g.strokeStyle = COL[r.color]; g.lineWidth = (r.link ? 2.2 : 3.4) * dpr; g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); }
   const fx = X(N.finish_gondola_base[0]), fz = Z(N.finish_gondola_base[2]);
   g.fillStyle = '#E8C66A'; g.strokeStyle = '#1a1a1a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(fx, fz, 6 * dpr, 0, 7); g.fill(); g.stroke();
   if (!muR) { const [hx, hz] = T.pipe.point(T.pipe.L * .5, 0), a = X(hx) + 9 * dpr, b = Z(hz); g.fillStyle = '#1640c8'; g.beginPath(); g.moveTo(X(hx), b); g.lineTo(a, b - 4.5 * dpr); g.lineTo(a, b + 4.5 * dpr); g.fill(); g.beginPath(); g.arc(a + 1.5 * dpr, b, 5 * dpr, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(a + 1.5 * dpr, b, 2 * dpr, 0, 7); g.fill(); }   // half pipe
@@ -707,6 +708,7 @@ function frame() {
     for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); { const sp0 = Math.hypot(S.vel.x, S.vel.z); S.vel.addScaledVector(v, Math.max(0, Math.min(10 / 3.6, 95 / 3.6 - sp0)));   /* yellow: +10 km/h, up to 95 */ S.boost = Math.max(S.boost, f.trail ? 1.6 : 2.4); if (!f.trail) showTrick('+10 km/h', 'yellow flake'); } $('spd').parentElement.classList.remove('boost'); void $('spd').offsetWidth; $('spd').parentElement.classList.add('boost'); } }
     // the gorge: a warning before the edge, a welcome in the pipe
     if (gorgeT > 0) gorgeT -= dt; else if (gorge.heads(S)) { gorgeT = 9; toast('⚠️ Big drop ahead · half pipe below', 2200); blip(440, .12, 'square', .06); setTimeout(() => blip(440, .12, 'square', .06), 190); }
+    if (!palaceSeen && Math.abs(S.pos.x - 1210) < 62 && Math.abs(S.pos.z + 3492) < 105) { palaceSeen = true; toast('🏰 You found Tsarska Bistritsa, the royal hunting palace', 4200); chime(); }
     if (S.inPipe && !pipeSeen) { pipeSeen = true; toast(`You found the half pipe! Hold ${MOBILE ? 'PUSH' : '↑'} on the way down, let go on the way up`, 4200); chime(); }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;

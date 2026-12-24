@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { addSolids } from './solids.js';
 
 // Bluebird Park: kickers that launch you onto lift-station roofs, blue boost flakes to bring the speed,
-// and a little snow park on the last stretch of Yastrebets 1 above the gondola base.
+// and a little snow park on the straight on the lower part of Yastrebets 1, before the bends down to the gondola.
 // Roofs you land on become rideable (T.roofs) and their walls solid (T.walls): riding into a wall is a crash.
 export function flakeTex(col, light) {   // small, crisp, high-contrast flake: dark rim, neon arms, white core
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); g.translate(64, 64); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -106,21 +106,22 @@ export function makePark(T, world, scene) {
     const lz0 = Lw(-9.5, 9.5), lr = landRamp(lz0.x, lz0.z, fx, fz, 32, 4.5, 6.5); lr.name = 'Gondola top landing'; out.gLand = { lr, Lw, fx, fz };
     out.picked.push({ name: 'Gondola top landing', k: [Math.round(lz0.x), Math.round(lz0.z)] });
   }
-  // ---------- Bluebird Park: the last stretch of Yastrebets 1 above the gondola base ----------
+  // ---------- Bluebird Park: the straight on the lower part of Yastrebets 1, before the bends down to the gondola ----------
   const run = world.runs.find(q => q.id === 'yastrebets_1_lower');
   if (run) {
     const P = run.pts, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]));
     const L = cum[cum.length - 1], at = (sFromEnd, off) => { const s = L - sFromEnd; let i = 1; while (i < P.length - 1 && cum[i] < s) i++; const a = P[i - 1], b = P[i], t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l;
       return { x: a[0] + dx * t + uz * off, z: a[2] + dz * t - ux * off, ux, uz }; };
+    let top = 0, bd = 1e9; P.forEach((p, i) => { const d = Math.hypot(p[0] - 1366, p[2] + 3945); if (d < bd) { bd = d; top = L - cum[i]; } });   // the straight past the water treatment plant
     // entrance sign
-    { const q = at(266, -9), g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 1024; cv.height = 360; const c = cv.getContext('2d');
+    { const q = at(top + 4, -9), g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 1024; cv.height = 360; const c = cv.getContext('2d');
       c.fillStyle = '#1f5fd6'; c.fillRect(0, 0, 1024, 360); c.fillStyle = '#ff7a00'; c.fillRect(0, 300, 1024, 60); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 150px Inter, sans-serif'; c.fillText('BLUEBIRD', 512, 160); c.font = '900 110px Inter, sans-serif'; c.fillText('PARK', 512, 270);
       c.fillStyle = '#1a1a1a'; c.font = '800 40px Inter, sans-serif'; c.fillText('kickers · container · pipe · magic carpet', 512, 343);
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const b = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.9), new THREE.MeshStandardMaterial({ map: t, roughness: .6 }));
       b.position.y = 3.1; g.add(b); const bb = b.clone(); bb.rotation.y = Math.PI; g.add(bb); for (const s of [-2.4, 2.4]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, 4, 8), new THREE.MeshStandardMaterial({ color: '#2a2a2a' })); p.position.set(s, 2, 0); g.add(p); }
       g.position.set(q.x, T.heightAt(q.x, q.z) - .1, q.z); g.rotation.y = Math.atan2(q.ux, q.uz) + Math.PI; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g); }
     // the park lane: one straight line down the right half of the run, every feature on it, in riding order
-    const A = at(262, 4), B = at(62, 4), LL = Math.hypot(B.x - A.x, B.z - A.z), lux = (B.x - A.x) / LL, luz = (B.z - A.z) / LL;
+    const A = at(top, 4), B = at(top - 200, 4), LL = Math.hypot(B.x - A.x, B.z - A.z), lux = (B.x - A.x) / LL, luz = (B.z - A.z) / LL;
     const lane = (d, off = 0) => ({ x: A.x + lux * d - luz * off, z: A.z + luz * d + lux * off, ux: lux, uz: luz });   // d = metres from the top of the lane
     out.lane = { A, B, lux, luz, L: LL };
     out.entry = { x: lane(-28).x, z: lane(-28).z, h: Math.atan2(lux, luz) };

@@ -923,7 +923,7 @@ export function makeRoads(T, world, scene) {
         const p = piece[i], a = piece[Math.max(0, i - 1)], b = piece[Math.min(piece.length - 1, i + 1)], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1, nx = -dz / L * r.w / 2, nz = dx / L * r.w / 2;
         if (i) acc += Math.hypot(p[0] - piece[i - 1][0], p[2] - piece[i - 1][2]);
         const y = Math.max(p[1], T.heightAt(p[0], p[2]) - .02) + .06;
-        pos.push(p[0] + nx, y, p[2] + nz, p[0] - nx, y, p[2] - nz); uv.push(0, acc / 6, 1, acc / 6);
+        const yl = Math.max(y, T.heightAt(p[0] + nx, p[2] + nz) + .06, T.heightAt(p[0] + nx * .5, p[2] + nz * .5) + .06), yr = Math.max(y, T.heightAt(p[0] - nx, p[2] - nz) + .06, T.heightAt(p[0] - nx * .5, p[2] - nz * .5) + .06), hot = T.sample(T.groom, p[0], p[2]) > 25; pos.push(p[0] + nx, hot ? yl : y, p[2] + nz, p[0] - nx, hot ? yr : y, p[2] - nz); uv.push(0, acc / 6, 1, acc / 6);
         if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
         // snow berms thrown up by the plough
         if (T.sample(T.groom, p[0], p[2]) < 25 && !r.portals.some(q => Math.hypot(q.x - p[0], q.z - p[2]) < 7)) for (const s of [-1, 1]) { const bx = p[0] + nx * s * 1.12, bz = p[2] + nz * s * 1.12; berms.push(new THREE.Matrix4().compose(new THREE.Vector3(bx, T.heightAt(bx, bz) + .05, bz), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz)), new THREE.Vector3(.75, .55, 2.6))); }

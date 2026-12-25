@@ -299,7 +299,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
       if (T.pipe && !S.pa && S.vel.z < 0) { const t = T.pipe.rampT(S.pos.x, S.pos.z); if (t !== null && Math.abs(t) < 14 && S.pos.z < T.pipe.gate.z + 2) { const vx = clamp((T.pipe.lane(S.pos.z - 8) - S.pos.x) * 1.1, -6, 6); S.vel.x += (vx - S.vel.x) * Math.min(1, dt * 2.6); if (S.vel.z < -15) S.vel.z += (-15 - S.vel.z) * Math.min(1, dt * 1.7); if (S.vel.y < -24) S.vel.y = -24; } }   // jumped off the drop-in: drift back over the ramp
       input.pop = false;
       S.edge *= Math.max(0, 1 - dt * 2);
-      const spinW = input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins
+      if (S.pa && S.pa.st && (Math.sign(input.steer) !== S.pa.st || S.airT > .28)) S.pa.st = 0; const spinW = S.pa && S.pa.st ? 0 : input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins
       // flips: hold ↓/↑ (FLIP pad) to rotate, let go and the flip finishes itself before the landing
       const hg0 = Math.max(0, S.pos.y - T.heightAt(S.pos.x, S.pos.z)), tl0 = (S.vel.y + Math.sqrt(Math.max(0, S.vel.y * S.vel.y + 2 * G * .75 * hg0))) / (G * .75);
       if (input.flip && S.airT > .06 && S.wipe <= 0 && (tl0 > (S.pa && !S.flipDir ? .85 : .4) || (!S.flipDir && !S.pa))) { if (!S.flipDir) S.flipDir = input.flip; S.flipHold = true; } else S.flipHold = false;   // close to the snow she stops adding rotation and finishes the flip
@@ -395,10 +395,9 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     const lipK = ss(Q.flat, Q.W * .92, a);
     if (up && S.pl > 0 && a > Q.flat && (!hold || a > Q.W * .6)) { const use = Math.min(S.pl, dt * 7); if (!S.pq) { S.pq = hold ? .95 : .62 + .5 * lipK; if (S.pl > .5) S.events.push('pump'); } S.pl -= use; add = use * 32 * S.pq; }
     if (!up) { S.pq = 0; if (!hold) S.pl = Math.max(0, S.pl - dt * .8); }
-    // rolling straight along the floor and pumping: the line opens up toward a wall
-    if (hold && a < Q.flat + 2 && Math.abs(vc) < .8 * Math.abs(vs) + 1 && !input.steer) { const sd = Math.sign(vc || t0 || 1), v = Math.hypot(vs, vc), an = Math.atan2(Math.abs(vc), Math.abs(vs)) + 1.5 * dt; vc = sd * v * Math.sin(an); vs = Math.sign(vs || 1) * v * Math.cos(an); }
-    // the faster she runs down the pipe, the more of it a hard edge turns up the wall
-    const lim = hold || Math.abs(vc) > 5 ? 8.5 : 11; if (Math.abs(vs) > lim && Math.abs(vc) > 1 && E < EL + G * .75 * (hold ? 5.5 : 2.2)) { const v1 = Math.sign(vs) * (Math.abs(vs) - (Math.abs(vs) - lim) * Math.min(1, 1.6 * dt)); add += .5 * (vs * vs - v1 * v1); vs = v1; }
+    // Straight stays straight: only the player's own steering turns the line. While steering up a wall, some of the speed along the pipe goes up it too, so a hard turn at full speed still gives a big air.
+    const climb = -(input.steer || 0) * Math.sign(vs || 1) * Math.sign(vc || t0 || 1), lim = 8.5;
+    if (climb > .15 && !input.brake && Math.abs(vs) > lim && Math.abs(vc) > 1 && E < EL + G * .75 * 5.5) { const v1 = Math.sign(vs) * (Math.abs(vs) - (Math.abs(vs) - lim) * Math.min(1, 1.6 * Math.min(1, climb) * dt)); add += .5 * (vs * vs - v1 * v1); vs = v1; }
     if (hold && Math.abs(vs) < 3.2 && Math.abs(vc) > 3) vs += Math.sign(vs || 1) * 1.2 * dt;
     const cap = EL + G * .75 * 9.5, e1 = Math.min(Math.max(cap, E - 12 * dt), E + add), v2 = Math.max(0, vc * vc + 2 * (e1 - E)); vc = Math.sign(vc || (t0 >= 0 ? 1 : -1)) * Math.sqrt(v2);
     // very little friction on polished snow; braking still brakes
@@ -420,7 +419,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
       const s1 = clamp(P.s + vs * T1, 7.5, Q.L - 8.5), [x1, z1] = Q.point(s1, sd * Q.tAt(Q.H - dn)), R1 = Q.at(x1, z1, {}), v1 = (s1 - P.s) / T1;
       S.vel.set((x1 - x0) / T1, vy, (z1 - z0) / T1);
       const h1 = Math.atan2(R1.tx * (v1 || .01) - R1.ax * sd * vy, R1.tz * (v1 || .01) - R1.az * sd * vy) + (S.switch ? Math.PI : 0); let turn = h1 - S.h; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      S.pa = { t: 0, T: T1, turn, lip, top: lip, ax: -P.ax * sd, az: -P.az * sd }; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.grabT = 0; S.edge = 0; S.events.push('lip'); return; }
+      S.pa = { st: Math.sign(input.steer || 0), t: 0, T: T1, turn, lip, top: lip, ax: -P.ax * sd, az: -P.az * sd }; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.grabT = 0; S.edge = 0; S.events.push('lip'); return; }
     S.pos.y = T.heightAt(S.pos.x, S.pos.z);
   }
   function wipeout() { S.pa = null; S.wipe = 1.6; S.vel.y += 2.5; S.events.push('wipe'); }

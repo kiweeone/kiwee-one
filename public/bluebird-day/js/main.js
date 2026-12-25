@@ -794,7 +794,7 @@ function frame() {
     if (!S.air && S.pos.x > 1238 && S.pos.x < 1480 && S.pos.z < -3240) { const w = T.river.water(S.pos.x, S.pos.z); if (w > S.pos.y - .4) {   // the Bistritsa never freezes: it slows her down and splashes
       const v = Math.hypot(S.vel.x, S.vel.z), k = v > 3 ? Math.exp(-1.5 * dt) : 1; S.vel.x *= k; S.vel.z *= k; if (v > 1) puff(S.pos.clone(), new THREE.Vector3(S.vel.x * .3, 2.2, S.vel.z * .3), 3, 1.6, .7); secrets.find('splash'); if (!splashed) { splashed = true; toast('💦 Splash! The Bistritsa never freezes', 2600); } } }
     secrets.update(dt, S, trees); if (S.inPipe) secrets.find('pipe'); if (palaceSeen) secrets.find('palace');
-    if (S.inPipe && !pipeSeen) { pipeSeen = true; toast(`You found the half pipe! Hold JUMP${MOBILE ? '' : ' (space)'} on the way down, let go at the lip`, 4600); chime(); }
+    if (S.inPipe && !pipeSeen) { pipeSeen = true; toast(`You found the half pipe! Steer up a wall, hold JUMP${MOBILE ? '' : ' (space)'}, let go at the lip`, 4600); chime(); }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
     if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg && innerWidth > 560 ? ' · ' + r.name_bg : '');   /* phones: English name only, so it fits */ toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }

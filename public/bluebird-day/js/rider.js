@@ -1,36 +1,21 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const V3 = THREE.Vector3, Q = THREE.Quaternion;
-const clamp = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
-const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const wpos = b => b.getWorldPosition(new V3());
-function aim(bone, fromW, toW) {
-  const o = wpos(bone), cur = fromW.clone().sub(o).normalize(), des = toW.clone().sub(o).normalize();
-  const dq = new Q().setFromUnitVectors(cur, des), bq = bone.getWorldQuaternion(new Q()), pq = bone.parent.getWorldQuaternion(new Q()).invert();
-  bone.quaternion.copy(pq.multiply(dq.multiply(bq))); bone.updateMatrixWorld(true);
-}
-function ik2(up, mid, end, target, pole) {
-  const A = wpos(up), Bm = wpos(mid), C = wpos(end), l1 = A.distanceTo(Bm), l2 = Bm.distanceTo(C), d = Math.max(.01, Math.min(A.distanceTo(target), l1 + l2 - 1e-3));
-  const dir = target.clone().sub(A).normalize(), a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)), pv = pole.clone().sub(A);
-  pv.sub(dir.clone().multiplyScalar(pv.dot(dir))).normalize();
-  aim(up, Bm, A.clone().addScaledVector(dir, a).addScaledVector(pv, h)); aim(mid, wpos(end), A.clone().addScaledVector(dir, d));
-}
-const rotW = (b, ax, an) => { const qa = new Q().setFromAxisAngle(ax, an), bq = b.getWorldQuaternion(new Q()), pq = b.parent.getWorldQuaternion(new Q()).invert(); b.quaternion.copy(pq.multiply(qa.multiply(bq))); b.updateMatrixWorld(true); };
-const setW = (b, wq) => { const pq = b.parent.getWorldQuaternion(new Q()).invert(); b.quaternion.copy(pq.multiply(wq)); b.updateMatrixWorld(true); };
+import { V3, Q, clamp, ss, wpos, ik2, rotW, setW, makeHands } from './rig.js';
+import { makeSkier } from './skier.js';
 
-export async function makeRider(base, scene) {
+export async function makeRider(base, scene, { solo = false } = {}) {
   const loader = new GLTFLoader();
-  const [maya, board] = await Promise.all([loader.loadAsync(base + 'models/maya.glb'), loader.loadAsync(base + 'models/board.glb')]);
+  const names = ['maya', 'board', ...(solo ? [] : ['viktor', 'skis', 'poles'])], [maya, board, viktor, skis, poles] = await Promise.all(names.map(n => loader.loadAsync(base + `models/${n}.glb`)));
   // root: x = toe side, y = up, z = nose / travel
-  const root = new THREE.Group(); scene.add(root);
-  const tilt = new THREE.Group(); root.add(tilt);           // edge roll + crouch-free stuff
+  const root0 = new THREE.Group(), root2 = new THREE.Group(); let root = root0; scene.add(root0, root2); root2.visible = false;   // root2: the rider you didn't pick, on the title screen
+  const tilt0 = new THREE.Group(), tilt2 = new THREE.Group(), MG = new THREE.Group(); let tilt = tilt0; root0.add(tilt0); root2.add(tilt2); tilt0.add(MG);           // edge roll + crouch-free stuff
   const BS = .76, deckTop = (.146 - .125) * BS + .01;
   const ANG = { front: 0, rear: 0 };
   // the Meshy board comes as deck + two Step On bindings (kept whole: no cutting, no ghost base plates).
   // Bindings sit at ±.415 (63 cm stance); bend the board lengthwise so they land at ±.33 (50 cm) while the tips stay put.
   const BIND = .33, warp = x => { const a = Math.abs(x), d = a <= .19 ? .085 * a / .19 : a <= .67 ? .085 : a <= .85 ? .085 * (1 - (a - .67) / .18) : 0; return x - Math.sign(x) * d; };
-  const b = new THREE.Group(); b.scale.setScalar(BS); b.rotation.y = Math.PI / 2; b.position.y = .146 * BS; tilt.add(b);
+  const b = new THREE.Group(); b.scale.setScalar(BS); b.rotation.y = Math.PI / 2; b.position.y = .146 * BS; MG.add(b);
   board.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone(), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setX(i, warp(P.getX(i))); g.computeBoundingSphere(); b.add(new THREE.Mesh(g, o.material)); });
   const binds = {};
   // model +x end becomes the tail after the +90° turn; foot anchors at the binding centres
@@ -39,18 +24,14 @@ export async function makeRider(base, scene) {
   const bindPos = k => binds[k].localToWorld(new V3(0, -.096, -.01));
   const m = maya.scene, B = {};
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = .6; } } if (o.isBone) B[o.name] = o; });
-  m.rotation.y = Math.PI / 2; m.position.y = deckTop; tilt.add(m);
+  m.rotation.y = Math.PI / 2; m.position.y = deckTop; MG.add(m);
   root.updateMatrixWorld(true);
   const rest = Object.values(B).map(bn => [bn, bn.quaternion.clone(), bn.position.clone()]);
   const mq0 = m.getWorldQuaternion(new Q()).invert();
   const footRel = { Left: mq0.clone().multiply(B.LeftFoot.getWorldQuaternion(new Q())), Right: mq0.clone().multiply(B.RightFoot.getWorldQuaternion(new Q())) };
   const ankleH = wpos(B.LeftFoot).y - root.position.y - deckTop;
   const hipY = B.Hips.position.y;
-  // hand frames at rest: finger axis continues the forearm, palm faces down (Meshy T/A-pose)
-  const handAx = {};
-  for (const s of ['Left', 'Right']) { const iq = B[s + 'Hand'].getWorldQuaternion(new Q()).invert(); handAx[s] = { f: wpos(B[s + 'Hand']).sub(wpos(B[s + 'ForeArm'])).normalize().applyQuaternion(iq), n: new V3(0, -1, 0).applyQuaternion(iq) }; }
-  const basisQ = (f, n) => { const F = f.clone().normalize(), N = n.clone().addScaledVector(F, -n.dot(F)).normalize(), S = new V3().crossVectors(F, N); return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(F, N, S)); };
-  const orientHand = (s, fW, nW) => { const a = handAx[s]; setW(B[s + 'Hand'], basisQ(fW, nW).multiply(basisQ(a.f, a.n).invert())); };
+  const handsM = makeHands(B);
   // the drink at the finish: cocoa by default; beer, tea, grog or a hip flask of whiskey from the menu
   const mug = new THREE.Group(), drinks = {};
   const Mt = (c, r = .45, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o }), add = (g, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); g.add(o); return o; };
@@ -78,7 +59,7 @@ export async function makeRider(base, scene) {
   mug.userData.set = k => { for (const d in drinks) drinks[d].visible = d === k; };
   mug.scale.setScalar(1.35); mug.visible = false; scene.add(mug);
 
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(.17, .46, .3), new THREE.MeshStandardMaterial({ color: '#b8332a', roughness: .7 })); pack.position.set(-.21, 1.08, 0); pack.visible = false; pack.castShadow = true; tilt.add(pack);
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(.17, .46, .3), new THREE.MeshStandardMaterial({ color: '#b8332a', roughness: .7 })); pack.position.set(-.21, 1.08, 0); pack.visible = false; pack.castShadow = true; tilt0.add(pack);
   const S = { grabType: 'indy', flip: 0, flipDir: 0, boost: 0, pos: new V3(), vel: new V3(), h: 0, edge: 0, crouch: 0, air: false, airT: 0, look: 0, charge: 0, wipe: 0, spin: 0, brake: 0, tuck: 0, grab: 0, grabT: 0, spinAcc: 0, switch: false, grounded: true, onPiste: true, mode: 'ride', sip: 0 };
   const up = new V3(0, 1, 0);
 
@@ -86,7 +67,7 @@ export async function makeRider(base, scene) {
   // turn, comes up between turns, soaks up dips and landings. Nothing snaps from one pose to the next.
   const D = {}; let vy0 = 0, air0 = false, inp0 = 0;
   const spr = (k, tgt, w, z, dt) => { const s = D[k] || (D[k] = [tgt, 0]); const n = Math.max(1, Math.ceil(dt / .01)), h = dt / n; for (let i = 0; i < n; i++) { s[1] += (w * w * (tgt - s[0]) - 2 * z * w * s[1]) * h; s[0] += s[1] * h; } return s[0]; };
-  const PUSH = { stop: 5, /* m/s: 18 km/h, about as fast as you can kick along on one foot */ un: .62, go: .86, in: .58 };
+  const PUSHM = { stop: 5, /* m/s: 18 km/h, about as fast as you can kick along on one foot */ un: .62, go: .86, in: .58 }, PUSHV = { stop: 5.4, un: .05, go: 1.02, in: .05 }; let PUSH = PUSHM;
   function dynamics(dt, input) {
     dt = Math.min(.05, Math.max(1e-4, dt)); const sp = Math.hypot(S.vel.x, S.vel.z), fast = ss(3, 24, sp), st = S.wipe > 0 ? 0 : clamp((input && input.steer) || 0) * (S.switch ? -1 : 1);
     D.st = spr('steer', st, 9, .8, dt); D.hp = spr('hip', S.edge, 13, .72, dt); D.to = spr('torso', S.edge, 8, .58, dt); D.ar = spr('arms', S.edge, 5.6, .45, dt);
@@ -95,21 +76,22 @@ export async function makeRider(base, scene) {
     if (!air0 && S.air) { const s = D.cmp || (D.cmp = [0, 0]); s[1] -= 1.3; }                                                                    // take-off: stand up into it
     vy0 = S.vel.y; air0 = S.air;
     const rate = Math.min(1, Math.abs(D.hip[1]) * .42), un = rate * (1 - ss(.12, .5, Math.abs(S.edge)));                                          // coming up between two turns
-    const t0 = S.air ? .08 + .19 * ss(.12, .42, S.airT) : .125 + fast * .05 + ss(.1, .8, Math.abs(D.hp)) * (D.hp > 0 ? .045 : .13) - un * .1 + clamp(D.g, -.6, 1.2) * .06;
+    const t0 = S.air ? .08 + .19 * ss(.12, .42, S.airT) : .125 + fast * .05 + ss(.1, .8, Math.abs(D.hp)) * (S.skis ? .1 : D.hp > 0 ? .045 : .13) - un * .1 + clamp(D.g, -.6, 1.2) * .06;
     D.c = clamp(spr('cmp', t0, 12, .5, dt), -.02, .38); D.fl = spr('float', S.air ? 1 : 0, 9, .55, dt); D.la = spr('ld', 0, 6, .6, dt);
     D.t = (D.t || 0) + dt; D.ch = S.air ? 0 : fast * (Math.sin(D.t * 31) * .5 + Math.sin(D.t * 47.3) * .5) * (S.onPiste ? .004 : .009); D.sw = Math.sin(D.t * 2.3) * .6 + Math.sin(D.t * 3.7 + 1) * .4; D.f = fast;
     D.foot = spr('footfree', S.pm === 'go' || (S.pm === 'un' && S.pt > PUSH.un * .6) || (S.pm === 'in' && S.pt < PUSH.in * .3) ? 1 : 0, 13, .85, dt);
-    D.reach = spr('rch', (S.pm === 'un' && S.pt < PUSH.un * .62) || (S.pm === 'in' && S.pt > PUSH.in * .22 && S.pt < PUSH.in * .85) ? 1 : 0, 13, .85, dt);
+    D.reach = spr('rch', !S.skis && (S.pm === 'un' && S.pt < PUSH.un * .62) || !S.skis && (S.pm === 'in' && S.pt > PUSH.in * .22 && S.pt < PUSH.in * .85) ? 1 : 0, 13, .85, dt);
   }
   // the pushing foot, as on a skateboard: swing forward, plant beside the front foot, sweep back, lift and come round again
   function stride(u) { const T1 = .22, T2 = .62; let z, y; if (u < T1) { const k = ss(0, T1, u); z = -.12 + .3 * k; y = .1 * (1 - k * k); } else if (u < T2) { const k = (u - T1) / (T2 - T1); z = .18 - .74 * k; y = 0; } else { const k = ss(T2, 1, u); z = -.56 + .44 * k; y = Math.sin((u - T2) / (1 - T2) * Math.PI) * .17 + .1 * k; } return { z, y, on: u >= T1 && u < T2, k: u < T1 ? 0 : u < T2 ? (u - T1) / (T2 - T1) : 1 - ss(T2, 1, u) }; }
 
-  function pose(dt, input) {
+  function pose(dt, input) { if (who === 'viktor') { pack.visible = S.mode === 'walk' && root === root0; VK.pose(dt, input); if (S.mode === 'cocoa') poseCocoa(VK.model, VK.bones, VK.hands.orient); return; } poseMaya(dt, input); }
+  function poseMaya(dt, input) {
     for (const [bn, q0, p0] of rest) { bn.quaternion.copy(q0); bn.position.copy(p0); }
     const K = S.mode;
     if (K === 'walk') { b.rotation.set(0, 0, Math.PI / 2); b.position.set(-.37, 1.02, 0); pack.visible = true; }   // hiking: board strapped to the backpack, bindings out
     else { b.rotation.set(0, Math.PI / 2, 0); b.position.set(K === 'sit' ? .43 : 0, .146 * BS, 0); pack.visible = false; }
-    if (K === 'cocoa') { poseCocoa(); return; }
+    if (K === 'cocoa') { poseCocoa(m, B, handsM.orient); return; }
     S.waveT = (S.waveT || 0) + dt; const ride = K === 'ride'; if (ride) dynamics(dt, input);
     const pf = ride ? D.foot : 0, pr = ride ? D.reach : 0, pd = S.pk ? -1 : 1, P0 = stride(S.pu || 0);
     // crouch: lower hips (armature units are cm)
@@ -151,20 +133,20 @@ export async function makeRider(base, scene) {
     // arms: front arm toward the nose, rear arm relaxed by the hip
     const arm = (n, t, pole) => ik2(B[n + 'Arm'], B[n + 'ForeArm'], B[n + 'Hand'], t, pole);
     const sh = wpos(B.RightArm), sl = wpos(B.LeftArm), flap = S.air ? .25 : 0;
-    if (K === 'wave') {   // hello! right hand up, forearm swinging
+    if (K === 'wave' && !S.still) {   // hello! right hand up, forearm swinging
       // a natural wave: upper arm stays put, a bit out to the side and below shoulder height (no over-the-head
       // shoulder twist), elbow bent ~90°, and only the forearm swings side to side about the elbow
       const w = Math.sin(S.waveT * 5.5), l1 = wpos(B.RightArm).distanceTo(wpos(B.RightForeArm)), l2 = wpos(B.RightForeArm).distanceTo(wpos(B.RightHand));
       const dE = Z.clone().multiplyScalar(.78).addScaledVector(Y, -.42).addScaledVector(X, .22).normalize(), E = sh.clone().addScaledVector(dE, l1);
       const a = .12 + w * .38, dF = Y.clone().multiplyScalar(Math.cos(a)).addScaledVector(Z, Math.sin(a)).addScaledVector(X, .12).normalize();
       arm('Right', E.clone().addScaledVector(dF, l2 * .995), sh.clone().addScaledVector(dE, l1 * 2.2));
-      orientHand('Right', dF, X);
+      handsM.orient('Right', dF, X);
       arm('Left', sl.clone().addScaledVector(Y, -.5).addScaledVector(X, .1).addScaledVector(Z, -.12), sl.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5));
     } else if (K === 'walk') {   // thumbs in the backpack straps, a little swing
       const sw2 = Math.sin(wph) * .04;
       arm('Right', sh.clone().addScaledVector(X, .17 + sw2).addScaledVector(Y, -.33).addScaledVector(Z, -.07), sh.clone().addScaledVector(Y, -.6).addScaledVector(X, -.35).addScaledVector(Z, .25));
       arm('Left', sl.clone().addScaledVector(X, .17 - sw2).addScaledVector(Y, -.33).addScaledVector(Z, .07), sl.clone().addScaledVector(Y, -.6).addScaledVector(X, -.35).addScaledVector(Z, -.25));
-    } else if (K === 'stand') {   // relaxed, a little swing
+    } else if (K === 'stand' || K === 'wave') {   // relaxed, a little swing
       const sway = Math.sin(S.waveT * 1.1) * .02;
       arm('Right', sh.clone().addScaledVector(Y, -.56).addScaledVector(Z, .1).addScaledVector(X, .06 + sway), sh.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5).addScaledVector(Z, .2));
       arm('Left', sl.clone().addScaledVector(Y, -.56).addScaledVector(Z, -.1).addScaledVector(X, .06 - sway), sl.clone().addScaledVector(Y, -.6).addScaledVector(X, -.5).addScaledVector(Z, -.2));
@@ -215,7 +197,7 @@ export async function makeRider(base, scene) {
     if (ride) { rotW(B.Head, Z, D.to * .18 * (1 - pf) + D.c * .4 + pr * .1); rotW(B.Head, X, -pf * pd * .12); }   // eyes stay level and ahead
     rotW(B.Head, X, .1);
   }
-  function poseCocoa() {
+  function poseCocoa(m, B, orientHand) {
     root.updateMatrixWorld(true);
     const tq = m.getWorldQuaternion(new Q()), F = new V3(0, 0, 1).applyQuaternion(tq), Lf = new V3(1, 0, 0).applyQuaternion(tq), Up = new V3(0, 1, 0);
     const arm = (n, t, pole) => ik2(B[n + 'Arm'], B[n + 'ForeArm'], B[n + 'Hand'], t, pole);
@@ -294,10 +276,10 @@ export async function makeRider(base, scene) {
         const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1), up = Math.max(0, -gS.dot(f)), grade = up / G; S.pg = grade;
         if (grade > .01 && grade < .42) { const cap = Math.max(1.5, 5.3 - grade * 13); if (speed > cap) S.vel.multiplyScalar(1 - dt * 1.6); S.vel.addScaledVector(f, up * dt); const a = S.vel.dot(f); if (a < 0) S.vel.addScaledVector(f, -a * Math.min(1, dt * 14)); }
         S.pt += dt; const quit = !input.push || input.brake || speed > PUSH.stop;
-        if (S.pm === 'un' && S.pt > PUSH.un) { S.pm = 'go'; S.pt = 0; S.pu = 0; S.events.push('unstrap'); }
+        if (S.pm === 'un' && S.pt > PUSH.un) { S.pm = 'go'; S.pt = 0; S.pu = 0; if (!S.skis) S.events.push('unstrap'); }
         else if (S.pm === 'go') { const u0 = S.pu; S.pu += dt / PUSH.go; const st = stride(S.pu); if (st.on && speed < Math.max(1.9, 5.3 - S.pg * 12)) { const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1); S.vel.addScaledVector(f, 4.6 * Math.max(.42, 1 - S.pg * 1.7) * Math.sin(st.k * Math.PI) * dt); } if (stride(u0).on !== st.on && st.on) S.events.push('kick');
           if (S.pu >= 1) { if (quit) { S.pu = 0; S.pm = 'in'; S.pt = 0; } else S.pu -= 1; } }
-        else if (S.pm === 'in' && S.pt > PUSH.in) { S.pm = null; S.events.push('strap'); } }
+        else if (S.pm === 'in' && S.pt > PUSH.in) { S.pm = null; if (!S.skis) S.events.push('strap'); } }
       if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < -1.2) fp2.negate(); S.vel.addScaledVector(fp2, (S.pm ? .5 : speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;
       S.pos.addScaledVector(S.vel, dt);
       const h2 = gAt(S.pos.x, S.pos.z);
@@ -445,12 +427,23 @@ export async function makeRider(base, scene) {
     root.quaternion.slerp(align.multiply(yaw), Math.min(1, dt * 14));
     root.position.copy(S.pos); if (S.pow > .5 && !S.air && S.mode === 'ride') root.position.y -= .13;   // the board rides a little under the powder
     tilt.rotation.set(0, 0, 0); tilt.rotation.z = -S.edge * .84 + (S.rail ? S.wobble || 0 : 0);
-    if (S.air && S.grab > .05) { const g = S.grab, tw = { nose: [.22, 0], tail: [-.26, 0], indy: [0, -.18], method: [0, .45] }[S.grabType] || [0, 0]; tilt.rotation.x += tw[0] * g; tilt.rotation.z += tw[1] * g; }
+    if (S.air && S.grab > .05) { const g = S.grab, tw = { nose: [.22, 0], tail: [-.26, 0], indy: [0, -.18], method: [0, S.skis ? .1 : .45] }[S.grabType] || [0, 0]; tilt.rotation.x += tw[0] * g; tilt.rotation.z += tw[1] * g; }
     if (S.wipe > 0) { tilt.rotation.x = Math.sin(S.spin) * .8; tilt.rotation.z = Math.cos(S.spin * .7) * 1.2; tilt.position.set(0, .3 * Math.abs(Math.sin(S.spin)), 0); }
     else if (S.air && S.flipDir) { const a = -S.flip * S.flipDir, hp = .9; tilt.rotation.x += a; tilt.position.set(0, hp * (1 - Math.cos(a)), -hp * Math.sin(a)); }   // flip around the hips, not the feet
     else tilt.position.set(0, 0, 0);
   }
   function setStart(T, p, h) { S.pm = null; S.pa = null; S.pl = 0; S.pu = 0; S.boost = 0; S.flip = 0; S.flipDir = 0; S.rail = null; S.railCool = 0; S.onRoof = false; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
   S.events = [];
-  return { S, root, tilt, model: m, board: b, binds, mug, pose, step, sync, setStart, bones: B, deckTop };
+  // ---------------- two riders, one set of physics ----------------
+  const ctx = { get root() { return root; }, get tilt() { return tilt; } }; let who = 'maya';
+  const VK = solo ? null : makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamics }), grp = w => w === 'viktor' ? VK.group : MG;
+  if (VK) { tilt2.add(VK.group); }
+  function setWho(w) { if (solo) w = 'maya'; who = w; S.skis = w === 'viktor'; PUSH = S.skis ? PUSHV : PUSHM; S.pm = null; tilt0.add(grp(w)); if (VK) tilt2.add(grp(w === 'viktor' ? 'maya' : 'viktor')); setGear(true); }
+  function setGear(v) { b.visible = v; binds.front.visible = binds.rear.visible = v; if (VK) VK.setGear(v); }
+  // the other rider waiting next to you on the title screen
+  function poseIdle(dt, p, h, y) { if (!VK) return; const w0 = who, k = { mode: S.mode, still: S.still, look: S.look, look2: S.look2, waveT: S.waveT }; root = root2; tilt = tilt2; who = w0 === 'viktor' ? 'maya' : 'viktor'; root2.visible = true; root2.position.set(p.x, y, p.z); root2.rotation.set(0, h, 0); tilt2.rotation.set(0, 0, 0); tilt2.position.set(0, 0, 0);
+    S.mode = 'wave'; S.still = true; S.look = idle.look; S.look2 = idle.look2; S.waveT = idle.t; pose(dt, null); idle.look = S.look; idle.look2 = S.look2; idle.t = S.waveT; Object.assign(S, k); root = root0; tilt = tilt0; who = w0; }
+  const idle = { look: 0, look2: 0, t: 2 };
+  const planted = () => { if (who === 'viktor') return VK.planted(); const g = new THREE.Group(), c = b.clone(true); c.visible = true; c.position.set(0, .45, 0); c.rotation.set(0, 0, Math.PI / 2 - .12); g.add(c); return g; };
+  return { S, root: root0, root2, tilt: tilt0, mug, pose, step, sync, setStart, setWho, setGear, poseIdle, planted, deckTop, D, VK, get who() { return who; }, get model() { return who === 'viktor' ? VK.model : m; }, get bones() { return who === 'viktor' ? VK.bones : B; } };
 }

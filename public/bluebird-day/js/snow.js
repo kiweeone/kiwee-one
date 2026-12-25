@@ -18,12 +18,13 @@ export function makeTracks(T, scene, world, MOBILE) {
     const h01 = g(i, j + 1), h10 = g(i + 1, j); let h; if (u + v <= 1) { const h00 = g(i, j); h = h00 + (h01 - h00) * u + (h10 - h00) * v; } else { const h11 = g(i + 1, j + 1); h = h11 + (h10 - h11) * (1 - u) + (h01 - h11) * (1 - v); }
     return h + T.heightAt(x, z) - T.rawH(x, z); };
   // across the track: [offset in half-widths, offset in bank-widths, height in bank-heights, depth shade, crumble]
-  const P = [[-1, -1.7, -.12, 0, .3], [-1, -1, .55, 0, 1], [-1, -.35, 1, .1, 1], [-.96, 0, .42, .75, .8], [-.72, 0, .06, 1, .35], [.72, 0, .06, 1, .35], [.96, 0, .42, .75, .8], [1, .35, 1, .1, 1], [1, 1, .55, 0, 1], [1, 1.7, -.12, 0, .3]], M = P.length;
+  const P = [[-1, -1.7, -.12, 0, .3], [-1, -1, .55, 0, 1], [-1, -.35, 1, .1, 1], [-.96, 0, .42, .75, .8], [-.72, 0, .06, 1, .35], [.72, 0, .06, 1, .35], [.96, 0, .42, .75, .8], [1, .35, 1, .1, 1], [1, 1, .55, 0, 1], [1, 1.7, -.12, 0, .3]], M = P.length,
+    P2 = [[-1, -1, -.1, 0, .3], [-1, -.3, .8, .1, .9], [-.93, 0, .06, 1, .35], [-.42, 0, .06, 1, .35], [-.32, 0, .62, .12, .7], [.32, 0, .62, .12, .7], [.42, 0, .06, 1, .35], [.93, 0, .06, 1, .35], [1, .3, .8, .1, .9], [1, 1, -.1, 0, .3]];   // P2: two skis, a ridge between them
   const nv = new THREE.Vector3();
   // one row across the track at (x,z), heading (dx,dz); hl / hr = bank heights left / right
-  function row(pos, nor, at, k, x, z, dx, dz, w, b, hl, hr, sd) {
+  function row(pos, nor, at, k, x, z, dx, dz, w, b, hl, hr, sd, PP = P) {
     const sx = dz, sz = -dx; T.normalAt(x, z, nv, .8); const prev = [];
-    for (let q = 0; q < M; q++) { const p = P[q], R = q >= M / 2, r0 = sd * .11, r1 = (() => { const f = r0 - Math.floor(r0), u = f * f * (3 - 2 * f), k0 = Math.floor(r0); return rnd(k0 * 13.7 + q * 3.1) * (1 - u) + rnd((k0 + 1) * 13.7 + q * 3.1) * u; })(), h = (R ? hr : hl) * (p[2] > .3 ? .9 + r1 * .2 : 1), o = p[0] * w + p[1] * b * (.95 + r1 * .1), X = x + sx * o, Z = z + sz * o;
+    for (let q = 0; q < M; q++) { const p = PP[q], R = q >= M / 2, r0 = sd * .11, r1 = (() => { const f = r0 - Math.floor(r0), u = f * f * (3 - 2 * f), k0 = Math.floor(r0); return rnd(k0 * 13.7 + q * 3.1) * (1 - u) + rnd((k0 + 1) * 13.7 + q * 3.1) * u; })(), h = (R ? hr : hl) * (p[2] > .3 ? .9 + r1 * .2 : 1), o = p[0] * w + p[1] * b * (.95 + r1 * .1), X = x + sx * o, Z = z + sz * o;
       prev.push([o, p[2] * h]); const i = (k * M + q) * 3; pos[i] = X; pos[i + 1] = surf(X, Z) + .018 + p[2] * h; pos[i + 2] = Z; at[(k * M + q) * 2] = p[3]; at[(k * M + q) * 2 + 1] = p[4]; }
     for (let q = 0; q < M; q++) { const a = prev[Math.max(0, q - 1)], c = prev[Math.min(M - 1, q + 1)], g = Math.max(-.75, Math.min(.75, -(c[1] - a[1]) / Math.max(.05, c[0] - a[0]))), i = (k * M + q) * 3; const X = nv.x + sx * g, Z = nv.z + sz * g, l = Math.hypot(X, nv.y, Z); nor[i] = X / l; nor[i + 1] = nv.y / l; nor[i + 2] = Z / l; } }
   const strip = (n, wrap) => { const id = []; for (let k = 0; k < (wrap ? n : n - 1); k++) for (let q = 0; q < M - 1; q++) { const a = k * M + q, c = ((k + 1) % n) * M + q; id.push(a, c, a + 1, a + 1, c, c + 1); } return id; };
@@ -43,9 +44,9 @@ export function makeTracks(T, scene, world, MOBILE) {
     const d = Math.hypot(S.pos.x - lx, S.pos.z - lz); if (on && d < .2) return; if (on && d > 6) { sink(push(), lx, lz); on = false; }
     if (!on) { sink(push(), S.pos.x, S.pos.z); on = true; }
     const dx = S.vel.x / sp, dz = S.vel.z / sp, slip = Math.abs(Math.sin(S.h - Math.atan2(dx, dz))), gr = T.sample(T.groom, S.pos.x, S.pos.z) / 255, e = Math.min(1, Math.abs(S.edge) * 1.5);
-    W0 += (.13 + slip * .3 + (S.brake || 0) * .25 - W0) * .3;
+    W0 += ((S.skis ? .19 : .13) + slip * (S.skis ? .7 : .3) + (S.brake || 0) * .25 - W0) * .3;
     const h = (gr > .25 ? .06 : .12) + e * .06 + (S.pow > .5 ? .05 : 0), out = Math.sign(S.edge || 0), b = .1 + h * .6, steps = on && d < 6 && d > .45 ? Math.min(12, Math.round(d / .3)) : 1;
-    for (let q = 1; q <= steps; q++) { const f = q / steps, x = lx + (S.pos.x - lx) * f, z = lz + (S.pos.z - lz) * f, k = push(); row(pos, nor, at, k, steps > 1 ? x : S.pos.x, steps > 1 ? z : S.pos.z, dx, dz, W0, b, h * (1 + .7 * out * e), h * (1 - .45 * out * e), seq++); mark(k); }
+    for (let q = 1; q <= steps; q++) { const f = q / steps, x = lx + (S.pos.x - lx) * f, z = lz + (S.pos.z - lz) * f, k = push(); row(pos, nor, at, k, steps > 1 ? x : S.pos.x, steps > 1 ? z : S.pos.z, dx, dz, W0, b, h * (1 + .7 * out * e), h * (1 - .45 * out * e), seq++, S.skis ? P2 : P); mark(k); }
     lx = S.pos.x; lz = S.pos.z; sink(head, lx, lz); sink(head + 1, pos[((head + 2) % N) * M * 3], pos[((head + 2) % N) * M * 3 + 2]);
   }
 

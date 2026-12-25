@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="game-base" content="/bluebird-day/">
 <meta name="theme-color" content="#49A2DE">
-<title>Bluebird Day — a snowboard game in Borovets</title>
+<title>Bluebird Day — a snowboard and ski game in Borovets</title>
 <meta name="description" content="Snowboard Yastrebets and Markudjik in Borovets, then hike up Musala (2,925 m) and ride the powder past the frozen lakes and Musala Hut. A WebGL game by Zhelyo Ivanov.">
 <meta property="og:title" content="Bluebird Day — hike up Musala, ride the powder home">
 <meta property="og:description" content="A snowboard game set in Borovets: Yastrebets, Markudjik and now the Musala freeride from the roof of the Balkans.">
@@ -141,6 +141,12 @@ body[data-mode=hike] #hike{display:block}
 #who{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--snow);padding:10px clamp(16px,3vw,28px)}
 #who label{font:900 16px var(--font);text-transform:uppercase;letter-spacing:.04em}#who small{display:block;font:700 11px var(--font);text-transform:none;letter-spacing:0;opacity:.6}
 #nm{width:6.2ch;font:900 30px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;text-transform:uppercase;padding:6px 0 6px .3em;border:3px solid #1a1a1a;border-radius:8px;background:#fff;color:#1a1a1a;text-align:left}
+#ini{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:1 1 auto;justify-content:flex-end}#ini label{text-align:right}
+#pick{display:flex;align-items:center;gap:8px}#pick .q{font:900 16px var(--font);text-transform:uppercase;letter-spacing:.04em;margin-right:8px}
+#pick button{--on:#fafafa;display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 18px 6px 12px;border:3px solid #1a1a1a;border-radius:8px;background:#fafafa;color:#1a1a1a;font:900 19px/1.05 var(--font);letter-spacing:-.02em;text-align:left;cursor:pointer;transition:background .15s,color .15s}
+#pick button svg{width:30px;height:30px;flex:none}#pick button small{font:700 11px/1.2 var(--font);letter-spacing:0;opacity:.7;margin-top:2px}#pick button[aria-pressed=true]{--on:#1a1a1a;background:#1a1a1a;color:#c8f169}#pick button[aria-pressed=true] small{color:#fff;opacity:.85}#pick button:focus-visible{outline:3px solid #3447e8;outline-offset:2px}
+@media (max-width:900px){#pick .q{display:none}}@media (orientation:portrait) and (max-width:700px){#pick{flex:1 0 100%}#pick button{flex:1 1 0}#ini{justify-content:space-between}#ini label{text-align:left}}
+@media (max-height:480px){#who{padding-top:6px;padding-bottom:6px;flex-wrap:nowrap}#pick button{min-height:44px;font-size:16px;padding:3px 14px 3px 8px}#pick button svg{width:24px;height:24px}#nm{font-size:24px}}
 #nm:focus{outline:3px solid #3447e8;outline-offset:2px}#who.bad #nm{border-color:#e10600;animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 #lb{background:#1a1a1a;color:#fff;padding:12px clamp(14px,2.4vw,24px)}#lb:empty{display:none}
@@ -205,7 +211,10 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 <div id="title" class="overlay">
   <div class="head"><div class="label" id="eyebrow">Borovets · Rila Mountain</div><h1 class="mega">Bluebird<br>Day</h1></div>
   <div class="bands">
-    <div id="who"><label for="nm">Your initials <small>for the top 10</small></label><input id="nm" maxlength="3" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="AAA" aria-label="Your three initials"></div>
+    <div id="who"><div id="pick" role="group" aria-label="Choose your rider"><span class="q">Who's riding?</span>
+      <button type="button" data-who="maya" aria-pressed="true"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M5 26.5C3.6 25 4 22.900 5.500 21.400L21.400 5.500C22.900 4 25 3.600 26.500 5C28 6.400 30 8.300 29 11.500C28.400 13.600 13.600 28.400 11.500 29C8.300 30 6.400 28 5 26.500Z" fill="currentColor"/><path d="M11 17.500l5.500 5.500M17.500 11l5.500 5.500" stroke="var(--on)" stroke-width="2.600"/></svg><span>Maya<small>Snowboard</small></span></button>
+      <button type="button" data-who="viktor" aria-pressed="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M8 31V9C8 5 9.500 3 11 3s3 2 3 6v22zM20 31V9c0-4 1.500-6 3-6s3 2 3 6v22z" fill="currentColor"/><path d="M7 20h8M19 20h8" stroke="var(--on)" stroke-width="2.600"/></svg><span>Viktor<small>Skis</small></span></button></div>
+    <div id="ini"><label for="nm">Your initials <small>for the top 10</small></label><input id="nm" maxlength="3" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="AAA" aria-label="Your three initials"></div></div>
     <button class="band b-lime" id="go1"><span>Yastrebets runs<small>Haramiya → Popangelov, Yastrebets 1 &amp; 3, Fonfon · the fast reds</small></span><span class="arr">→</span></button>
     <button class="band b-green" id="go2"><span>Markudjik → Musala pathway<small>The high bowl, then the long forest cruise to the village</small></span><span class="arr">→</span></button>
   </div>
@@ -251,7 +260,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <button class="band" id="mR3" style="background:#f08a00;color:#fff">Musala summit · freeride<span class="arr">⛰</span></button>
     <button class="band" id="mR4" style="background:#1f5fd6;color:#fff">Bluebird Park · snow park<span class="arr">🛹</span></button>
     <button class="band b-mint" id="mSound">Sound: on<span class="arr">♪</span></button>
-    <button class="band b-ink" id="mQuit">Quit to title<span class="arr">×</span></button>
+    <button class="band b-ink" id="mQuit">Quit to title · change rider<span class="arr">×</span></button>
   </div>
 </div></div>
 

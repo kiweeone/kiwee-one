@@ -1,4 +1,5 @@
 import { makeVillage } from './village.js';
+import { makeSitnyakovo } from './sitnyakovo.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flakeTex as crispFlake } from './park.js';
@@ -132,13 +133,14 @@ function seatShell(w, lo) {
 }
 export const CHAIR = { barY: .64, barZ: -.3, open: -1.72, hangY: 1.0, hangZ: -.42 };   // pivot of the safety bar, its raised angle, and where the hanger starts
 // 4-seat chair: four moulded seats on a tube frame, a yoke behind the backs running into the hanger. hang = null leaves the hanger off
-export function chairBody(hang = 3.3, lo = false) {
+export function chairBody(hang = 3.3, lo = false, n = 4) {
+  const W = .04 + n * .28;
   const st = '#b4bcc5', dk = '#7c858f', P = [], m = lo ? 4 : 8, T_ = (p, r, c, n = 14) => P.push(colorGeo(tubeQ(p, r, lo ? Math.max(3, n >> 2) : n, m), c));
-  if (lo) { const s = seatShell(2.2, true); P.push(colorGeo(s, '#22345c')); }
-  else for (let k = 0; k < 4; k++) { const s = seatShell(.53, false); s.translate((k - 1.5) * .56, 0, 0); P.push(colorGeo(s, '#22345c')); }
-  T_([[-1.16, -.09, .2], [0, -.09, .2], [1.16, -.09, .2]], .026, st, 6); T_([[-1.16, -.1, -.12], [0, -.1, -.12], [1.16, -.1, -.12]], .032, st, 6);
-  if (!lo) for (const x of [-1.16, 1.16]) { T_([[x, -.09, .2], [x, -.1, 0], [x, -.1, -.14], [x, .04, -.29], [x, .34, -.345], [x, .62, -.385]], .026, st, 20); T_([[x, .3, -.33], [x, .29, -.12], [x, .27, .1], [x, .19, .2], [x, -.06, .2]], .022, st, 18); const pad_ = new THREE.CapsuleGeometry(.034, .26, 3, 8); pad_.rotateX(Math.PI / 2 + .07); pad_.translate(x, .3, -.04); P.push(colorGeo(pad_, '#23272d')); }
-  T_([[-1.16, .6, -.385], [0, .6, -.4], [1.16, .6, -.385]], .026, st, 6);
+  if (lo) { const s = seatShell(n * .55, true); P.push(colorGeo(s, '#22345c')); }
+  else for (let k = 0; k < n; k++) { const s = seatShell(.53, false); s.translate((k - (n - 1) / 2) * .56, 0, 0); P.push(colorGeo(s, '#22345c')); }
+  T_([[-W, -.09, .2], [0, -.09, .2], [W, -.09, .2]], .026, st, 6); T_([[-W, -.1, -.12], [0, -.1, -.12], [W, -.1, -.12]], .032, st, 6);
+  if (!lo) for (const x of [-W, W]) { T_([[x, -.09, .2], [x, -.1, 0], [x, -.1, -.14], [x, .04, -.29], [x, .34, -.345], [x, .62, -.385]], .026, st, 20); T_([[x, .3, -.33], [x, .29, -.12], [x, .27, .1], [x, .19, .2], [x, -.06, .2]], .022, st, 18); const pad_ = new THREE.CapsuleGeometry(.034, .26, 3, 8); pad_.rotateX(Math.PI / 2 + .07); pad_.translate(x, .3, -.04); P.push(colorGeo(pad_, '#23272d')); }
+  T_([[-W, .6, -.385], [0, .6, -.4], [W, .6, -.385]], .026, st, 6);
   for (const s of [-1, 1]) T_([[s * .56, -.1, -.12], [s * .56, .02, -.32], [s * .54, .4, -.41], [s * .4, .72, -.43], [s * .14, .9, -.42], [0, CHAIR.hangY, CHAIR.hangZ]], .034, st, 26);
   if (hang) { T_([[0, .97, -.42], [0, 1.35, -.45], [0, 2, -.36], [0, 2.7, -.12], [0, hang - .1, 0]], .046, st, 22); const g = gripGeo(lo); g.translate(0, hang, 0); P.push(g); }
   return flat(P);
@@ -149,14 +151,15 @@ export function gripGeo(lo) {
   return flat(P);
 }
 // safety bar with foam grips and two foot rests, modelled closed, around its own pivot. rotation.x = CHAIR.open lifts it over the heads
-export function barGeo(lo = false) {
+export function barGeo(lo = false, n = 4) {
+  const E = (n - 4) * .28;
   const st = '#c3cad2', P = [], y0 = -CHAIR.barY, z0 = -CHAIR.barZ, T_ = (p, r, c, n) => P.push(colorGeo(tubeQ(p.map(q => [q[0], q[1] + y0, q[2] + z0]), r, lo ? Math.max(3, n >> 2) : n, lo ? 4 : 8), c));
-  T_([[-1.21, .64, -.3], [-1.21, .6, -.05], [-1.2, .42, .27], [-1.1, .33, .4], [-.8, .32, .42], [0, .32, .42], [.8, .32, .42], [1.1, .33, .4], [1.2, .42, .27], [1.21, .6, -.05], [1.21, .64, -.3]], .022, st, 60);
-  if (!lo) for (let k = 0; k < 4; k++) { const f = new THREE.CapsuleGeometry(.036, .36, 4, 10); f.rotateZ(Math.PI / 2); f.translate((k - 1.5) * .54, .32 + y0, .42 + z0); P.push(colorGeo(f, '#1f2328')); }
+  T_([[-1.21 - E, .64, -.3], [-1.21 - E, .6, -.05], [-1.2 - E, .42, .27], [-1.1 - E, .33, .4], [-.8 - E, .32, .42], [0, .32, .42], [.8 + E, .32, .42], [1.1 + E, .33, .4], [1.2 + E, .42, .27], [1.21 + E, .6, -.05], [1.21 + E, .64, -.3]], .022, st, 60);
+  if (!lo) for (let k = 0; k < n; k++) { const f = new THREE.CapsuleGeometry(.036, .36, 4, 10); f.rotateZ(Math.PI / 2); f.translate((k - (n - 1) / 2) * .54, .32 + y0, .42 + z0); P.push(colorGeo(f, '#1f2328')); }
   for (const s of [-1, 1]) { T_([[s * .57, .32, .42], [s * .57, .1, .44], [s * .57, -.2, .43], [s * .57, -.38, .46], [s * .57, -.42, .6]], .019, st, 18); T_([[s * .57 - .42, -.425, .6], [s * .57, -.425, .61], [s * .57 + .42, -.425, .6]], .026, '#3a4048', 6); }
   return flat(P);
 }
-export function chairGeo(lo) { const b = barGeo(lo); b.rotateX(CHAIR.open); b.translate(0, CHAIR.barY, CHAIR.barZ); return flat([chairBody(3.3, lo), b]); }   // empty chairs travel with the bar up
+export function chairGeo(lo, n = 4) { const b = barGeo(lo, n); b.rotateX(CHAIR.open); b.translate(0, CHAIR.barY, CHAIR.barZ); return flat([chairBody(3.3, lo, n), b]); }   // empty chairs travel with the bar up
 export function jbarGeo() {
   const rod = new THREE.CylinderGeometry(.025, .025, 3.1, 5); rod.translate(0, -1.55, 0);
   const box = new THREE.CylinderGeometry(.09, .09, .5, 8); box.translate(0, -.1, 0);
@@ -219,7 +222,7 @@ function chalet(w, d, h, wall = '#6b4a30', stone = false, opts = {}) {
     let sh = .95, sw = sh * cv.width / 128; if (sw > w * .82) { sw = w * .82; sh = sw * 128 / cv.width; }
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); sg.position.set(0, base + top * .86, d / 2 + .04); g.add(sg); }
   g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true });
-  return g;
+  g.userData.still = true; return g;
 }
 function hotel(w, d, floors, wall, win) {
   const g = new THREE.Group(), fh = 3.1, h = floors * fh;
@@ -233,7 +236,7 @@ function hotel(w, d, floors, wall, win) {
   const rh = d * .32, sh = new THREE.Shape(); sh.moveTo(-d / 2 - 1.2, 0); sh.lineTo(0, rh); sh.lineTo(d / 2 + 1.2, 0); sh.closePath();
   const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: w + 2, bevelEnabled: false }), MT({ color: '#f5f8fc', roughness: .95 })); roof.rotation.y = Math.PI / 2; roof.position.set(-w / 2 - 1, h, 0); g.add(roof);
   g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true });
-  return g;
+  g.userData.still = true; return g;
 }
 // lift terminal: open bay facing the line, big roof, bullwheel the cabins/chairs swing around
 // Yastrebets top station, after the photos: a long cream box with ribbed cladding and olive stripe bands on steel stilts,
@@ -538,8 +541,8 @@ export function makeLifts(T, world, scene) {
   T.parkCand = T.parkCand || []; T.buildings = T.buildings || [];   // park kicker candidates (park.js) + everything that should be solid (solids.js)
   const lifts = {}, Y = new THREE.Vector3(0, 1, 0), spin = [];
   for (const [k, l] of Object.entries(world.lifts)) {
-    const vehicles = k === 'gondola' || k === 'yastrebets_express' || k === 'markudjik_2';
-    const drag = /markudjik_[013]|carpet/.test(k);
+    const vehicles = k === 'gondola' || /_express$/.test(k) || k === 'markudjik_2', seats = k === 'martinovi_express' ? 6 : 4;
+    const drag = /markudjik_[013]|carpet|_drag$/.test(k);
     const path = l.path.map(p => new THREE.Vector3(p[0], 0, p[2]));
     const dir = path[path.length - 1].clone().sub(path[0]).setY(0).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
     const tall = k === 'gondola' ? 12 : vehicles ? 9.5 : 6.5, R = k === 'gondola' ? 2.6 : 2.2;
@@ -581,13 +584,13 @@ export function makeLifts(T, world, scene) {
         if (k === 'yastrebets_express' && sgn > 0) { const p = pts[i], t = expressBase(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(dir.x, dir.z)); scene.add(t); terms.push(t); T.parkCand.push({ kind: 'xbase', g: t, name: 'Express base' }); T.buildings.push({ g: t, mode: 'open', walls: [[-.7, .7, -2.1, -.3, 4]] }); spin.push({ bw: t.userData.bw, s: .5 }); continue; }
         if (k === 'gondola' && sgn > 0) { const p = pts[i], t = gondolaBase(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(dir.x, dir.z)); scene.add(t); terms.push(t); T.buildings.push({ g: t, mode: 'open' }); spin.push({ bw: t.userData.bw, s: .35 }); continue; }
         if (k === 'gondola' && sgn < 0) { const p = pts[i], t = gondolaTop(T, new THREE.Vector3(p.x, p.y, p.z), Math.atan2(-dir.x, -dir.z)); scene.add(t); terms.push(t); T.parkCand.push({ kind: 'gtop', g: t, name: 'Gondola top' }); T.buildings.push({ g: t, mode: 'open', walls: [[-7, 7, -32, -4, 11.23]] }); spin.push({ bw: t.userData.bw, s: -.35 }); continue; }
-        const t = terminal(k === 'gondola' ? 'gondola' : 'chair', k === 'markudjik_2' ? 'МАРКУДЖИК 2 · MARKUDJIK 2' : null), p = pts[i];
+        const t = terminal(k === 'gondola' ? 'gondola' : 'chair', { markudjik_2: 'МАРКУДЖИК 2 · MARKUDJIK 2', sitnyakovo_express: 'СИТНЯКОВО ЕКСПРЕС · SITNYAKOVO', martinovi_express: 'МАРТИНОВИ БАРАКИ ЕКСПРЕС' }[k]), p = pts[i];
         t.position.set(p.x - dir.x * sgn * t.userData.L * .12, p.y - 1.22, p.z - dir.z * sgn * t.userData.L * .12);   // the concrete floor is flush with the snow: you glide onto it, not into it
         t.rotation.y = Math.atan2(dir.x * sgn, dir.z * sgn); scene.add(t); terms.push(t); if (k === 'markudjik_2') T.parkCand.push({ kind: 'term', g: t, name: sgn < 0 ? 'Markudjik 2 top' : 'Markudjik 2 base' }); { const u = t.userData; T.buildings.push({ g: t, mode: 'open', walls: [[-u.W / 2, u.W / 2, -u.L * .5, -u.L * .1, 1.2 + u.H * .62]] }); } spin.push({ bw: t.userData.bw, s: sgn * (k === 'gondola' ? .35 : .5) });
       }
       if (k === 'gondola') { const t = terminal('gondola'), p = new THREE.Vector3(midN[0], T.heightAt(midN[0], midN[2]), midN[2]); t.userData.bw.visible = false; t.position.set(p.x, p.y - 1.22, p.z); t.rotation.y = Math.atan2(dir.x, dir.z); t.scale.set(1, 1, 1.5); scene.add(t); T.buildings.push({ g: t, mode: 'open' }); }
     } else {
-      if (k !== 'markudjik_carpet') for (const i of [0, pts.length - 1]) { const p = pts[i], hut = chalet(4.6, 3.8, 2.9, '#6e4b2e', false, { sign: i ? '' : l.name.toUpperCase() }); hut.scale.setScalar(.9); hut.position.set(p.x + side.x * 7, T.heightAt(p.x + side.x * 7, p.z + side.z * 7) - .3, p.z + side.z * 7); hut.rotation.y = Math.atan2(-side.x, -side.z); scene.add(hut); terms.push(hut); T.parkCand.push({ kind: 'hut', g: hut, name: `${l.name} ${i ? 'top' : 'bottom'} hut`, lift: k }); T.buildings.push({ g: hut, mode: 'box' }); }
+      if (k !== 'markudjik_carpet') for (const i of [0, pts.length - 1]) { const p = pts[i], hut = chalet(4.6, 3.8, 2.9, '#6e4b2e', false, { sign: i ? '' : l.name.toUpperCase() }); hut.scale.setScalar(.9); let hs = 7; if (/_drag$/.test(k)) { const room = v => { let b = 1e9; for (const r of world.runs) for (const q of r.pts) b = Math.min(b, Math.hypot(q[0] - p.x - side.x * v, q[2] - p.z - side.z * v) - q[3]); return b; }; for (const v of [7, -7, 11, -11, 16, -16, 22, -22]) if (room(v) > room(hs) && room(hs) < 4) hs = v; } hut.position.set(p.x + side.x * hs, T.heightAt(p.x + side.x * hs, p.z + side.z * hs) - .3, p.z + side.z * hs); hut.rotation.y = Math.atan2(-side.x * Math.sign(hs), -side.z * Math.sign(hs)); scene.add(hut); terms.push(hut); if (!/_drag$/.test(k)) T.parkCand.push({ kind: 'hut', g: hut, name: `${l.name} ${i ? 'top' : 'bottom'} hut`, lift: k }); T.buildings.push({ g: hut, mode: 'box' }); }
     }
     // cable loop: up line (+side) → around top bullwheel → down line (−side) → around bottom bullwheel
     const sag = (a, b, t) => -Math.sin(t * Math.PI) * a.distanceTo(b) * .011;
@@ -604,8 +607,8 @@ export function makeLifts(T, world, scene) {
     let veh = null;
     if (vehicles || (drag && k !== 'markudjik_carpet')) {
       const spacing = k === 'gondola' ? 30 : drag ? 13 : 15, n = Math.floor(LOOP.L / spacing);
-      veh = new THREE.InstancedMesh(k === 'gondola' ? cabinGeo() : drag ? jbarGeo() : chairGeo(true), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .2 }), n);
-      if (!drag && k !== 'gondola') { const hi = new THREE.InstancedMesh(chairGeo(false), veh.material, NEARC); hi.castShadow = true; hi.frustumCulled = false; hi.count = 0; scene.add(hi); veh.hi = hi; }
+      veh = new THREE.InstancedMesh(k === 'gondola' ? cabinGeo() : drag ? jbarGeo() : chairGeo(true, seats), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .2 }), n);
+      if (!drag && k !== 'gondola') { const hi = new THREE.InstancedMesh(chairGeo(false, seats), veh.material, NEARC); hi.castShadow = true; hi.frustumCulled = false; hi.count = 0; scene.add(hi); veh.hi = hi; }
       veh.castShadow = true; veh.frustumCulled = false; scene.add(veh); veh.userData = { n, spacing, drop: k === 'gondola' ? 3.3 : drag ? 0 : 3.3, gondola: k === 'gondola', drag };
     }
     // loading spot: painted circle on the snow where you wait for the chair / J-bar
@@ -634,17 +637,17 @@ export function makeLifts(T, world, scene) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 3.9, 8), M('#2a2d33', .5, .4)); pole.position.set(-bw / 2 - .05, 1.95, 0); pole.castShadow = true; sign.add(pole);
       const flag = new THREE.Mesh(new THREE.PlaneGeometry(.9, .55), new THREE.MeshBasicMaterial({ color: '#C8F169', side: THREE.DoubleSide })); flag.position.set(-bw / 2 + .4, 4.1, 0); sign.add(flag);
       sign.position.set(ex, ey - .1, ez); sign.rotation.y = Math.atan2(side.x * sg, side.z * sg); scene.add(sign);
-      if (drag && sg > 0 && terms[0]) { const h = terms[0], hx = pts[0].x - side.x * 7, hz = pts[0].z - side.z * 7; h.position.set(hx, T.heightAt(hx, hz) - .3, hz); h.rotation.y = Math.atan2(side.x, side.z); }   // hut opposite the entry
+      if (drag && sg > 0 && terms[0] && !/_drag$/.test(k)) { const h = terms[0], hx = pts[0].x - side.x * 7, hz = pts[0].z - side.z * 7; h.position.set(hx, T.heightAt(hx, hz) - .3, hz); h.rotation.y = Math.atan2(side.x, side.z); }   // hut opposite the entry
       load = { p: lp, d: dl, ring, entry: new THREE.Vector3(ex, ey, ez), sign, sg };
     }
-    lifts[k] = { key: k, load, name: l.name, path, pts, top, U, LOOP, at, veh, side, dir, terms, drag, chair: vehicles && k !== 'gondola', t: Math.random() * 100, hideD: null };
+    lifts[k] = { key: k, load, name: l.name, path, pts, top, U, LOOP, at, veh, side, dir, terms, drag, seats, chair: vehicles && k !== 'gondola', t: Math.random() * 100, hideD: null };
     if (k === 'yastrebets_express' && load) expressDressing(T, scene, lifts[k]);
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), p = new THREE.Vector3(), p2 = new THREE.Vector3();
   function update(dt, eye) {
     for (const s of spin) s.bw.rotation.y += dt * s.s;
     for (const l of Object.values(lifts)) {
-      if (!l.veh) continue; const { n, spacing, drop, gondola, drag } = l.veh.userData, hi = l.veh.hi; let nh = 0; if (l.lock != null) l.t = l.lock; else l.t += dt * (gondola ? 4.5 : drag ? 2.2 : 5);   // while Maya rides, the whole chain moves with her chair (no overtaking)
+      if (!l.veh) continue; if (eye) { const a = l.pts[0], b = l.pts[l.pts.length - 1], dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((eye.x - a.x) * dx + (eye.z - a.z) * dz) / (dx * dx + dz * dz))), far = Math.hypot(eye.x - a.x - dx * u, eye.z - a.z - dz * u) > (l.drag ? 700 : 1900) && l.lock == null; l.veh.visible = !far; if (l.veh.hi) l.veh.hi.visible = !far; if (far) { l.t += dt * (l.drag ? 2.2 : 5); continue; } }   /* a lift on the other side of the mountain: too small to see */ const { n, spacing, drop, gondola, drag } = l.veh.userData, hi = l.veh.hi; let nh = 0; if (l.lock != null) l.t = l.lock; else l.t += dt * (gondola ? 4.5 : drag ? 2.2 : 5);   // while Maya rides, the whole chain moves with her chair (no overtaking)
       for (let i = 0; i < n; i++) {
         const d = i * spacing + l.t; l.at(l.LOOP, d, p); l.at(l.LOOP, d + 1, p2);
         q.setFromAxisAngle(Y, Math.atan2(p2.x - p.x, p2.z - p.z) + (gondola ? Math.PI / 2 : 0));
@@ -805,7 +808,7 @@ export function makeBuildings(T, world, scene) {
   // gondola top: rescue post next to the station
   out.rescueTop = spot(n.start_gondola_top[0] + 24, n.start_gondola_top[2] - 14, 3, -2, flatHouse(7, 5, 3.2, '#efefed', { sign: 'ПСС · SKI RESCUE', signBg: '#e10600', cross: true }), -1.2);
   out.school = putAt(chalet(7, 6, 4.6, '#c8352b', false, { sign: 'SKI SCHOOL' }), 6, 77, 4.5, roadDir2);   // the small red-roofed hut by the station
-  Object.assign(out, makeVillage(T, world, scene, { chalet, hotel, put }));   // palace, village, food trailer at the Express
+  Object.assign(out, makeVillage(T, world, scene, { chalet, hotel, put })); out.sit = makeSitnyakovo(T, world, scene, { chalet, hotel, put });   // palace, village, food trailer at the Express
   // café terrace: tables + umbrellas
   const terrace = new THREE.Group();
   for (let i = 0; i < 4; i++) {
@@ -852,10 +855,11 @@ export function makePisteStuff(T, world, scene) {
     list.forEach((p, i) => im.setMatrixAt(i, pm.compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.ry || 0), new THREE.Vector3(1, 1, 1)))); im.castShadow = true; scene.add(im); poles.push(im);
   }
   // run name signs at run starts
+  const signAt = [];
   for (const r of world.runs) {
     if (!r.name || r.free || r.hidden || r.wild || r.id.includes('_1') && r.key !== 'yastrebets_1' && r.key !== 'markudjik_1') continue;
     const p = r.pts[Math.min(3, r.pts.length - 1)], a = r.pts[0], b = r.pts[Math.min(6, r.pts.length - 1)];
-    const nx = -(b[2] - a[2]), nz = b[0] - a[0], L = Math.hypot(nx, nz) || 1, x = p[0] + nx / L * (p[3] + 4), z = p[2] + nz / L * (p[3] + 4);
+    const nx = -(b[2] - a[2]), nz = b[0] - a[0], L = Math.hypot(nx, nz) || 1; if (signAt.some(q => q[2] === r.name)) continue; let o_ = p[3] + 4, x = p[0] + nx / L * o_, z = p[2] + nz / L * o_; while (signAt.some(q => Math.hypot(q[0] - x, q[1] - z) < 5) && o_ < 60) { o_ += 3; x = p[0] + nx / L * o_; z = p[2] + nz / L * o_; } signAt.push([x, z, r.name]);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const g = cv.getContext('2d');
     g.fillStyle = '#5b3b22'; g.fillRect(0, 0, 512, 160); g.fillStyle = '#f5ecd8'; g.fillRect(8, 8, 496, 144);
     g.fillStyle = RUNCOL[r.color]; g.beginPath(); g.arc(80, 80, 48, 0, 7); g.fill();
@@ -867,7 +871,7 @@ export function makePisteStuff(T, world, scene) {
   }
   // kickers: small snow ramps on a few runs (also added to the height field)
   const kickers = [];
-  const spots = [['haramia', .35], ['haramia', .7], ['yastrebets_3', .3], ['yastrebets_3', .62], ['markudjik_1', .45], ['popangelov', .5], ['yastrebets_1', .55], ['suhar', .5]];
+  const spots = [['haramia', .35], ['haramia', .7], ['yastrebets_3', .3], ['yastrebets_3', .62], ['markudjik_1', .45], ['popangelov', .5], ['yastrebets_1', .55], ['suhar', .5], ['martinovi_1', .4], ['sitnyakovo_3', .5], ['sitnyakovo_1', .2], ['rila', .45], ['iglika', .62]];
   const kmat = new THREE.MeshStandardMaterial({ color: '#f6f9fd', roughness: .7 });
   for (const [key, f] of spots) {
     const r = world.runs.find(rr => rr.id === key); if (!r) continue;

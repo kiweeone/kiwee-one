@@ -1,3 +1,5 @@
+import { COCOA2 } from './sitnyakovo.js';
+import { meltHouses } from './still.js';
 import { makeLights, makeStreaks } from './extrasnow.js';
 import { scaleWorld } from './scale.js';
 import { makeTracks, makePowder } from './snow.js';
@@ -73,6 +75,7 @@ const mus = makeMusala(T, world, scene);
 const park = makePark(T, world, scene);
 // lift stations stay open: nothing grows where people queue, and a clear way from the piste to the Markudjik 0 J-bar
 { const ends = []; for (const [k, l] of Object.entries(world.lifts)) if (k !== 'gondola') for (const p of [l.path[0], l.path[l.path.length - 1]]) ends.push([p[0], p[2], k === 'markudjik_0' ? 33 : 17]); const b = world.lifts.markudjik_0.path, c = world.lifts.markudjik_carpet.path[0], seg = (t, x0, z0, x1, z1, r) => { const dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz))); return Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < r; };
+  { const C = T.clearings || []; trees.remove(t => t.x > 1700 && C.some(c => (c[0] - t.x) ** 2 + (c[1] - t.z) ** 2 < c[2] * c[2])); }
   trees.remove(t => ends.some(e => Math.hypot(t.x - e[0], t.z - e[1]) < e[2]) || seg(t, b[0][0], b[0][2], c[0], c[2], 24) || seg(t, b[0][0], b[0][2], b[0][0] + 45, b[0][2] - 20, 20) || b.some((p, i) => i && seg(t, b[i - 1][0], b[i - 1][2], p[0], p[2], 4.5))); }
 trees.remove(t => (t.x - 505) ** 2 + (t.z + 3452) ** 2 < 27 * 27);   // no spruces in front of the Finish Line terrace, only its beeches
 trees.remove(t => { if (t.z > -3380) return false; for (const [x, z, r] of T.village || []) if ((x - t.x) ** 2 + (z - t.z) ** 2 < r * r) return true; return false; });
@@ -104,8 +107,9 @@ const crowd = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(Math
   return makeCrowd(T, scene, [P(22, -7, 4), P(25, 6, 3), P(10, 13, 4), P(8, -14, 3), [fb[0] - 18, fb[2] + 24, 4], [fb[0] + 6, fb[2] + 30, 3]]); })();
 const moreCrowd = (() => { const sp = [...(park.spect || [])], N = world.nodes, L = world.lifts;
   const side = (k, i, d, n) => { const P = L[k].path, a = P[i], b = P[i ? i - 1 : 1], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz); return [a[0] - dz / l * d + dx / l * 6, a[2] + dx / l * d + dz / l * 6, n]; };
-  sp.push(side('yastrebets_express', 0, -16, 4), side('markudjik_2', 0, -15, 3), side('markudjik_2', L.markudjik_2.path.length - 1, 14, 3), side('markudjik_1', 0, -12, 3), [N.start_gondola_top[0] - 18, N.start_gondola_top[2] + 26, 4]);
+  sp.push(side('yastrebets_express', 0, -16, 4), side('markudjik_2', 0, -15, 3), side('markudjik_2', L.markudjik_2.path.length - 1, 14, 3), side('markudjik_1', 0, -12, 3), side('sitnyakovo_express', 0, -15, 3), side('martinovi_express', 0, -15, 4), side('sitnyakovo_express', L.sitnyakovo_express.path.length - 1, 15, 3), [huts.sit.top[0] + 6, huts.sit.top[1] - 12, 3], [N.start_gondola_top[0] - 18, N.start_gondola_top[2] + 26, 4]);
   return makeCrowd(T, scene, sp); })();
+const crowd2 = (() => { const [x, z] = COCOA2.hut, a = COCOA2.ry, o = [Math.sin(a), Math.cos(a)], P = (u, v, n) => [x + o[0] * u - o[1] * v, z + o[1] * u + o[0] * v, n]; return makeCrowd(T, scene, [P(11, 9, 4), P(10, -10, 3), P(19, -7, 3)]); })();
 progress(.9, 'Grooming the pistes…');
 
 // ---------- spray particles ----------
@@ -114,6 +118,7 @@ const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE
 const pTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .13, map: pTex, transparent: true, depthWrite: false, opacity: .9 })); pts.frustumCulled = false; scene.add(pts);
 let pi = 0;
+const melted = window.__melted = meltHouses(scene);   // fewer draw calls
 // powder: bigger, slower clouds that hang in the air (the Musala freeride)
 const powder = makePowder(scene, MOBILE ? 420 : 900, sun, hemi, sunDir), tracks = makeTracks(T, scene, world, MOBILE); const lights = makeLights(T, world, scene), streaks = makeStreaks(scene, MOBILE ? 50 : 90);
 const puff = (p, v, n, spread, life, size) => powder.puff(p, v, MOBILE ? Math.ceil(n * .6) : n, spread, life, size), updPuff = dt => powder.update(dt, R.domElement.height);
@@ -193,7 +198,7 @@ function readInput(dt) {
 
 // ---------- game state ----------
 let lookMode = '', camRoll = 0, calmT = 0;
-let gorgeT = 0, pipeSeen = false, palaceSeen = false, splashed = false, nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
+let gorgeT = 0, pipeSeen = false, palaceSeen = false, kingSeen = false, splashed = false, nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
 let headBone = null, hikeShown = false, roofT = 0, wasAir = false, wallHit = false, bestCombo = null; const combo = { n: 0, pts: 0, gT: 0 };
 function comboAdd(p) { combo.n++; combo.pts += p; combo.gT = 0; const el = $('combo'); if (combo.n >= 2) { el.innerHTML = `COMBO ×${combo.n}<small>${Math.round(combo.pts)} pts</small>`; el.classList.add('on'); } }
 function comboEnd(lost) { const el = $('combo'); el.classList.remove('on');
@@ -206,7 +211,7 @@ const N = world.nodes, finish = new THREE.Vector3(N.finish_gondola_base[0], 0, N
 function startPos(which) {
   if (which === 'park' && park.entry) return { p: new THREE.Vector3(park.entry.x, 0, park.entry.z), h: park.entry.h };
   if (which === 'musala' && byId.musala_freeride) { const r = byId.musala_freeride, a = r.pts[1], b = r.pts[4]; return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) }; }
-  const r = which === 'markudjik' ? byId['link_646083'] || byId.suhar : byId.haramia;
+  const r = which === 'sitnyakovo' && byId.sitnyakovo_1 ? byId.sitnyakovo_1 : which === 'markudjik' ? byId['link_646083'] || byId.suhar : byId.haramia;
   const a = r.pts[1], b = r.pts[5] || r.pts[r.pts.length - 1];
   return { p: new THREE.Vector3(a[0], 0, a[2]), h: Math.atan2(b[0] - a[0], b[2] - a[2]) };
 }
@@ -281,7 +286,7 @@ function drawMiniBase() {
   for (const r of runs) { if (r.hidden) continue; g.strokeStyle = COL[r.color]; g.lineWidth = (r.wild ? 1.6 : r.link ? 2.2 : 3.4) * dpr; g.setLineDash(r.wild ? [4 * dpr, 3 * dpr] : []); g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[2])) : g.moveTo(X(p[0]), Z(p[2]))); g.stroke(); }
   g.setLineDash([]);
   const fx = X(N.finish_gondola_base[0]), fz = Z(N.finish_gondola_base[2]);
-  g.fillStyle = '#E8C66A'; g.strokeStyle = '#1a1a1a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(fx, fz, 6 * dpr, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#E8C66A'; g.strokeStyle = '#1a1a1a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(fx, fz, 6 * dpr, 0, 7); g.fill(); g.stroke(); if (!muR) { g.beginPath(); g.arc(X(COCOA2.hut[0]), Z(COCOA2.hut[1]), 4.5 * dpr, 0, 7); g.fill(); g.stroke(); }
   if (!muR) { const [hx, hz] = T.pipe.point(T.pipe.L * .5, 0), a = X(hx) + 9 * dpr, b = Z(hz); g.fillStyle = '#1640c8'; g.beginPath(); g.moveTo(X(hx), b); g.lineTo(a, b - 4.5 * dpr); g.lineTo(a, b + 4.5 * dpr); g.fill(); g.beginPath(); g.arc(a + 1.5 * dpr, b, 5 * dpr, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(a + 1.5 * dpr, b, 2 * dpr, 0, 7); g.fill(); }   // half pipe
   const sx = X(N.start_gondola_top[0]), sz = Z(N.start_gondola_top[2]); g.fillStyle = '#C8F169'; g.beginPath(); g.arc(sx, sz, 5 * dpr, 0, 7); g.fill(); g.stroke();
   if (muR && world.musala) { const h = world.musala.hut, [mx, , mz] = world.musala.summit; g.fillStyle = '#fff'; g.fillRect(X(h.x) - 4 * dpr, Z(h.z) - 4 * dpr, 8 * dpr, 8 * dpr); g.strokeRect(X(h.x) - 4 * dpr, Z(h.z) - 4 * dpr, 8 * dpr, 8 * dpr);
@@ -353,7 +358,7 @@ nmIn.addEventListener('input', () => { nmIn.value = nmIn.value.toUpperCase().rep
 nmIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && nameOk()) { nmIn.blur(); begin('yastrebets'); } });
 nmIn.addEventListener('keyup', e => e.stopPropagation());
 const needName = () => { if (nameOk()) return true; const w = $('who'); w.classList.remove('bad'); void w.offsetWidth; w.classList.add('bad'); nmIn.focus(); toast('Type your three initials first', 1800); return false; };
-$('go1').onclick = () => needName() && begin('yastrebets'); $('go2').onclick = () => needName() && begin('markudjik');
+$('go1').onclick = () => needName() && begin('yastrebets'); $('go2').onclick = () => needName() && begin('markudjik'); $('go3').onclick = () => needName() && begin('sitnyakovo');
 // new riders: the MENU button flashes at the start of a ride until they have read how to ride or how to do tricks
 const learn = { t: 0, done: false, stop() { clearTimeout(learn.t); $('pauseBtn').classList.remove('learn'); }, start() { learn.stop(); if (learn.done) return; learn.t = setTimeout(() => { $('pauseBtn').classList.add('learn'); learn.t = setTimeout(learn.stop, 12000); }, 1500); }, read() { learn.done = true; learn.stop(); try { localStorage.setItem('bbd-learned', '1'); } catch (_) {} } };
 try { learn.done = localStorage.getItem('bbd-learned') === '1'; } catch (_) {}
@@ -368,25 +373,27 @@ $('mTricks').onclick = () => { learn.read(); menuPanel('tricks'); };
 $('mSecrets').onclick = () => { $('secretsM').innerHTML = secrets.html(); menuPanel('secretsM'); };
 $('mMap').onclick = () => { togglePause(false); if (admin) admin.show(true); };
 $('mCocoa').onclick = () => { togglePause(false); finishRun(true); };
-$('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR3').onclick = () => { togglePause(false); if (world.musala) arriveSummit(); }; $('mR4').onclick = () => { togglePause(false); resetRun('park'); toast('🛹 Bluebird Park · blue flakes = speed, hit the kickers, link a combo', 3200); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); };
+$('mR1').onclick = () => { togglePause(false); resetRun('yastrebets'); }; $('mR3').onclick = () => { togglePause(false); if (world.musala) arriveSummit(); }; $('mR4').onclick = () => { togglePause(false); resetRun('park'); toast('🛹 Bluebird Park · blue flakes = speed, hit the kickers, link a combo', 3200); }; $('mR2').onclick = () => { togglePause(false); resetRun('markudjik'); }; $('mR5').onclick = () => { togglePause(false); resetRun('sitnyakovo'); };
 $('mSound').onclick = () => { muted = !muted; $('mSound').firstChild.textContent = muted ? 'Sound: off' : 'Sound: on'; if (A.master) A.master.gain.value = muted ? 0 : .8; };
 function quitToTitle() { togglePause(false); $('cocoa').classList.remove('on'); $('gtxt').classList.remove('on'); cam.clearViewOffset(); lifts.lifts.gondola.lock = lifts.lifts.gondola.hideD = null; if (lr) { lr.l.hideD = null; lr.l.lock = null; myBar.visible = myChair.visible = false; } rider.root.visible = true; setMode('title'); $('title').classList.add('on'); if (AC) A.wg.gain.value = A.cg.gain.value = 0; }
 $('mQuit').onclick = quitToTitle; $('cQuit').onclick = quitToTitle;
 async function begin(which) {
   startAudio(); if (MOBILE) await askTilt(); tilt0 = null;
   $('title').classList.remove('on'); resetRun(which); setMode('ride'); if (muted && A.master) A.master.gain.value = 0;
-  learn.start(); toast(which === 'markudjik' ? 'Markudjik bowl → Musala pathway' : 'Haramiya → Yastrebets runs', 2200);
+  learn.start(); toast(which === 'sitnyakovo' ? 'Sitnyakovo → Martinovi Baraki → Hotel Rila' : which === 'markudjik' ? 'Markudjik bowl → Musala pathway' : 'Haramiya → Yastrebets runs', 2200);
   if (HBD && !heartFound) { clearTimeout(begin.h); setTimeout(() => $('hint').classList.add('on'), 2600); begin.h = setTimeout(() => $('hint').classList.remove('on'), 10600); }
 }
 // finish → cocoa
 let cocoaT = 0, rideT = 0; const COC = {};
 const cocoaSpot = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y)); return new THREE.Vector3(cf.x + o.x * 13, 0, cf.z + o.z * 13); })();
+const cafes = [{ hut: huts.cafe, p: cocoaSpot, name: 'Gondola base · 1,315 m' }, (() => { const h = huts.sit.cafe2, a = h.rotation.y, x = h.position.x + Math.sin(a) * 13, z = h.position.z + Math.cos(a) * 13; return { hut: h, p: new THREE.Vector3(x, 0, z), name: 'Rila slope · 1,345 m' }; })()], nearCafe = p => cafes.reduce((a, b) => Math.hypot(b.p.x - p.x, b.p.z - p.z) < Math.hypot(a.p.x - p.x, a.p.z - p.z) ? b : a);
 const pins = [makeSpotPin(scene, T.pipe.point(T.pipe.L * .5, 0)[0], T.pipe.floor(T.pipe.L * .5) + T.pipe.H + 5, T.pipe.point(T.pipe.L * .5, 0)[1], 'HALF PIPE', 'hold push · let go going up', '#1640c8', 48, 420), makeSpotPin(scene, cocoaSpot.x, T.heightAt(cocoaSpot.x, cocoaSpot.z), cocoaSpot.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700)];
+pins.push(makeSpotPin(scene, cafes[1].p.x, T.heightAt(cafes[1].p.x, cafes[1].p.z), cafes[1].p.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700));
 if (park.carpet) { const c = park.carpet.pts[0]; pins.push(makeSpotPin(scene, c[0], c[1], c[2], 'MAGIC CARPET', 'ride up · lap the park', '#2f7bff', 4, 260)); }
 function finishRun(skip = false) {
   setMode('cocoa'); cocoaT = 0;
   if (!skip && !adminRun && started && (!best || runT < best)) { best = runT; try { localStorage.setItem('bbd-best', String(best)); } catch (_) {} }
-  const cf = huts.cafe.position, out = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y));
+  const cafe = nearCafe(rider.S.pos), cf = cafe.hut.position, out = new THREE.Vector3(Math.sin(cafe.hut.rotation.y), 0, Math.cos(cafe.hut.rotation.y)); $('cocoaAt').textContent = cafe.name; $('up3').style.order = cafe === cafes[1] ? -1 : '';
   const x = cf.x + out.x * 13, z = cf.z + out.z * 13;
   rider.S.mode = 'cocoa'; rider.S.vel.set(0, 0, 0); rider.setGear(false); rider.mug.visible = true;
   COC.face = out.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), .25);   // she faces the café terrace; camera sits on the terrace, mountain behind her
@@ -404,7 +411,7 @@ function finishRun(skip = false) {
   setTimeout(() => { if (mode === 'cocoa') $('cocoa').classList.add('on'); }, 1200);
   blip(523, .3, 'triangle', .15); setTimeout(() => blip(659, .3, 'triangle', .15), 160); setTimeout(() => blip(784, .5, 'triangle', .15), 320);
 }
-const RLAB = { yastrebets: 'Yastrebets', markudjik: 'Markudjik', musala: 'Musala', park: 'Park' };
+const RLAB = { yastrebets: 'Yastrebets', markudjik: 'Markudjik', musala: 'Musala', park: 'Park', sitnyakovo: 'Sitnyakovo' };
 function showBoard(r, me, score, why) {
   const el = $('lb'); if (why && (!r || !r.top)) { el.innerHTML = `<div class="h">Top 10 · everyone <span>${why}</span></div><div class="wait">The scoreboard is offline right now.</div>`; return; }
   if (!r || !r.top) { el.innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">The scoreboard is offline right now. Your run still counts here.</div>`; return; }
@@ -414,6 +421,7 @@ function showBoard(r, me, score, why) {
   const mine = r.top.some(t => t.name === me) ? '' : `<li class="me"><span>${r.place}</span><b>${esc(me)}</b><i>your best</i><em>${(+r.best).toLocaleString('en-US')}</em></li>`;
   el.innerHTML = `<div class="h">Top 10 · everyone <span>${esc(me)} · this run ${score.toLocaleString('en-US')} · best ${(+r.best).toLocaleString('en-US')} · #${r.place}</span></div><ol>${rows}</ol>${mine ? `<ol style="margin-top:6px">${mine}</ol>` : ''}`;
 }
+$('up3').onclick = () => { cam.clearViewOffset(); $('cocoa').classList.remove('on'); rider.mug.visible = false; resetRun('sitnyakovo'); const l = lifts.lifts.sitnyakovo_express; rider.setStart(T, l.load.p.clone().addScaledVector(l.dir, -6), Math.atan2(l.dir.x, l.dir.z)); trees.update(l.load.p.x, l.load.p.z, true); rideLift(l); };
 $('up1').onclick = () => rideUp('yastrebets'); $('up2').onclick = () => rideUp('markudjik');
 let gFromMid = false;
 function rideUp(which, fromMid = false) { gFromMid = fromMid; cam.clearViewOffset(); $('cocoa').classList.remove('on'); setMode('gondola'); rideT = 0; route = which; rider.root.visible = false; rider.mug.visible = false; $('gtxt').classList.add('on'); }
@@ -422,26 +430,30 @@ function rideUp(which, fromMid = false) { gFromMid = fromMid; cam.clearViewOffse
 const L3 = (a, b, t) => a.clone().lerp(b, t);
 const rideable = Object.values(lifts.lifts).filter(l => l.chair || l.drag && l.key !== 'markudjik_carpet');
 const myChair = new THREE.Group(); { const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .2 }), body = new THREE.Mesh(chairBody(null), mat), hang = new THREE.Mesh(new THREE.CylinderGeometry(.046, .046, 1, 12).translate(0, .5, 0), new THREE.MeshStandardMaterial({ color: '#b4bcc5', metalness: .3, roughness: .42 })), grip = new THREE.Mesh(gripGeo(), mat), bar = new THREE.Mesh(barGeo(), mat); hang.position.set(0, CHAIR.hangY, CHAIR.hangZ); bar.position.set(0, CHAIR.barY, CHAIR.barZ); bar.rotation.x = CHAIR.open; myChair.add(body, hang, grip, bar); myChair.userData = { hang, grip, bar }; myChair.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); myChair.visible = false; scene.add(myChair); }
+let chairN = 4; const chairG = {}; function seatChair(n) { if (n === chairN) return; chairG[chairN] ||= [myChair.children[0].geometry, myChair.userData.bar.geometry]; chairG[n] ||= [chairBody(null, false, n), barGeo(false, n)]; [myChair.children[0].geometry, myChair.userData.bar.geometry] = chairG[n]; chairN = n; }
 const _hv = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 function placeChair(c, seatY, F) { const u = myChair.userData, h = c.y - seatY; myChair.position.set(c.x, seatY, c.z); myChair.rotation.set(0, Math.atan2(F.x, F.z), 0); _hv.set(0, h - CHAIR.hangY, -CHAIR.hangZ); u.hang.scale.y = _hv.length(); u.hang.quaternion.setFromUnitVectors(_up, _hv.normalize()); u.grip.position.set(0, h, 0); }
 // safety bar: 0 = up over the heads, 1 = down across the lap. She reaches up, pulls it down, holds on, and lifts it before the top
 function setBar(k, hold) { const S = rider.S, b = myChair.userData.bar; b.rotation.x = CHAIR.open * (1 - k); myChair.updateMatrixWorld(true); S.railC = (S.railC || new THREE.Vector3()).set(0, .34 - CHAIR.barY, .42 - CHAIR.barZ).applyMatrix4(b.matrixWorld); S.railW = hold; }
 const myBar = new THREE.Group(); { const rod = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1, 5).translate(0, -.5, 0), new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: .5, roughness: .4 })); const tb = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .62, 6).rotateZ(Math.PI / 2).translate(.24, 0, 0), new THREE.MeshStandardMaterial({ color: '#2a2f37' })); myBar.add(rod, tb); myBar.userData = { rod, tb }; myBar.visible = false; scene.add(myBar); }
-const LIFT_TOAST = { yastrebets_express: 'Yastrebets Express · 4-seat chair', markudjik_1: 'Markudjik 1 · J-bar', markudjik_2: 'Markudjik 2 · 4-seat chair', markudjik_3: 'Markudjik 3 · J-bar', markudjik_0: 'Markudjik 0 · beginner drag' };
+const LIFT_TOAST = { yastrebets_express: 'Yastrebets Express · 4-seat chair', markudjik_1: 'Markudjik 1 · J-bar', markudjik_2: 'Markudjik 2 · 4-seat chair', markudjik_3: 'Markudjik 3 · J-bar', markudjik_0: 'Markudjik 0 · beginner drag', sitnyakovo_express: 'Sitnyakovo Express · 4-seat chair', martinovi_express: 'Martinovi Baraki Express · 6-seat chair', sitnyakovo_drag: 'Sitnyakovo · drag lift', rila_drag: 'Rila · drag lift', iglika_drag: 'Iglika · drag lift', rotata_drag: 'Rotata · drag lift' };
+const BUSES = [0, 1].map(i => ({ key: 'bus', name: 'ski bus', bus: huts.sit.bus[i], to: huts.sit.bus[1 - i], i }));   // from the gondola to Hotel Rila and back
+function rideBus(b) { if (rideBus.on) return; rideBus.on = true; blip(330, .14, 'square', .06); setTimeout(() => blip(330, .2, 'square', .06), 190); const f = $('fade'); f.style.transition = 'opacity .45s'; f.style.opacity = '1'; setTimeout(() => { const g = b.to.g, a = g.rotation.y, p = new THREE.Vector3(b.to.p.x, 0, b.to.p.z), c = b.i ? cafes[0].p : cafes[1].p; p.x += (c.x - p.x) * .2; p.z += (c.z - p.z) * .2; rider.setStart(T, p, b.i ? Math.atan2(c.x - p.x, c.z - p.z) : Math.atan2(lifts.lifts.martinovi_express.load.p.x - p.x, lifts.lifts.martinovi_express.load.p.z - p.z)); trees.update(p.x, p.z, true); camSnap = true; lastRun = -1; guide.idx = -1; guide.run = null; $('runchip').style.background = '#f2b51d'; $('runname').textContent = b.i ? 'Gondola base' : 'Hotel Rila'; f.style.opacity = '0'; toast(b.i ? '🚌 Gondola base' : '🚌 Martinovi Baraki · Sitnyakovo', 2200); setTimeout(() => { f.style.transition = ''; rideBus.on = false; }, 500); }, 900); }
 const G0 = lifts.lifts.gondola, midN = world.nodes.gondola_mid, midSpot = (() => { let bi = 0, bd = 1e9; G0.U.c.forEach((p, i) => { const d = (p.x - midN[0]) ** 2 + (p.z - midN[2]) ** 2; if (d < bd) { bd = d; bi = i; } }); let rp = null, rd = 1e9; for (const r of runs) for (const q of r.pts) { const dd = (q[0] - midN[0]) ** 2 + (q[2] - midN[2]) ** 2; if (dd < rd) { rd = dd; rp = q; } }
   const sg = Math.sign((rp[0] - midN[0]) * G0.side.x + (rp[2] - midN[2]) * G0.side.z) || 1, x = midN[0] + G0.side.x * sg * 12.5, z = midN[2] + G0.side.z * sg * 12.5; return { d: G0.U.s[bi] + 12, p: new THREE.Vector3(x, T.heightAt(x, z), z) }; })();
 { const ring = new THREE.Group(); const disc = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), new THREE.MeshBasicMaterial({ color: '#FF8000', transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })), rim = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.4, 48), new THREE.MeshBasicMaterial({ color: '#FF8000', depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); for (const o of [disc, rim]) { o.rotation.x = -Math.PI / 2; ring.add(o); } ring.position.copy(midSpot.p).add(new THREE.Vector3(0, .1, 0)); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), T.normalAt(midSpot.p.x, midSpot.p.z, new THREE.Vector3(), 2)); scene.add(ring); }
 const gondolaMid = { key: 'gondola_mid', name: 'Gondola', mid: true };
 function checkLifts(S) {
   let best = null, bd = 16;
-  if (!S.air && !S.onRoof && S.wipe <= 0) { for (const l of rideable) { for (const b of l.load ? [l.load.p, l.load.entry] : [l.U.c[0]]) { const d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z); if (d < bd) { bd = d; best = l; } } } if (Math.hypot(S.pos.x - midSpot.p.x, S.pos.z - midSpot.p.z) < 20) best = gondolaMid; }
-  if (best !== nearLift) { nearLift = best; const el = $('liftBtn'); el.style.display = best ? 'block' : 'none'; if (best) el.innerHTML = `Ride ${best.name} ↑<small>${MOBILE ? 'tap to get on' : 'press E to get on'}</small>`; }
+  if (!S.air && !S.onRoof && S.wipe <= 0) { for (const l of rideable) { for (const b of l.load ? [l.load.p, l.load.entry] : [l.U.c[0]]) { const d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z); if (d < bd) { bd = d; best = l; } } } if (Math.hypot(S.pos.x - midSpot.p.x, S.pos.z - midSpot.p.z) < 20) best = gondolaMid; for (const b of BUSES) if (Math.hypot(S.pos.x - b.bus.p.x, S.pos.z - b.bus.p.z) < 11 && S.vel.length() < 9) best = b; }
+  if (best !== nearLift) { nearLift = best; const el = $('liftBtn'); el.style.display = best ? 'block' : 'none'; if (best) el.innerHTML = `${best.bus ? `🚌 Ski bus to ${best.i ? 'the gondola' : 'Sitnyakovo'}` : `Ride ${best.name} ↑`}<small>${MOBILE ? 'tap to get on' : 'press E to get on'}</small>`; }
 }
 $('liftBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (nearLift && mode === 'ride') rideLift(nearLift); });
 function rideLift(l) {
+  if (l.bus) return rideBus(l);
   if (l.mid) { blip(660, .12, 'triangle', .12); rideUp(route, true); return; }
   const d0 = l.load ? l.load.d : 3;
-  setMode('lift'); lr = { l, t: 0, wait: l.drag ? 0 : 3.4, dur: Math.max(12, Math.min(24, l.U.L / 18)), d0, d1: l.U.L - (l.drag ? 4 : 7) };
+  if (l.chair) seatChair(l.seats || 4); setMode('lift'); lr = { l, t: 0, wait: l.drag ? 0 : 3.4, dur: Math.max(12, Math.min(24, l.U.L / 18)), d0, d1: l.U.L - (l.drag ? 4 : 7) };
   const S = rider.S; S.vel.set(0, 0, 0); S.edge = 0; S.air = false; S.mode = 'ride'; S.switch = false;
   // glide into the loading spot from wherever she stopped, then face up the line
   const p = l.load ? l.load.p : l.U.c[0], q = l.at(l.U, d0 + 3, new THREE.Vector3());
@@ -760,7 +772,8 @@ function frame() {
     if (gorgeT > 0) gorgeT -= dt; else if (gorge.heads(S)) { gorgeT = 9; toast('⚠️ Big drop ahead · half pipe below', 2200); blip(440, .12, 'square', .06); setTimeout(() => blip(440, .12, 'square', .06), 190); }
     { const q = tale.update(dt, T0, S), b = $('taleBtn'), sh = q === 'again' ? 'block' : 'none'; if (b.style.display !== sh) b.style.display = sh; if (q === 'start') startTale(); }
     if (!palaceSeen && Math.abs(S.pos.x - 1210) < 62 && Math.abs(S.pos.z + 3492) < 105) { palaceSeen = true; toast('🏰 You found Tsarska Bistritsa, the royal hunting palace', 4200); chime(); }
-    if (!S.air && S.pos.x > 1238 && S.pos.z < -3240) { const w = T.river.water(S.pos.x, S.pos.z); if (w > S.pos.y - .4) {   // the Bistritsa never freezes: it slows her down and splashes
+    if (!kingSeen && S.pos.x > 2600 && Math.hypot(S.pos.x - huts.sit.cottage.x, S.pos.z - huts.sit.cottage.z) < 48) { kingSeen = true; secrets.find('king'); toast("👑 Sitnyakovo, the King's Cottage · built for Tsar Ferdinand in 1904", 4200); chime(); }
+    if (!S.air && S.pos.x > 1238 && S.pos.x < 1480 && S.pos.z < -3240) { const w = T.river.water(S.pos.x, S.pos.z); if (w > S.pos.y - .4) {   // the Bistritsa never freezes: it slows her down and splashes
       const v = Math.hypot(S.vel.x, S.vel.z), k = v > 3 ? Math.exp(-1.5 * dt) : 1; S.vel.x *= k; S.vel.z *= k; if (v > 1) puff(S.pos.clone(), new THREE.Vector3(S.vel.x * .3, 2.2, S.vel.z * .3), 3, 1.6, .7); secrets.find('splash'); if (!splashed) { splashed = true; toast('💦 Splash! The Bistritsa never freezes', 2600); } } }
     secrets.update(dt, S, trees); if (S.inPipe) secrets.find('pipe'); if (palaceSeen) secrets.find('palace');
     if (S.inPipe && !pipeSeen) { pipeSeen = true; toast(`You found the half pipe! Hold ${MOBILE ? 'PUSH' : '↑'} on the way down, let go on the way up`, 4200); chime(); }
@@ -769,8 +782,8 @@ function frame() {
     if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg && innerWidth > 560 ? ' · ' + r.name_bg : '');   /* phones: English name only, so it fits */ toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }
     if (S.onPiste || S.inPipe) offT = 0; else if (rid >= 0 && runs[rid].wild) offT = 4; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
     // finish
-    if (Math.hypot(S.pos.x - cocoaSpot.x, S.pos.z - cocoaSpot.z) < 7 && started && !carpetRide) finishRun();   // the cocoa pin, not the whole base area
-    else if (!cocoaHint && started && Math.hypot(S.pos.x - finish.x, S.pos.z - finish.z) < 70) { cocoaHint = true; toast('☕ Ride to the red pin for your cocoa', 2400); }
+    const nc = nearCafe(S.pos), ncd = Math.hypot(S.pos.x - nc.p.x, S.pos.z - nc.p.z); if (ncd < 7 && started && !carpetRide) finishRun();   // the cocoa pin, not the whole base area
+    else if (!cocoaHint && started && (Math.hypot(S.pos.x - finish.x, S.pos.z - finish.z) < 70 || nc !== cafes[0] && ncd < 85)) { cocoaHint = true; toast('☕ Ride to the red pin for your cocoa', 2400); }
     checkLifts(S);
     // ski patrol
     const pr = patrol.update(dt, T0, S, true);
@@ -852,7 +865,7 @@ function frame() {
   if (camSnap || mode !== lookMode) { look.snap(); lookMode = mode; } look.update(dt, cam, sun.target.position.y); lights.update(look.y);
   { const S = rider.S, ride = mode === 'ride' && !carpetRide; streaks.update(cam.position, S.vel, ride && !view.on); 
     calmT = ride && !S.air && !combo.n && Math.hypot(S.vel.x, S.vel.z) > 5 && !paused ? calmT + dt : 0; document.body.classList.toggle('calm', calmT > 3.5); } T.update(cam); tracks.ambient(cam.position); pin && pin.update(T0, cam.position); for (const p of pins) p.update(T0, mode === 'ride' ? cam.position : { x: 1e6, z: 1e6 });
-  if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos, { cam, vel: rider.S.vel, air: rider.S.air, ride: mode === 'ride' && rider.S.wipe <= 0, hit: bumped }); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400, rider.S.pos); moreCrowd.update(dt, T0, true, rider.S.pos); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
+  if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos, { cam, vel: rider.S.vel, air: rider.S.air, ride: mode === 'ride' && rider.S.wipe <= 0, hit: bumped }); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400, rider.S.pos); moreCrowd.update(dt, T0, true, rider.S.pos); crowd2.update(dt, T0, cam.position.distanceTo(huts.sit.cafe2.position) < 400, rider.S.pos); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt); updPuff(dt);
   cam.layers[mode === 'title' ? 'disable' : 'enable'](1); for (const f of furniture.flakes) if (!f.got) { f.s.layers.set(1); f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
   if (!window.__noRender) R.render(scene, cam);

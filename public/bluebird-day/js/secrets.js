@@ -6,6 +6,7 @@ export function makeSecrets({ T, world, park, HBD, onFind, onUnlock }) {
     ['pipe', '🌊', 'The half pipe', 'Look at the bottom of the gorge', ...T.pipe.point(T.pipe.L * .5, 0)],
     ['palace', '🏰', 'Tsarska Bistritsa', 'A path leaves Yastrebets 1 into the forest, on the right', 1205, -3470],
     ['deer', '🦌', 'The storyteller', 'Someone in the palace yard knows every story. Hear him out', 1209, -3486],
+    ['king', '👑', "The King's Cottage", 'The long green way round from the top of Sitnyakovo passes a royal door', 2703, -1842],
     ['splash', '💦', 'Cold feet', 'The river behind the palace never freezes', 1275, -3470],
     ['hut', '🏠', 'Over the Musala Hut', 'There is a huge kicker above the hut', world.musala.hut.x, world.musala.hut.z],
     ['roof', '🛖', 'Roof ride', 'Some kickers point at a roof'],

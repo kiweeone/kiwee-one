@@ -206,6 +206,9 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
  body.touch #camBtn{margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* three areas to choose from: side by side on a phone held sideways, one line each on a phone held upright */
+@media (max-height:500px) and (orientation:landscape){#title .bands{flex-direction:row;flex-wrap:wrap}#title #who{flex:0 0 100%}#title .band{flex:1 1 0;width:auto;min-width:0;padding:12px 14px;font-size:19px;letter-spacing:-.02em;gap:8px}#title .band small{display:none}}
+@media (max-width:560px) and (orientation:portrait){#title .band>span:first-child{min-width:0}#title .band small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 </style>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -228,6 +231,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <div id="ini"><label for="nm">Your initials <small>for the top 10</small></label><input id="nm" maxlength="3" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="AAA" aria-label="Your three initials"></div></div>
     <button class="band b-lime" id="go1"><span>Yastrebets runs<small>Haramiya → Popangelov, Yastrebets 1 &amp; 3, Fonfon · the fast reds</small></span><span class="arr">→</span></button>
     <button class="band b-green" id="go2"><span>Markudjik → Musala pathway<small>The high bowl, then the long forest cruise to the village</small></span><span class="arr">→</span></button>
+    <button class="band" id="go3" style="background:#8c1d2c;color:#fff"><span>Sitnyakovo → Hotel Rila<small>New side · Martinovi Baraki, the black Cherveno Zname, the royal ski way</small></span><span class="arr">→</span></button>
   </div>
 </div>
 <div id="bubble"><div id="how"></div><i></i></div>
@@ -271,6 +275,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <button class="band b-gold" id="mCocoa" style="background:var(--orange);color:#fff">Go for hot cocoa now<span class="arr">☕</span></button>
     <button class="band b-gold" id="mR1">Restart · Yastrebets<span class="arr">↻</span></button>
     <button class="band b-green" id="mR2">Restart · Markudjik<span class="arr">↻</span></button>
+    <button class="band" id="mR5" style="background:#8c1d2c;color:#fff">Restart · Sitnyakovo<span class="arr">↻</span></button>
     <button class="band" id="mR3" style="background:#f08a00;color:#fff">Musala summit · freeride<span class="arr">⛰</span></button>
     <button class="band" id="mR4" style="background:#1f5fd6;color:#fff">Bluebird Park · snow park<span class="arr">🛹</span></button>
     <button class="band b-mint" id="mSound">Sound: on<span class="arr">♪</span></button>
@@ -279,7 +284,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 </div></div>
 
 <div id="cocoa" class="overlay"><div class="wrap">
-  <div class="cardhead"><div class="label">Gondola base · 1,315 m</div><h2 id="drinkName">Hot cocoa ☕</h2></div>
+  <div class="cardhead"><div class="label" id="cocoaAt">Gondola base · 1,315 m</div><h2 id="drinkName">Hot cocoa ☕</h2></div>
   <div id="drinks"><button id="dMore" aria-label="Something else to drink">＋<small>something else?</small></button><span id="dList">
     <button data-d="cocoa" class="on">☕<small>cocoa</small></button><button data-d="beer">🍺<small>beer</small></button><button data-d="tea">🍵<small>tea</small></button><button data-d="grog">🍷<small>grog</small></button><button data-d="flask">🥃<small>flask</small></button></span></div>
   <div id="cstats"></div>
@@ -288,6 +293,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
   <div class="bands">
     <button class="band b-lime" id="up1">Up again · Yastrebets<span class="arr">🚠</span></button>
     <button class="band b-green" id="up2">Up again · Markudjik<span class="arr">🚠</span></button>
+    <button class="band" id="up3" style="background:#8c1d2c;color:#fff">Up again · Sitnyakovo<span class="arr">🚡</span></button>
     <button class="band b-ink" id="cQuit">Quit to title<span class="arr">×</span></button>
   </div>
 </div></div>
@@ -331,11 +337,11 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
    <li><b>Bluebird Park</b>: blue flakes are +20 km/h each. Hit the kickers in front of the lift stations with that speed and you land on the roof. Link air, roof and grab without stopping for a <b>COMBO</b> multiplier. Ride into a wall and you crash. The park itself is on the last stretch of Yastrebets 1 above the gondola base.</li>
    <li><b>Map</b>: ${touch ? 'tap 📍 MAP' : 'press T'} and pick any spot on the mountain to ride from there${touch ? '' : '; B takes you back to the last spot'}. Points count for the top 10 too.</li>
    <li><b>Musala</b>: ride the Markudjik 3 J-bar to the top and ${touch ? 'tap ⛰ Hike to Musala' : 'press M'}. Maya hikes the ridge to the summit (2,925 m) – look around, then strap in and drop into the unmarked powder past the frozen lakes and Musala Hut, back down to the bottom of Markudjik.</li>
-   <li><b>Lifts</b>: ride up to the bottom of a chairlift or drag lift (Yastrebets Express, Markudjik 1, 2, 3, 0) and ${touch ? 'tap the yellow button' : 'press E'} to get on.</li>
+   <li><b>Lifts</b>: ride up to the bottom of a chairlift or drag lift (Yastrebets Express, Markudjik 0 to 3, Sitnyakovo and Martinovi Baraki) and ${touch ? 'tap the yellow button' : 'press E'} to get on.</li>
    <li><b>Camera</b>: ${touch ? 'tap 👀' : 'press C or tap 👀'} to swap between behind Maya and in front of her.</li>
    <li><b>Ski patrol</b>: the red-cross snowmobile goes up the piste in a hurry. Keep out of its way.</li>
-   <li><b>Finding your way</b>: chevrons on the snow and the coloured poles show the run. The map in the corner shows where you are. The finish is the gondola base ☕.</li>
-   <li><b>Goals</b>: beat your time, collect yellow flakes, stack trick points.</li></ul>`;
+   <li><b>Finding your way</b>: chevrons on the snow and the coloured poles show the run. The map in the corner shows where you are. Finish with a cocoa at the gondola base or at the foot of the Rila slope ☕. The yellow ski bus links the two.</li>
+   <li><b>Goals</b>: beat your time, collect yellow flakes, stack trick points.</li></ul><p style="font-size:12px;opacity:.7;margin:10px 0 0">Pistes, lifts and houses: map data © OpenStreetMap contributors (ODbL)</p>`;
   const H = 'aaf6bba77e60a603cc766c224062e7d3a4cd768a8293e5c4e02fb2866e3c377b', g = document.getElementById('gate');
   const open = () => { g.remove(); setTimeout(() => { if (!window.__ok) document.getElementById('err').style.display = 'block'; }, 60000); import('/bluebird-day/js/main.js').catch(e => { console.error(e); const el = document.getElementById('err'); el.textContent = 'Could not start: ' + (e && e.message || e); el.style.display = 'block'; }); };
   // two versions: /bluebird-day (free ride for everyone) and /bluebird-day/hbd (Maya's birthday edition, password + heart + photo)

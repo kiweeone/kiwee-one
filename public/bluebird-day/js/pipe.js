@@ -27,7 +27,7 @@ export function pipeShape(ground) {
   o.near = (x, z) => { if (x < CX - LEN2 - 14 || x > X + 30 || z < Z - R - 32 || z > Z + LEN1 + 8) return null; o.at(x, z, q); return q.s < -4 || q.s > L + 3 || Math.abs(q.t) > 31 ? null : q; };
   o.inside = (x, z) => { const p = o.near(x, z); return p && Math.abs(p.t) <= PIPE.W + .3 && p.s > 7 && p.s < L - 8 ? p : null; };   // only where the walls stand at full height; the ends are ridden like any slope
   // ---- the drop-in: straight down the gorge's own wall, close to 70 degrees, with just enough snow to smooth the line and to bend it into the pipe at the bottom.
-  const RT = -1039, RB = Z + LEN1 - 1, HWR = 4.6, prof = []; o.lane = z => X + 8.5 * ss(-1094, -1050, z);
+  const RT = -1039, RB = Z + LEN1 - 1, HWR = 4.6, prof = []; o.lane = z => { const u = z + 1101; return X + 8.5 / 62 * (u > 5 ? u : u < -5 ? 0 : (u + 5) * (u + 5) / 20); };   // one straight line from the gate to the head of the pipe
   { const n = Math.round((RT - RB) * 2), y1 = o.floor(0), M = 2.6, raw = z => Math.max(ground(o.lane(z) - 1.5, z), ground(o.lane(z), z), ground(o.lane(z) + 1.5, z)); let y = raw(RT) + .05, zb = 0;   // over the edge and down the wall, never flatter than it is
     const flat = z => y1 + (z - (Z + LEN1)) * .045, R0 = 13, ang = Math.atan(M), y2 = R0 * (1 - Math.cos(ang));   // the run-out along the floor, and the curve into it
     // where the steep line has to start so that the curve ends on the run-out: slide it until it just touches the wall

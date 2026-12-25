@@ -231,6 +231,8 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     if (speed > 1.5 && !S.air) S.switch = (S.vel.x * fwd.x + S.vel.z * fwd.z) < 0;
     const P = T.pipe && !S.onRoof ? T.pipe.inside(S.pos.x, S.pos.z) : null; S.inPipe = !!P;
     if (P && !S.air && !S.pm && speed > 1 && !(speed < 3 && Math.abs(P.t) < 3 && (input.push || input.tuck))) { pipeStep(dt, T, input, P); return; }
+    const RP = T.pipe && !S.air && !S.onRoof ? T.pipe.onRamp(S.pos.x, S.pos.z) : null; S.ramp = !!RP;
+    if (RP && (S.rampOn || speed > .6 && Math.abs(RP.t) < 5)) { S.rampOn = true; rampStep(dt, T, input); return; } S.rampOn = S.rampOn2 = false;
     if (!S.air) {
       // edge angle follows steering; lower max edge at low speed
       const maxE = .35 + .6 * ss(2, 12, speed);
@@ -270,8 +272,6 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
         const loss = (mu * G * n.y + (S.tuck > .5 ? .00185 : .0029) * nv * nv) * dt;
         if (S.boost > 0) { S.boost -= dt; const k2 = Math.min(1, S.boost); nv += .25 * dt * k2 - loss * (1 - k2) * .6 - loss * .4; } else nv -= loss;
         S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, S.boost > 0 ? 38 : pow > .5 ? 28 : 36)));
-        const RP = T.pipe && T.pipe.onRamp(S.pos.x, S.pos.z); S.ramp = !!RP;
-        if (RP && S.vel.z < 0) { const cap = 28 - 9.5 * ss(.42, 1, RP.k), v3 = S.vel.length(); if (v3 > cap) S.vel.multiplyScalar(1 - Math.min(.5, (v3 - cap) / v3 * 3.4 * dt)); let d = RP.h + (S.switch ? Math.PI : 0) - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); S.h += d * Math.min(1, dt * (input.steer ? .8 : 2.4)); const o = Math.abs(RP.t) - 3.4; if (o > 0) { const sd = Math.sign(RP.t); if (S.vel.x * sd > 0) S.vel.x *= Math.max(0, 1 - dt * 5 * o); S.vel.x -= sd * o * 9 * dt; } }   // soft snow in the drop-in: she arrives in the pipe at a speed that works, and in the middle
       }
       // push: strap out, kick along like on a skateboard, let go and she straps back in
       if (input.push && !S.pm && speed < PUSH.start && !input.brake && S.mode === 'ride' && !S.onRoof) { S.pm = 'un'; S.pt = 0; S.pu = 0; S.pk = S.switch && speed > 3; }
@@ -376,6 +376,25 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
       S.events.push({ rail: R.time, kind: r.kind, name: r.name, side: R.side, spin: R.spin, clean: !stall });
     }
   }
+  // ---------------- the drop-in ----------------
+  // Down the gorge wall and out along the floor, on a straight line. Left / right only moves the rider sideways on it: no swinging between the edges, no speed lost.
+  // Coming back from the pipe it is ridden the other way: up the wall until the speed is gone, and down again.
+  function rampStep(dt, T, input) {
+    const Q = T.pipe, d = .6, z = S.pos.z, hy = (zz, t) => T.heightAt(Q.lane(zz) + t, zz); let t = S.pos.x - Q.lane(z);
+    const sl = (hy(z - d, t) - hy(z + d, t)) / (2 * d), lx = (Q.lane(z - d) - Q.lane(z + d)) / (2 * d), len = Math.hypot(1, sl, lx);   // per metre north: height gained, metres east
+    let w = S.rampW; if (!S.rampOn2) { w = (-S.vel.z + S.vel.x * lx + S.vel.y * sl) / len; w = Math.sign(w || 1) * Math.max(Math.abs(w), S.vel.length() * .92); S.rampV = 0; }   // coming in at an angle costs almost nothing S.onPiste = true; S.pow = 0; S.pm = null;
+    S.brake += ((input.brake ? 1 : 0) - S.brake) * Math.min(1, dt * 6);
+    w += -G * sl / len * dt; const k = clamp((Q.gate.z - z) / 62, 0, 1), cap = 28 - 9.5 * ss(.42, 1, k); if (w > cap) w -= Math.min(.5 * w, (w - cap) * 3.4 * dt);
+    if (w < 7 && w > -1) w += (input.push || input.tuck ? 3 : .6) * dt;
+    w -= Math.sign(w) * Math.min(Math.abs(w), (.012 * G + .0008 * w * w + S.brake * 7) * dt);
+    const side = Math.sign(w), M = 3.3; let want = -input.steer * side * Math.min(5, Math.abs(w) * .45); if (Math.abs(t) > M) want = -Math.sign(t) * Math.min(6, (Math.abs(t) - M) * 4) + (want * t < 0 ? want : 0); else if (want * t > 0) want *= clamp((M - Math.abs(t)) / 1.1, 0, 1);
+    S.rampV += (want - S.rampV) * Math.min(1, dt * 7); S.rampOn2 = true; S.rampW = w; t += S.rampV * dt;
+    const z1 = z - w / len * dt; S.vel.set(lx * w / len + S.rampV, sl * w / len, -w / len); S.pos.set(Q.lane(z1) + t, 0, z1); S.pos.y = T.heightAt(S.pos.x, z1);
+    const f2 = Math.atan2(S.vel.x, S.vel.z); let a = f2 - S.h; a = Math.atan2(Math.sin(a), Math.cos(a)); S.switch = Math.abs(a) > Math.PI / 2; if (S.switch) a -= Math.sign(a) * Math.PI; S.h += a * Math.min(1, dt * 7);
+    S.edge += (clamp(input.steer * .4, -.5, .5) * (S.switch ? -1 : 1) - S.edge) * Math.min(1, dt * 7); S.skate = 0; S.crouchP = 0; S.grab = Math.max(0, S.grab - dt * 6); if (S.ftuck) S.ftuck = Math.max(0, S.ftuck - dt * 5);
+    if (input.pop) { nAt2(T, n); S.vel.addScaledVector(n, 3.6 + S.charge * 2.3); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pa = null; S.pos.y += .05; input.pop = false; S.charge = 0; S.events.push('pop'); }
+  }
+  const nAt2 = (T, o) => T.normalAt(S.pos.x, S.pos.z, o);
   // ---------------- half pipe ----------------
   // Speed is split into along the pipe (vs) and across it, up and down the walls (vc). Gravity swaps vc for height and back.
   // Pumping: get low on the way down (hold push or jump), stand up on the way up. Each good pump adds speed, so every wall goes higher.
@@ -385,10 +404,11 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
   function pipeStep(dt, T, input, P0) {
     const Q = T.pipe; let P = frame3(T, S.pos.x, S.pos.z, n), s0 = P.s, t0 = P.t; S.onPiste = true; S.pow = 0;
     let vs = S.vel.dot(eS), vc = S.vel.dot(eC);
-    const gs = -G * eS.y, gc = -G * eC.y; vs += gs * dt; vc += gc * dt;
+    const gs = -G * eS.y * .25, gc = -G * eC.y; vs += gs * dt; vc += gc * dt;
     const hgt = Q.wall(t0) * Q.on(s0), up = vc * t0 > 0, a = Math.abs(t0), hold = !!(input.push || input.tuck || S.charge > .02), E = .5 * vc * vc + G * hgt, EL = G * Q.H;
     // steering bends the line; let go and she follows it
-    if (input.steer && !input.brake) { const an = input.steer * 1.25 * dt * (S.vel.lengthSq() > 9 ? 1 : .5), c = Math.cos(an), q = Math.sin(an), v = Math.hypot(vs, vc), dir = Math.sign(vs || 1), keep = Math.min(Math.abs(vs), .55 * Math.sqrt(v * v + 2 * G * hgt), 8.5, v * .97); let v1 = vs * c + vc * q, v2 = vc * c - vs * q; if (v > 3 && v1 * dir < keep) { v1 = dir * keep; v2 = Math.sign(v2 || vc || t0 || 1) * Math.sqrt(Math.max(0, v * v - v1 * v1)); } vs = v1; vc = v2; }   // she always keeps running down the pipe, however hard she turns up the wall
+    // hold the turn and she comes all the way round, back up the pipe toward the drop-in. Turning alone costs no speed.
+    if (input.steer && !input.brake) { const v = Math.hypot(vs, vc), an = input.steer * (v > 3 ? 1.75 : 1) * dt, c = Math.cos(an), q = Math.sin(an), v1 = vs * c + vc * q; vc = vc * c - vs * q; vs = v1; }
     // pump
     S.pl = S.pl || 0; let add = 0;
     if (hold && (!up || a < Q.flat + 1.2)) S.pl = Math.min(1, S.pl + dt * 2.4);
@@ -398,7 +418,6 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     // Straight stays straight: only the player's own steering turns the line. While steering up a wall, some of the speed along the pipe goes up it too, so a hard turn at full speed still gives a big air.
     const climb = -(input.steer || 0) * Math.sign(vs || 1) * Math.sign(vc || t0 || 1), lim = 8.5;
     if (climb > .15 && !input.brake && Math.abs(vs) > lim && Math.abs(vc) > 1 && E < EL + G * .75 * 5.5) { const v1 = Math.sign(vs) * (Math.abs(vs) - (Math.abs(vs) - lim) * Math.min(1, 1.6 * Math.min(1, climb) * dt)); add += .5 * (vs * vs - v1 * v1); vs = v1; }
-    if (hold && Math.abs(vs) < 3.2 && Math.abs(vc) > 3) vs += Math.sign(vs || 1) * 1.2 * dt;
     const cap = EL + G * .75 * 9.5, e1 = Math.min(Math.max(cap, E - 12 * dt), E + add), v2 = Math.max(0, vc * vc + 2 * (e1 - E)); vc = Math.sign(vc || (t0 >= 0 ? 1 : -1)) * Math.sqrt(v2);
     // very little friction on polished snow; braking still brakes
     S.brake += ((input.brake ? 1 : 0) - S.brake) * Math.min(1, dt * 6); const v = Math.hypot(vs, vc) || 1e-6, nv = Math.max(0, v - (.007 * G + .0005 * v * v + S.brake * 9) * dt); vs *= nv / v; vc *= nv / v;
@@ -414,6 +433,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     if (input.pop) { input.pop = false; S.charge = 0; if (a < Q.flat + .6) { S.vel.addScaledVector(n, 3.6); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pa = null; S.pos.y += .05; S.events.push('pop'); return; } }
     P = Q.at(S.pos.x, S.pos.z, {}); const sd = Math.sign(t0);
     if (Math.abs(P.t) >= Q.W - .02 && up && P.s > 7 && P.s < Q.L - 8) {   // over the lip: straight up, and back down onto the same wall
+      if (Math.abs(vs) > 3) vs = Math.sign(vs) * (3 + (Math.abs(vs) - 3) * .45);   // mostly straight up: the air should not carry her out of the pipe
       const pop = S.popT == null ? 0 : S.popT < .16 ? 1.7 : S.popT < .4 ? 1 : .4, g = G * .75, vy = Math.max(1.2, Math.min(Math.sqrt(2 * g * 9.5), Math.abs(vc) * .99 + pop)), lip = T.heightAt(...Q.point(P.s, sd * (Q.W - .03))), dn = 1.7, fall = Q.floor(P.s) - Q.floor(clamp(P.s + vs * vy / g * 2, 7, Q.L - 8)), T1 = (vy + Math.sqrt(vy * vy + 2 * g * Math.max(.2, dn + fall))) / g; S.popT = null; if (pop) S.events.push(pop > 1.5 ? 'popPerfect' : 'popLip');
       const [x0, z0] = Q.point(P.s, sd * (Q.W - .05)); S.pos.set(x0, lip + .03, z0);
       const s1 = clamp(P.s + vs * T1, 7.5, Q.L - 8.5), [x1, z1] = Q.point(s1, sd * Q.tAt(Q.H - dn)), R1 = Q.at(x1, z1, {}), v1 = (s1 - P.s) / T1;

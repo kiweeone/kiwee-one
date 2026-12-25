@@ -1,7 +1,7 @@
 // Who's riding: names, words and trick names for each rider.
 export const RIDERS = {
-  maya: { name: 'Maya', in: 'Strap in', off: 'step off the board', loot: '🧸 gummy bears', slide: 'Boardslide', fifty: '50-50', grabs: { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' } },
-  viktor: { name: 'Viktor', in: 'Click in', off: 'step out of the skis', loot: '🍄 mushrooms', slide: 'Rail slide', fifty: 'Straight slide', grabs: { indy: 'Safety', nose: 'Nose grab', tail: 'Tail grab', method: 'Mute' } },
+  maya: { name: 'Maya', up: 'Hike', in: 'Strap in', off: 'step off the board', loot: '🧸 gummy bears', slide: 'Boardslide', fifty: '50-50', grabs: { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' } },
+  viktor: { name: 'Viktor', up: 'Skin up', in: 'Click in', off: 'step out of the skis', loot: '🍄 mushrooms', slide: 'Rail slide', fifty: 'Straight slide', grabs: { indy: 'Safety', nose: 'Nose grab', tail: 'Tail grab', method: 'Mute' } },
 };
 const PAD = { Indy: 'Safety', Method: 'Mute' };
 export const label = (who, t) => who === 'viktor' ? PAD[t] || t : t;
@@ -14,6 +14,7 @@ const SWAP = [
   ['<b>Boardslide</b>', '<b>Rail slide</b>'], ['drop onto it across the board', 'drop onto it with the skis across'], ['board not in line on touchdown', 'skis not in line on touchdown'],
   ['Maya swings the board across and skids. Each new press takes the other edge: heel side, then toe side.', 'Viktor throws the skis across into a hockey stop. Each new press takes the other side.'],
   ['she unstraps the back foot and kicks along like on a skateboard (up to about 18 km/h). Let go and she straps back in.', 'he pushes with both poles (up to about 18 km/h).'],
+  ['Maya hikes the ridge to the summit', 'Viktor puts skins on his skis and skins up the ridge to the summit'], ['⛰ Hike to Musala', '⛰ Skin up to Musala'],
   ['then strap in and drop', 'then click in and drop'], ['Maya finishes the flip by herself', 'Viktor finishes the flip by himself'], ['she tucks by herself', 'he tucks by himself'], ['in front of her', 'in front of him'], ['steps off the board', 'steps out of the skis'], ['step off the board', 'step out of the skis'], ['strap back in', 'click back in'], [/\bMaya\b/g, 'Viktor'],
 ];
 export function textsFor(who, html) { if (who !== 'viktor') return html; for (const [a, b] of SWAP) html = typeof a === 'string' ? html.split(a).join(b) : html.replace(a, b); return html; }

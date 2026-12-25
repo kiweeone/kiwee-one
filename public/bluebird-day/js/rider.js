@@ -85,7 +85,7 @@ export async function makeRider(base, scene, { solo = false } = {}) {
   // the pushing foot, as on a skateboard: swing forward, plant beside the front foot, sweep back, lift and come round again
   function stride(u) { const T1 = .22, T2 = .62; let z, y; if (u < T1) { const k = ss(0, T1, u); z = -.12 + .3 * k; y = .1 * (1 - k * k); } else if (u < T2) { const k = (u - T1) / (T2 - T1); z = .18 - .74 * k; y = 0; } else { const k = ss(T2, 1, u); z = -.56 + .44 * k; y = Math.sin((u - T2) / (1 - T2) * Math.PI) * .17 + .1 * k; } return { z, y, on: u >= T1 && u < T2, k: u < T1 ? 0 : u < T2 ? (u - T1) / (T2 - T1) : 1 - ss(T2, 1, u) }; }
 
-  function pose(dt, input) { if (who === 'viktor') { pack.visible = S.mode === 'walk' && root === root0; VK.pose(dt, input); if (S.mode === 'cocoa') poseCocoa(VK.model, VK.bones, VK.hands.orient); return; } poseMaya(dt, input); }
+  function pose(dt, input) { if (who === 'viktor') { pack.visible = false; VK.pose(dt, input); if (S.mode === 'cocoa') poseCocoa(VK.model, VK.bones, VK.hands.orient); return; } poseMaya(dt, input); }
   function poseMaya(dt, input) {
     for (const [bn, q0, p0] of rest) { bn.quaternion.copy(q0); bn.position.copy(p0); }
     const K = S.mode;

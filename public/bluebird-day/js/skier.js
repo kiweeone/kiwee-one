@@ -1,5 +1,6 @@
 // Viktor: the second rider, on skis. Same physics as the snowboard, his own body, skis, poles and way of moving.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V3, Q, clamp, ss, wpos, ik2, rotW, setW, makeHands } from './rig.js';
 
 const UP = new V3(0, 1, 0), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -25,14 +26,21 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
   const lay = (src, cx) => { const g = src.geometry.clone().applyMatrix4(src.matrixWorld), P = g.attributes.position, N = g.attributes.normal;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i) - cx, y = P.getY(i), z = P.getZ(i); P.setXYZ(i, -x * .92, (z + .008) * LEN, y * LEN); if (N) { const a = N.getX(i), b = N.getY(i), c = N.getZ(i); N.setXYZ(i, -a, c, b); } }
     if (g.attributes.tangent) g.deleteAttribute('tangent'); g.computeBoundingSphere(); return new THREE.Mesh(g, src.material); };
-  const dark = new THREE.MeshStandardMaterial({ color: '#23262b', roughness: .5 }), lime = new THREE.MeshStandardMaterial({ color: '#c8f169', roughness: .5 }), steel = new THREE.MeshStandardMaterial({ color: '#a9b0b8', roughness: .35, metalness: .6 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#23262b', roughness: .5 }), lime = new THREE.MeshStandardMaterial({ color: '#c8f169', roughness: .5 }), skin = new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: .95 }), steel = new THREE.MeshStandardMaterial({ color: '#a9b0b8', roughness: .35, metalness: .6 });
   const box = (g, w, h, l, x, y, z, mt) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mt); o.position.set(x, y, z); g.add(o); return o; };
-  const ski = {}, SK = {};
+  const ski = {}, SK = {}, skins = {};
   for (const [s, n, cx, sx] of [['Right', 'L', .085, -1], ['Left', 'R', -.085, 1]]) { const g = new THREE.Group(), k = lay(by(skis.scene, n), cx); g.add(k);
     box(g, .075, .022, .09, 0, .022, .1, dark); box(g, .075, .022, .1, 0, .022, -.13, dark);                                            // base plates
     box(g, .07, .045, .05, 0, .052, .168, dark); box(g, .05, .012, .035, 0, .08, .168, lime);                                          // toe piece
     box(g, .06, .085, .055, 0, .075, -.142, dark); box(g, .044, .02, .06, 0, .118, -.15, lime); box(g, .088, .008, .012, 0, .034, -.07, steel);   // heel piece and brake
+    const sk = new THREE.Group(); box(sk, .094, .007, 1.3, 0, -.001, 0, skin); box(sk, .03, .02, .05, 0, .012, .86, skin); box(sk, .03, .02, .04, 0, .012, -.86, skin); sk.visible = false; g.add(sk); skins[s] = sk;   // climbing skins, on for the way up
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); V.add(g); ski[s] = g; SK[s] = sx; }
+
+  // ---- a small touring backpack for the way up ----
+  const bag = new THREE.Group(), cloth = new THREE.MeshStandardMaterial({ color: '#2f4a46', roughness: .85 }), rb = (w, h, d, r, x, y, z, mt) => { const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, r), mt); o.position.set(x, y, z); o.castShadow = true; bag.add(o); return o; };
+  rb(.27, .43, .15, .06, 0, 1.2, -.235, cloth); rb(.2, .2, .07, .03, 0, 1.12, -.325, dark); rb(.25, .09, .16, .04, 0, 1.4, -.23, dark); rb(.012, .3, .012, .004, -.07, 1.22, -.313, lime); rb(.012, .3, .012, .004, .07, 1.22, -.313, lime);
+  for (const x of [-.115, .115]) { const c = new THREE.CatmullRomCurve3([[x, 1.36, -.17], [x * 1.05, 1.45, -.09], [x * 1.05, 1.44, .02], [x * 1.08, 1.33, .115], [x * 1.25, 1.18, .12], [x * 1.55, 1.06, .02], [x * 1.1, 1.03, -.17]].map(p => new V3(...p))), t = new THREE.Mesh(new THREE.TubeGeometry(c, 28, .014, 6), dark); t.castShadow = true; bag.add(t); }
+  bag.visible = false; V.add(bag); V.updateMatrixWorld(true); B.Spine01.attach(bag);
 
   // ---- poles: 1.2 m, held in the fists ----
   const PL = 1.2, pole = {}, still = {};
@@ -52,7 +60,7 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
   function pose(dt, input) {
     for (const [b, q0, p0] of rest) { b.quaternion.copy(q0); b.position.copy(p0); }
     const K = S.mode === 'stand' && S.belt ? 'belt' : S.mode, ride = K === 'ride', side = K === 'ride' || K === 'drag' || K === 'belt' ? 0 : Math.PI / 2;
-    V.rotation.y = side; m.position.set(0, 0, 0);
+    bag.visible = K === 'walk'; V.rotation.y = side; m.position.set(0, 0, 0); if (S.mode === 'walk') ctx.root.updateMatrixWorld(true);
     S.waveT = (S.waveT || 0) + dt; if (ride) dynamics(dt, input);
     const wph = S.walkPh || 0, pf = ride ? D.foot : 0, P0 = stride(S.pu || 0), g = ride ? S.grab : 0, gt = S.grabType, ft = S.ftuck || 0, tk = ride ? S.tuck : 0, onSki = K !== 'walk' && !(K === 'stand') && K !== 'cocoa';
     const e = ride ? D.hp : 0, et = ride ? D.to : 0, br = ride ? S.brake : 0, f = ride ? D.f : 0, fl = ride ? D.fl : 0, wipe = ride && S.wipe > 0;
@@ -62,7 +70,7 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     if (ride && !S.air && !pf && sp > 5) { const s1 = Math.abs(D.st) > .35 ? Math.sign(D.st) : 0; if (s1 && s1 !== st0) { st0 = s1; plant = 1; pSide = s1; } } plant = Math.max(0, plant - dt * 2.6); const pk = Math.sin(Math.PI * plant) * (1 - tk) * (S.air || g > .05 ? 0 : 1);   // a pole plant starts every turn
 
     // hips
-    let cr = K === 'walk' ? .035 + .018 * Math.abs(Math.cos(wph)) : K === 'sit' ? .45 : K === 'wave' || K === 'stand' || K === 'cocoa' ? .02 : K === 'drag' ? .07 : K === 'belt' ? .05
+    let cr = K === 'walk' ? .07 + .02 * Math.abs(Math.cos(wph)) : K === 'sit' ? .45 : K === 'wave' || K === 'stand' || K === 'cocoa' ? .02 : K === 'drag' ? .07 : K === 'belt' ? .05
       : D.c * 1.05 + S.charge * .15 + (S.inPipe && !S.air ? (S.pl || 0) * .16 : 0) + tk * .17 + ft * .1 + br * .05 + g * .04 + pf * (P0.on ? Math.sin(P0.k * Math.PI) * .09 : .02);
     if (wipe) cr = .12;
     B.Hips.position.y = hipY - cr / ws;
@@ -70,8 +78,10 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     B.Hips.position.x += (e * .13 + (br > .05 ? S.edge * .16 * br : 0)) / ws; if (ride) B.Hips.position.y += D.ch / ws;
     // skis
     const lean = ride && !wipe ? clamp(-ctx.tilt.rotation.z, -.95, .95) : 0, lf = ft * .3 + (g > .05 ? g * .26 : 0) + fl * .02;
-    for (const s of ['Left', 'Right']) { const k = ski[s], sx = SK[s]; k.visible = gear; k.rotation.set(0, 0, 0);
-      if (K === 'walk') { k.visible = gear; k.rotation.set(-Math.PI / 2, 0, 0); k.rotation.set(-Math.PI / 2 + .06, 0, 0); k.position.set(sx * .075, 1.12, -.36); k.rotateZ(Math.PI); k.rotateY(sx * -.05); continue; }   // on the backpack, tips up, bases together
+    for (const s of ['Left', 'Right']) { const k = ski[s], sx = SK[s]; k.visible = gear; k.rotation.set(0, 0, 0); skins[s].visible = K === 'walk';
+      if (K === 'walk') {   // skinning: the skis never leave the snow, one glides ahead while he stands on the other
+        const z = Math.sin(wph + (sx > 0 ? Math.PI : 0)) * .4 + .06, w = V.localToWorld(new V3(sx * .125, 0, z)), fw = new V3(0, 0, 1).transformDirection(V.matrixWorld), G = S.gnd || (() => ctx.root.position.y), h0 = G(w.x - fw.x * .7, w.z - fw.z * .7), h1 = G(w.x + fw.x * .7, w.z + fw.z * .7);
+        k.position.set(sx * .125, (h0 + h1) / 2 - ctx.root.position.y + .012, z); k.rotation.x = -Math.atan2(h1 - h0, 1.4); continue; }
       if (K === 'sit') { k.position.set(sx * .13, 0, .47); k.rotation.x = -.05 + Math.sin(S.waveT * 1.3 + sx) * .025; continue; }
       const xx = sx * (STANCE + Math.abs(lean) * .02 + br * .02 + (S.rail && S.rail.side ? .1 : 0) + pf * .01), inside = sx * Math.sign(lean) > 0 ? 1 : 0;
       let y = -xx * Math.tan(-lean) * (S.air ? 0 : 1) + lf, z = (inside ? 1 : -1) * Math.min(.09, Math.abs(lean) * .12) - ft * .05; k.rotation.set(-fl * .1 * (1 - ft), 0, 0);   // both edges on the snow, the inside ski a little ahead
@@ -92,7 +102,9 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
 
     // legs
     for (const s of ['Left', 'Right']) { const sx = SK[s], k = ski[s], hip = wpos(B[s + 'UpLeg']); let tgt, want;
-      if (K === 'walk' || K === 'stand' || K === 'cocoa') { const ph = wph + (sx > 0 ? Math.PI : 0), w = K === 'walk'; tgt = ctx.root.position.clone().addScaledVector(X, sx * .12).addScaledVector(Z, w ? Math.sin(ph) * .32 : sx * .03 - .03); tgt.y = (w && S.gnd ? S.gnd(tgt.x, tgt.z) : ctx.root.position.y) + ankleH + (w ? Math.max(0, Math.cos(ph)) * .14 : 0);
+      if (K === 'walk') { const a = Math.max(0, -Math.sin(wph + (sx > 0 ? Math.PI : 0))) * .62;      // free heel: the boot turns on its toe as the leg goes back
+        tgt = k.localToWorld(new V3(0, ankleH, -.2).applyAxisAngle(new V3(1, 0, 0), a).add(new V3(0, TOP, .145))); want = k.getWorldQuaternion(new Q()).multiply(new Q().setFromAxisAngle(new V3(1, 0, 0), a)).multiply(footRel[s]); }
+      else if (K === 'stand' || K === 'cocoa') { const ph = wph + (sx > 0 ? Math.PI : 0), w = K === 'walk'; tgt = ctx.root.position.clone().addScaledVector(X, sx * .12).addScaledVector(Z, w ? Math.sin(ph) * .32 : sx * .03 - .03); tgt.y = (w && S.gnd ? S.gnd(tgt.x, tgt.z) : ctx.root.position.y) + ankleH + (w ? Math.max(0, Math.cos(ph)) * .14 : 0);
         want = q.clone().multiply(new Q().setFromAxisAngle(UP, w ? 0 : sx * .22)).multiply(footRel[s]); if (w) want.premultiply(new Q().setFromAxisAngle(X, Math.max(0, -Math.sin(ph)) * .45)); }
       else { tgt = k.localToWorld(new V3(0, TOP + ankleH, -.055)); want = k.getWorldQuaternion(new Q()).multiply(footRel[s]); }
       ik2(B[s + 'UpLeg'], B[s + 'Leg'], B[s + 'Foot'], tgt, hip.clone().addScaledVector(Z, 1).addScaledVector(X, sx * .1 + (ride ? e * .25 : 0)).addScaledVector(Y, K === 'sit' ? .5 : -.1)); setW(B[s + 'Foot'], want); }
@@ -112,7 +124,7 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     } else if (K === 'stand') {
       const b = Math.sin(S.waveT * 1.1) * .02; for (const s of ['Left', 'Right']) { const sx = SK[s]; show[s] = false; arm(s, off(sh[s], sx * .13, -.55, .07 + b * sx), off(sh[s], sx * .2, -.6, -.5)); }
     } else if (K === 'walk') {           // hiking with the poles: opposite arm and leg
-      for (const s of ['Left', 'Right']) { const sx = SK[s], sw = Math.sin(wph + (sx > 0 ? 0 : Math.PI)); grip(s); arm(s, off(sh[s], sx * .13, -.36 + Math.max(0, sw) * .08, .2 + sw * .2), off(sh[s], sx * .4, -.6, -.5)); hold(s, off(new V3(), sx * .05, -1, -.3 - sw * .18), Z); }
+      for (const s of ['Left', 'Right']) { const sx = SK[s], sw = Math.sin(wph + (sx > 0 ? 0 : Math.PI)); grip(s); arm(s, off(sh[s], sx * .16, -.36 + Math.max(0, sw) * .1, .2 + sw * .24), off(sh[s], sx * .4, -.6, -.5)); hold(s, off(new V3(), sx * .05, -1, -.3 - sw * .18), Z); }
     } else if (K === 'sit') {            // hands on the thighs or on the safety bar, poles hanging down between the skis
       const rw = S.railC ? S.railW || 0 : 0; for (const s of ['Left', 'Right']) { const sx = SK[s], t = wpos(B[s + 'UpLeg']).lerp(wpos(B[s + 'Leg']), .75).addScaledVector(Y, .13); if (rw > 0) t.lerp(S.railC.clone().addScaledVector(X, sx * .27).addScaledVector(Y, .05), rw); grip(s); arm(s, t, off(sh[s], sx * .35, -.5, -.4)); hold(s, off(new V3(), sx * -.05, -.8, .6), off(new V3(), 0, -.5, .8)); }
     } else if (K === 'drag' && S.barP) { // left hand on the J-bar, right one with the pole
@@ -141,6 +153,6 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     rotW(B.neck, Y, S.look2 * .45); rotW(B.Head, Y, S.look2 * .5); if (ride) { rotW(B.neck, X, -fold * .32); rotW(B.Head, X, -fold * .34 + ft * .4); rotW(B.Head, Z, -et * .12 - lean * -.25); } else if (K === 'walk') rotW(B.Head, X, -fold * .6);
   }
   // the skis and poles stuck in the snow beside him while he looks around
-  function planted() { const g = new THREE.Group(); for (const s of ['Left', 'Right']) { const k = ski[s].clone(true); k.visible = true; k.position.set(SK[s] * .09, .72, 0); k.rotation.set(-Math.PI / 2 + .1, 0, 0); k.rotateZ(Math.PI); k.rotateY(SK[s] * -.04); g.add(k); const p = still[s].clone(); p.visible = true; p.position.set(SK[s] * .3, PL - .2, .05); p.rotation.set(.04, 0, SK[s] * -.06); g.add(p); } return g; }
+  function planted() { const g = new THREE.Group(); for (const s of ['Left', 'Right']) { skins[s].visible = false; const k = ski[s].clone(true); k.visible = true; k.position.set(SK[s] * .09, .72, 0); k.rotation.set(-Math.PI / 2 + .1, 0, 0); k.rotateZ(Math.PI); k.rotateY(SK[s] * -.04); g.add(k); const p = still[s].clone(); p.visible = true; p.position.set(SK[s] * .3, PL - .2, .05); p.rotation.set(.04, 0, SK[s] * -.06); g.add(p); } return g; }
   return { group: V, model: m, bones: B, hands: H, pose, planted, skis: ski, setGear: v => { gear = v; for (const s in ski) ski[s].visible = v; }, get gear() { return gear; } };
 }

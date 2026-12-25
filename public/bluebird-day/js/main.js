@@ -1,4 +1,4 @@
-import { makeLights, makeScarf, makeStreaks } from './extrasnow.js';
+import { makeLights, makeStreaks } from './extrasnow.js';
 import { scaleWorld } from './scale.js';
 import { makeTracks, makePowder } from './snow.js';
 import { installHaze, makeLook } from './look.js';
@@ -114,7 +114,7 @@ const pTex = (() => { const c = document.createElement('canvas'); c.width = c.he
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .13, map: pTex, transparent: true, depthWrite: false, opacity: .9 })); pts.frustumCulled = false; scene.add(pts);
 let pi = 0;
 // powder: bigger, slower clouds that hang in the air (the Musala freeride)
-const powder = makePowder(scene, MOBILE ? 420 : 900, sun, hemi, sunDir), tracks = makeTracks(T, scene, world, MOBILE); const lights = makeLights(T, world, scene), scarf = makeScarf(scene), streaks = makeStreaks(scene, MOBILE ? 50 : 90);
+const powder = makePowder(scene, MOBILE ? 420 : 900, sun, hemi, sunDir), tracks = makeTracks(T, scene, world, MOBILE); const lights = makeLights(T, world, scene), streaks = makeStreaks(scene, MOBILE ? 50 : 90);
 const puff = (p, v, n, spread, life, size) => powder.puff(p, v, MOBILE ? Math.ceil(n * .6) : n, spread, life, size), updPuff = dt => powder.update(dt, R.domElement.height);
 const patrol = makePatrol(T, world, scene, (p, v, n, s) => emit(p, v, n, s));
 const secrets = makeSecrets({ T, world, park, HBD: !!window.HBD,
@@ -191,7 +191,7 @@ function readInput(dt) {
 }
 
 // ---------- game state ----------
-let lookMode = '', camRoll = 0, calmT = 0, neckBone = null; const nkP = new THREE.Vector3(), bdP = new THREE.Vector3();
+let lookMode = '', camRoll = 0, calmT = 0;
 let gorgeT = 0, pipeSeen = false, palaceSeen = false, splashed = false, nearLift = null, lr = null, paused = false, muted = false, trickPts = 0, bestTrick = '', mode = 'title', t0 = 0, runT = 0, best = +localStorage.getItem('bbd-best') || 0, flakes = 0, topSpeed = 0, bigAir = 0, wipes = 0, started = false, lastRun = -1, offT = 0, route = 'yastrebets';
 let headBone = null, hikeShown = false, roofT = 0, wasAir = false, wallHit = false, bestCombo = null; const combo = { n: 0, pts: 0, gT: 0 };
 function comboAdd(p) { combo.n++; combo.pts += p; combo.gT = 0; const el = $('combo'); if (combo.n >= 2) { el.innerHTML = `COMBO ×${combo.n}<small>${Math.round(combo.pts)} pts</small>`; el.classList.add('on'); } }
@@ -493,7 +493,7 @@ function updateLift(dt) {
     const e = l.U.c[l.U.c.length - 1].clone().addScaledVector(F, 10); let best = null, bd = 1e9;
     for (const r of runs) if (!r.minor) for (let i = 0; i < r.pts.length - 6; i++) { const p = r.pts[i], dd = (p[0] - e.x) ** 2 + (p[2] - e.z) ** 2; if (dd < bd) { bd = dd; best = [r, i]; } }
     const [r, i] = best, a = r.pts[i], b = r.pts[i + 3]; rider.setStart(T, new THREE.Vector3(a[0], 0, a[2]), Math.atan2(b[0] - a[0], b[2] - a[2])); camSnap = true; lastRun = -1;
-    setMode('ride'); if (l.key === 'markudjik_3' && world.musala) toast(`Top of Markudjik 3 · ${MOBILE ? 'tap ⛰' : 'press M'} to hike up Musala`, 3200); else toast(`Top of ${l.name} → ${r.name || 'piste'}`, 1700);
+    setMode('ride'); if (l.key === 'markudjik_3' && world.musala) toast(`Top of Markudjik 3 · ${MOBILE ? 'tap ⛰' : 'press M'} to ${me().up.toLowerCase()}${rider.who === 'viktor' ? ' to' : ' up'} Musala`, 3200); else toast(`Top of ${l.name} → ${r.name || 'piste'}`, 1700);
   }
 }
 // title: Maya waves hello at the gondola top, Musala on the horizon behind her
@@ -599,11 +599,11 @@ function updateHike(dt) {
   hike.t += dt; if (hike.t >= HT) { arriveSummit(); return; }
   let t = hike.t, bi = 0; while (bi < BEATS.length - 1 && t >= BEATS[bi].T) { t -= BEATS[bi].T; bi++; }
   const B = BEATS[bi], u = t / B.T;
-  if (bi !== hike.bi) { hike.bi = bi; $('hkCap').textContent = B.cap; $('hkSub').textContent = rider.who === 'viktor' ? B.sub.replace('board strapped', 'skis strapped') : B.sub; }
+  if (bi !== hike.bi) { hike.bi = bi; $('hkCap').textContent = B.cap; $('hkSub').textContent = rider.who === 'viktor' ? B.sub.replace('board strapped to the pack', 'skins on, heels free') : B.sub; }
   $('hkBar').style.width = (hike.t / HT * 100).toFixed(1) + '%';
   $('fade').style.opacity = String(Math.max(0, 1 - t / (bi ? .45 : .6), (t - B.T + .45) / .45));
   const d0 = B.at === 'shelter' ? HK.dShelter - B.len * .6 : B.f >= 1 ? HK.L - B.len : Math.min(B.f * HK.L, HK.L - B.len - 30); hikeAt(d0 + B.len * THREE.MathUtils.smoothstep(u, -.15, 1.05));
-  const S = rider.S; S.pos.copy(hP); S.h = Math.atan2(hF.x, hF.z) - Math.PI / 2; S.walkPh = (S.walkPh || 0) + dt * Math.PI * 2 * 1.75;
+  const S = rider.S; S.pos.copy(hP); S.h = Math.atan2(hF.x, hF.z) - Math.PI / 2; S.walkPh = (S.walkPh || 0) + dt * Math.PI * 2 * (rider.who === 'viktor' ? 1.15 : 1.75);
   S.lean = clamp((T.heightAt(hP.x + hF.x * 4, hP.z + hF.z * 4) - hP.y) / 4 * .6 + .08, 0, .32);
   rider.root.position.copy(hP); rider.root.quaternion.setFromAxisAngle(UP, S.h); rider.tilt.rotation.set(0, 0, 0); rider.tilt.position.set(0, 0, 0); rider.pose(dt, input);
   const P = hP, cp = new THREE.Vector3(), lk = new THREE.Vector3();
@@ -737,7 +737,7 @@ function frame() {
     { const n = loot.update(dt, S, S.wipe <= 0); if (n) { trickPts += n * 5; lootN += n; for (let q = 0; q < Math.min(3, n); q++) setTimeout(() => blip(880 + 110 * ((lootN + q) % 5), .07, 'triangle', .1), q * 55); toast(`${me().loot} +${lootN} back in the pocket`, 1300); clearTimeout(lootH); lootH = setTimeout(() => lootN = 0, 3000); } }
     // Musala: the hike button at the top of Markudjik 3, landmarks on the way down
     const nearM3 = !!HK && !S.air && sp < 7 && !view.on && Math.hypot(S.pos.x - M3TOP[0], S.pos.z - M3TOP[2]) < 45;
-    if (nearM3 !== hikeShown) { hikeShown = nearM3; const b = $('hikeBtn'); b.style.display = nearM3 ? 'block' : 'none'; b.innerHTML = `⛰ Hike to Musala<small>${MOBILE ? 'tap' : 'press M'} · to the summit, 2,925 m</small>`; }
+    if (nearM3 !== hikeShown) { hikeShown = nearM3; const b = $('hikeBtn'); b.style.display = nearM3 ? 'block' : 'none'; b.innerHTML = `⛰ ${me().up} to Musala<small>${MOBILE ? 'tap' : 'press M'} · to the summit, 2,925 m</small>`; }
     if (mus && S.pos.z > 2600) { for (const L of mus.lakes) if (L.name && !seenMu.has(L.name) && Math.hypot(S.pos.x - L.c[0], S.pos.z - L.c[1]) < 80) { seenMu.add(L.name); toast(`🧊 ${L.name}${L.ele ? ' · ' + L.ele.toLocaleString('en-US') + ' m' : ''}`, 2200); }
       const h = world.musala.hut; if (!seenMu.has('hut') && Math.hypot(S.pos.x - h.x, S.pos.z - h.z) < 80) { seenMu.add('hut'); toast('🏠 Musala Hut · 2,389 m', 2200); } }
     // flakes
@@ -835,8 +835,7 @@ function frame() {
     if (k >= 1) { G.lock = null; G.hideD = null; $('fade').style.opacity = '0'; cabin.visible = false; rider.root.visible = true; $('gtxt').classList.remove('on'); if (gFromMid) { const s = startPos('yastrebets'); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride'; rider.setGear(true); camSnap = true; lastRun = -1; } else resetRun(route); setMode('ride'); toast('Top of Yastrebets · 2,369 m', 1800); }
   }
   if (camSnap || mode !== lookMode) { look.snap(); lookMode = mode; } look.update(dt, cam, sun.target.position.y); lights.update(look.y);
-  { const S = rider.S, ride = mode === 'ride' && !carpetRide; streaks.update(cam.position, S.vel, ride && !view.on); neckBone = rider.bones.neck;
-    const show = rider.root.visible && rider.who === 'maya' && mode !== 'cocoa'; if (show) { rider.root.updateMatrixWorld(true); neckBone.getWorldPosition(nkP); bdP.copy(nkP).setY(nkP.y - .35); nkP.y += .03; const hy = rider.root.matrixWorld.elements; nkP.x += hy[8] * -.1 + hy[0] * .02; nkP.z += hy[10] * -.1 + hy[2] * .02; } scarf.update(dt, nkP, S.vel, bdP, show);
+  { const S = rider.S, ride = mode === 'ride' && !carpetRide; streaks.update(cam.position, S.vel, ride && !view.on); 
     calmT = ride && !S.air && !combo.n && Math.hypot(S.vel.x, S.vel.z) > 5 && !paused ? calmT + dt : 0; document.body.classList.toggle('calm', calmT > 3.5); } T.update(cam); tracks.ambient(cam.position); pin && pin.update(T0, cam.position); for (const p of pins) p.update(T0, mode === 'ride' ? cam.position : { x: 1e6, z: 1e6 });
   if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos, { cam, vel: rider.S.vel, air: rider.S.air, ride: mode === 'ride' && rider.S.wipe <= 0, hit: bumped }); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400, rider.S.pos); moreCrowd.update(dt, T0, true, rider.S.pos); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt); updPuff(dt);

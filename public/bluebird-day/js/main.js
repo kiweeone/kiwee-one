@@ -407,7 +407,7 @@ function finishRun(skip = false) {
   trees.update(x, z, true);   // the forest streams in around the rider; after a jump to the café, load it here at once
   rider.root.position.set(x, T.heightAt(x, z), z); rider.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-COC.face.z, COC.face.x)); rider.tilt.rotation.set(0, 0, 0); rider.tilt.position.set(0, 0, 0);
   $('cstats').innerHTML = `<div><b>${fmt(runT)}</b><span>time</span></div><div><b>${Math.round(topSpeed * 3.6)}</b><span>top km/h</span></div><div><b>${flakes}</b><span>flakes</span></div><div><b>${bigAir.toFixed(1)}s</b><span>big air</span></div><div><b>${Math.round(trickPts)}</b><span>trick pts</span></div>` + `<div class="best">Best time today: ${best ? fmt(best) : "–"}${bestTrick ? ' · best trick: ' + bestTrick.s : ''}${bestCombo ? ` · best combo ×${bestCombo.n} (${bestCombo.p.toLocaleString('en-US')})` : ''}</div>`;
-  $('lb').innerHTML = ''; $('secrets').innerHTML = secrets.html();
+  $('lb').innerHTML = ''; $('secrets').innerHTML = secrets.html(); FOLD.forEach(k => foldSet(k, roomy()));
   if (!skip && started && nameOk()) { const score = Math.round(trickPts) + flakes * 25, me = nmIn.value;
     $('lb').innerHTML = `<div class="h">Top 10 · everyone <span>your score ${score.toLocaleString('en-US')}</span></div><div class="wait">Posting your run…</div>`;
     rpc('bbd_submit', { p_name: me, p_route: route || 'yastrebets', p_score: score, p_time: adminRun ? 36000 : +runT.toFixed(1) }).then(r => showBoard(r, me, score)); }
@@ -418,6 +418,11 @@ function finishRun(skip = false) {
   setTimeout(() => { if (mode === 'cocoa') $('cocoa').classList.add('on'); }, 1200);
   blip(523, .3, 'triangle', .15); setTimeout(() => blip(659, .3, 'triangle', .15), 160); setTimeout(() => blip(784, .5, 'triangle', .15), 320);
 }
+// the black and the purple section fold: closed on phones, open where there is room beside the rider
+const FOLD = ['lb', 'secrets'], roomy = () => innerWidth >= 900 && innerHeight > 500;
+const foldSet = (id, on) => { $(id).classList.toggle('open', on); foldDress(id); }, foldDress = id => { const h = $(id).querySelector('.h'); if (h) { h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', $(id).classList.contains('open')); } };
+for (const id of FOLD) { const el = $(id), flip = e => { if (!e.target.closest('.h')) return; const on = !el.classList.contains('open'); if (on && !roomy()) FOLD.forEach(k => k !== id && foldSet(k, false)); foldSet(id, on); if (on) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  el.addEventListener('click', flip); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); flip(e); } }); new MutationObserver(() => foldDress(id)).observe(el, { childList: true }); }
 const RLAB = { yastrebets: 'Yastrebets', markudjik: 'Markudjik', musala: 'Musala', park: 'Park', sitnyakovo: 'Sitnyakovo' };
 function showBoard(r, me, score, why) {
   const el = $('lb'); if (why && (!r || !r.top)) { el.innerHTML = `<div class="h">Top 10 · everyone <span>${why}</span></div><div class="wait">The scoreboard is offline right now.</div>`; return; }

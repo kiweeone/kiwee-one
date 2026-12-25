@@ -789,7 +789,7 @@ function frame() {
     const side = new THREE.Vector3(-w.toM.z, 0, w.toM.x), left = wide ? 1.75 : 1.35;
     if (!HBD) {   // the two riders swap places when you pick the other one: one slides round the front, the other round the back
       pick.k = Math.min(1, pick.k + dt * 1.9); const k = THREE.MathUtils.smoothstep(pick.k, 0, 1), arc = Math.sin(k * Math.PI), spot = (a, o, f) => new THREE.Vector3(w.p.x, 0, w.p.z).addScaledVector(side, -left * a).addScaledVector(w.toM, .75 * a + o * f);
-      const A = spot(1 - k, arc, -.55), I = spot(k, arc, .7); P.set(A.x, T.heightAt(A.x, A.z), A.z); rider.poseIdle(dt, I, rider.S.h, T.heightAt(I.x, I.z) - .01); }
+      const A = spot(1 - k, arc, -.55), I = spot(k, arc, .7); P.set(A.x, T.heightAt(A.x, A.z), A.z); rider.poseIdle(dt, I, rider.S.h, T.heightAt(I.x, I.z) + .01, T.normalAt(I.x, I.z, new THREE.Vector3(), 1.2)); }
     rider.sync(dt, T); rider.pose(dt, input);
     const P0 = HBD ? P : new THREE.Vector3(w.p.x, T.heightAt(w.p.x, w.p.z), w.p.z), back = w.toM.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
     if (!window.__camHold) {

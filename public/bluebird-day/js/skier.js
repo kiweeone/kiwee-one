@@ -77,7 +77,7 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     B.Hips.position.z += (ride ? -.05 - D.c * .28 - tk * .14 - br * .06 - pf * (P0.on ? P0.k * .1 : 0) + D.la * -.04 : K === 'drag' ? -.03 : K === 'sit' ? 0 : 0) / ws;
     B.Hips.position.x += (e * .13 + (br > .05 ? S.edge * .16 * br : 0)) / ws; if (ride) B.Hips.position.y += D.ch / ws;
     // skis
-    const lean = ride && !wipe ? clamp(-ctx.tilt.rotation.z, -.95, .95) : 0, lf = ft * .3 + (g > .05 ? g * .26 : 0) + fl * .02;
+    const lean = ride && !wipe ? clamp(-ctx.tilt.rotation.z, -.95, .95) : 0, lf = Math.max(ft * .22, g > .05 ? g * .2 : 0) + fl * .02; let skiTop = 0;
     for (const s of ['Left', 'Right']) { const k = ski[s], sx = SK[s]; k.visible = gear; k.rotation.set(0, 0, 0); skins[s].visible = K === 'walk';
       if (K === 'walk') {   // skinning: the skis never leave the snow, one glides ahead while he stands on the other
         const z = Math.sin(wph + (sx > 0 ? Math.PI : 0)) * .4 + .06, w = V.localToWorld(new V3(sx * .125, 0, z)), fw = new V3(0, 0, 1).transformDirection(V.matrixWorld), G = S.gnd || (() => ctx.root.position.y), h0 = G(w.x - fw.x * .7, w.z - fw.z * .7), h1 = G(w.x + fw.x * .7, w.z + fw.z * .7);
@@ -86,13 +86,16 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
       const xx = sx * (STANCE + Math.abs(lean) * .02 + br * .02 + (S.rail && S.rail.side ? .1 : 0) + pf * .01), inside = sx * Math.sign(lean) > 0 ? 1 : 0;
       let y = -xx * Math.tan(-lean) * (S.air ? 0 : 1) + lf, z = (inside ? 1 : -1) * Math.min(.09, Math.abs(lean) * .12) - ft * .05; k.rotation.set(-fl * .1 * (1 - ft), 0, 0);   // both edges on the snow, the inside ski a little ahead
       if (S.air && ride) { k.rotation.y = sx * -.02; if (S.airT > .25) z += sx * .03 * Math.sin(S.airT * 3); }
-      if (g > .05) { if (gt === 'nose') { k.rotation.x = -g * .5; y += g * .06; z += g * .12; } else if (gt === 'tail') { k.rotation.x = g * .62; y += g * .1; z -= g * .2; } else if (gt === 'method') { k.rotation.y = -sx * g * .3; k.rotation.x = -g * .1; y += sx > 0 ? g * .05 : 0; z += g * .05; } else { k.rotation.y = g * .22; k.rotation.z = g * .2; y += g * .02; } }
+      if (g > .05) { if (gt === 'nose') { k.rotation.x = -g * .5; y += g * .06; z += g * .12; } else if (gt === 'tail') { k.rotation.x = g * .42; y += g * .04; z -= g * .14; } else if (gt === 'method') { k.rotation.y = -sx * g * .3; k.rotation.x = -g * .1; y += sx > 0 ? g * .05 : 0; z += g * .05; } else { k.rotation.y = g * .22; k.rotation.z = g * .2; y += g * .02; } }
       if (wipe) { const w = Math.min(1, S.wipe * 1.5); k.rotation.set(Math.sin(S.spin * 1.3 + sx) * .5 * w, sx * .35 * w, sx * .3 * w); y += .1 * w; }
-      k.position.set(xx, y, z); }
+      k.position.set(xx, y, z); if (!wipe) skiTop = Math.max(skiTop, y); }
+    if (ride) {   // crouch, landing, pump, grab and flip all add up: however hard they push, the hips stay a squat's height above the skis
+      const low = .5 - .07 * Math.max(g, ft), h = hipY * ws - cr + D.ch - skiTop, w = .1, d = clamp((h - low) / w, -1, 1); B.Hips.position.y = (skiTop + (d >= 1 ? h : d <= -1 ? low : low + w * (d + 1) * (d + 1) / 4)) / ws; }
     ctx.root.updateMatrixWorld(true); const { q, X, Y, Z } = axes();
 
     // spine: forward over the boots, tipped out of the turn, chest down the hill
-    const fold = K === 'walk' ? (S.lean ?? .1) : K === 'sit' ? -.05 : K === 'drag' ? .1 : K === 'belt' ? .08 : !ride ? 0 : .3 + D.c * .9 + f * .06 + tk * .62 + D.la * .2 + S.charge * .22 + ft * .75 + g * (gt === 'tail' ? .15 : .55) + pf * (P0.on ? .1 + P0.k * .55 : .12) + br * .08;
+    const bend = K === 'walk' ? (S.lean ?? .1) : K === 'sit' ? -.05 : K === 'drag' ? .1 : K === 'belt' ? .08 : !ride ? 0 : .3 + D.c * .9 + f * .06 + tk * .62 + D.la * .2 + S.charge * .22 + ft * .75 + g * (gt === 'tail' ? .15 : .55) + pf * (P0.on ? .1 + P0.k * .55 : .12) + br * .08;
+    const fold = bend > .9 ? .9 + .42 * (1 - Math.exp(-(bend - .9) / .42)) : bend;   // the back folds over the knees, never through them
     rotW(B.Hips, X, K === 'sit' ? -.32 : fold * .4); rotW(B.Spine02, X, K === 'sit' ? .16 : fold * .2); rotW(B.Spine01, X, K === 'sit' ? .1 : fold * .24); rotW(B.Spine, X, fold * .16);
     if (K === 'walk') { rotW(B.Hips, Y, Math.sin(wph) * .12); rotW(B.Spine01, Y, -Math.sin(wph) * .18); }
     if (ride) { rotW(B.Hips, Y, T * .3); rotW(B.Spine02, Y, T * .2); rotW(B.Spine01, Y, T * .22); rotW(B.Spine, Y, T * .16);
@@ -107,7 +110,7 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
       else if (K === 'stand' || K === 'cocoa') { const ph = wph + (sx > 0 ? Math.PI : 0), w = K === 'walk'; tgt = ctx.root.position.clone().addScaledVector(X, sx * .12).addScaledVector(Z, w ? Math.sin(ph) * .32 : sx * .03 - .03); tgt.y = (w && S.gnd ? S.gnd(tgt.x, tgt.z) : ctx.root.position.y) + ankleH + (w ? Math.max(0, Math.cos(ph)) * .14 : 0);
         want = q.clone().multiply(new Q().setFromAxisAngle(UP, w ? 0 : sx * .22)).multiply(footRel[s]); if (w) want.premultiply(new Q().setFromAxisAngle(X, Math.max(0, -Math.sin(ph)) * .45)); }
       else { tgt = k.localToWorld(new V3(0, TOP + ankleH, -.055)); want = k.getWorldQuaternion(new Q()).multiply(footRel[s]); }
-      ik2(B[s + 'UpLeg'], B[s + 'Leg'], B[s + 'Foot'], tgt, hip.clone().addScaledVector(Z, 1).addScaledVector(X, sx * .1 + (ride ? e * .25 : 0)).addScaledVector(Y, K === 'sit' ? .5 : -.1)); setW(B[s + 'Foot'], want); }
+      ik2(B[s + 'UpLeg'], B[s + 'Leg'], B[s + 'Foot'], tgt, hip.clone().addScaledVector(Z, 1).addScaledVector(X, sx * .1 + (ride ? e * .25 : 0)).addScaledVector(Y, K === 'sit' ? .5 : -.1 + 1.1 * Math.max(g, ft))); setW(B[s + 'Foot'], want); }
 
     // arms and poles
     const arm = (s, t, p) => ik2(B[s + 'Arm'], B[s + 'ForeArm'], B[s + 'Hand'], t, p), sh = { Left: wpos(B.LeftArm), Right: wpos(B.RightArm) }, tq = new Q().setFromAxisAngle(Y, ride ? T * .85 : 0), Xa = X.clone().applyQuaternion(tq), Za = Z.clone().applyQuaternion(tq), off = (o, x, y, z) => o.clone().addScaledVector(Xa, x).addScaledVector(Y, y).addScaledVector(Za, z);   // the arms belong to the chest, not to the skis

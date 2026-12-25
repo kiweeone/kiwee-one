@@ -30,7 +30,7 @@ export async function makeRider(base, scene, { solo = false } = {}) {
   const mq0 = m.getWorldQuaternion(new Q()).invert();
   const footRel = { Left: mq0.clone().multiply(B.LeftFoot.getWorldQuaternion(new Q())), Right: mq0.clone().multiply(B.RightFoot.getWorldQuaternion(new Q())) };
   const ankleH = wpos(B.LeftFoot).y - root.position.y - deckTop;
-  const hipY = B.Hips.position.y;
+  const hipY = B.Hips.position.y, hipH = wpos(B.Hips).y - root.position.y;
   const handsM = makeHands(B);
   // the drink at the finish: cocoa by default; beer, tea, grog or a hip flask of whiskey from the menu
   const mug = new THREE.Group(), drinks = {};
@@ -97,7 +97,8 @@ export async function makeRider(base, scene, { solo = false } = {}) {
     // crouch: lower hips (armature units are cm)
     const wph = S.walkPh || 0;
     const cr = K === 'walk' ? .035 + .018 * Math.abs(Math.cos(wph)) : K === 'sit' ? .44 : K === 'wave' ? .03 : K === 'stand' ? .015 : ride ? D.c + S.charge * .13 + (S.inPipe && !S.air ? (S.pl || 0) * .16 : 0) + S.tuck * .12 + S.grab * .14 + (S.ftuck || 0) * .22 + pr * .3 + pf * (.05 + (P0.on ? Math.sin(P0.k * Math.PI) * .07 : 0)) : .045 + S.crouch * .07 + Math.abs(S.edge) * .055;
-    B.Hips.position.y = hipY - cr * 100;
+    const hh = hipH - cr, hd = clamp((hh - .34) / .1);   // however many crouches add up, the hips stay above the board
+    B.Hips.position.y = hipY - (ride ? hipH - (hd >= 1 ? hh : hd <= -1 ? .34 : .34 + .1 * (hd + 1) * (hd + 1) / 4) : cr) * 100;
     if (!ride) B.Hips.position.x += S.edge * 6;
     root.updateMatrixWorld(true);
     const q = root.getWorldQuaternion(new Q()), tq = tilt.getWorldQuaternion(new Q());
@@ -441,7 +442,7 @@ export async function makeRider(base, scene, { solo = false } = {}) {
   function setWho(w) { if (solo) w = 'maya'; who = w; S.skis = w === 'viktor'; PUSH = S.skis ? PUSHV : PUSHM; S.pm = null; tilt0.add(grp(w)); if (VK) tilt2.add(grp(w === 'viktor' ? 'maya' : 'viktor')); setGear(true); }
   function setGear(v) { b.visible = v; binds.front.visible = binds.rear.visible = v; if (VK) VK.setGear(v); }
   // the other rider waiting next to you on the title screen
-  function poseIdle(dt, p, h, y) { if (!VK) return; const w0 = who, k = { mode: S.mode, still: S.still, look: S.look, look2: S.look2, waveT: S.waveT }; root = root2; tilt = tilt2; who = w0 === 'viktor' ? 'maya' : 'viktor'; root2.visible = true; root2.position.set(p.x, y, p.z); root2.rotation.set(0, h, 0); tilt2.rotation.set(0, 0, 0); tilt2.position.set(0, 0, 0);
+  function poseIdle(dt, p, h, y, nrm) { if (!VK) return; const w0 = who, k = { mode: S.mode, still: S.still, look: S.look, look2: S.look2, waveT: S.waveT }; root = root2; tilt = tilt2; who = w0 === 'viktor' ? 'maya' : 'viktor'; root2.visible = true; root2.position.set(p.x, y, p.z); root2.quaternion.setFromUnitVectors(up, nrm).multiply(new Q().setFromAxisAngle(up, h)); tilt2.rotation.set(0, 0, 0); tilt2.position.set(0, 0, 0);
     S.mode = 'wave'; S.still = true; S.look = idle.look; S.look2 = idle.look2; S.waveT = idle.t; pose(dt, null); idle.look = S.look; idle.look2 = S.look2; idle.t = S.waveT; Object.assign(S, k); root = root0; tilt = tilt0; who = w0; }
   const idle = { look: 0, look2: 0, t: 2 };
   const planted = () => { if (who === 'viktor') return VK.planted(); const g = new THREE.Group(), c = b.clone(true); c.visible = true; c.position.set(0, .45, 0); c.rotation.set(0, 0, Math.PI / 2 - .12); g.add(c); return g; };

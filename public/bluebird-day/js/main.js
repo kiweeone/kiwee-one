@@ -312,7 +312,7 @@ function drawMini() {
 let camSnap = true; const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmpV = new THREE.Vector3();
 let camFront = false;
 function toggleCam() { camFront = !camFront; camSnap = true; $('camBtn').classList.toggle('front', camFront); toast(view.on ? (camFront ? `Camera: looking at ${me().name}` : 'Camera: looking at the view') : camFront ? `Camera: in front of ${me().name}` : `Camera: behind ${me().name}`, 1100); }
-const pcW = new THREE.Vector3(), pcL = new THREE.Vector3(), pcD = new THREE.Vector3(); let pcK = 0, pcS = 1;
+const pcW = new THREE.Vector3(), pcL = new THREE.Vector3(), pcD = new THREE.Vector3(); let pcK = 0, pcS = 1, steepK = 0;
 function pipeCam(dt, S) { const P = T.pipe, p = P.at(S.pos.x, S.pos.z), on = Math.abs(p.t) < P.W + 2.5 && p.s > 3 && p.s < P.L - 4 && T.pipe.near(S.pos.x, S.pos.z); pcK = clamp(pcK + (on ? 1.6 : -2) * dt, 0, 1); if (pcK <= 0) return 0;
   const vs = S.vel.x * p.tx + S.vel.z * p.tz; if (Math.abs(vs) > 1.6) pcS += (Math.sign(vs) - pcS) * Math.min(1, dt * 1.5); const d = pcS >= 0 ? 1 : -1, up = Math.max(0, S.pos.y - P.floor(clamp(p.s, 0, P.L)));
   const sb = p.s - d * 7.6, [x, z] = P.point(clamp(sb, -14, P.L + 14), p.t * .42); pcW.set(x, Math.max(P.floor(clamp(p.s, 0, P.L)) + 2.7 + up * .6, T.heightAt(x, z) + 1.5), z); pcD.set(p.tx * d, 0, p.tz * d);
@@ -326,8 +326,10 @@ function updateCam(dt) {
   const want = S.pos.clone().addScaledVector(dir, -back); want.y = Math.max(S.pos.y + high, T.heightAt(want.x, want.z) + (camFront ? 1.0 : 1.35));
   const look = camFront ? S.pos.clone().addScaledVector(dir, -2) : S.pos.clone().addScaledVector(dir, 3.5 + q * 3); look.y += camFront ? .95 : 1.05;
   const k = camSnap ? 1 : Math.min(1, dt * (camFront ? 16 : 5 + sp * .42)), kl = camSnap ? 1 : Math.min(1, dt * (camFront ? 16 : 8 + sp * .3));
+  { const hv = Math.hypot(S.vel.x, S.vel.z), sl = !S.air && !camFront && sp > 6 ? clamp((-S.vel.y / Math.max(.5, hv) - 1) / 1, 0, 1) : 0; steepK += (sl - steepK) * Math.min(1, dt * (sl > steepK ? 7 : 2.4));   // on a wall she can only be seen from above: come in close over her shoulder instead of hanging back behind the edge
+    if (steepK > .01) { const wx = S.pos.x - dir.x * 1.5, wz = S.pos.z - dir.z * 1.5, a = steepK; want.lerp(pcD.set(wx, Math.max(S.pos.y + 5.6, T.heightAt(wx, wz) + 1.8), wz), a); look.lerp(pcD.set(S.pos.x + dir.x * 2.4, S.pos.y - 2.6, S.pos.z + dir.z * 2.4), a); } }
   if (pw > 0 && !camFront) { want.lerp(pcW, pw); look.lerp(pcL, pw); }
-  camPos.lerp(want, k); camLook.lerp(look, kl); if (camSnap) cam.fov = 62; camSnap = false;
+  camPos.lerp(want, Math.min(1, k * (1 + steepK * 1.4))); camLook.lerp(look, Math.min(1, kl * (1 + steepK * .8))); if (camSnap) cam.fov = 62; camSnap = false;
   cam.position.copy(camPos); if (sp > 12 && !S.air) { const j = (sp - 12) * .0021; cam.position.x += Math.sin(T0 * 61) * j; cam.position.y += Math.sin(T0 * 83 + 1) * j; }
   cam.up.set(0, 1, 0); if (!camFront) { camRoll += (clamp(S.edge * (S.switch ? -1 : 1) * .1 * q, -.09, .09) - camRoll) * Math.min(1, dt * 4); } else camRoll = 0;
   cam.lookAt(camLook); if (camRoll) cam.rotateZ(-camRoll);
@@ -395,7 +397,7 @@ let cocoaT = 0, rideT = 0; const COC = {};
 const cocoaSpot = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y)); return new THREE.Vector3(cf.x + o.x * 13, 0, cf.z + o.z * 13); })();
 const cafes = [{ hut: huts.cafe, p: cocoaSpot, name: 'Gondola base · 1,315 m' }, (() => { const h = huts.sit.cafe2, a = h.rotation.y, x = h.position.x + Math.sin(a) * 13, z = h.position.z + Math.cos(a) * 13; return { hut: h, p: new THREE.Vector3(x, 0, z), name: 'Rila slope · 1,345 m' }; })()], nearCafe = p => cafes.reduce((a, b) => Math.hypot(b.p.x - p.x, b.p.z - p.z) < Math.hypot(a.p.x - p.x, a.p.z - p.z) ? b : a);
 const pins = [makeSpotPin(scene, T.pipe.point(T.pipe.L * .5, 0)[0], T.pipe.floor(T.pipe.L * .5) + T.pipe.H + 5, T.pipe.point(T.pipe.L * .5, 0)[1], 'HALF PIPE', 'hold JUMP · let go at the lip', '#1640c8', 48, 420), makeSpotPin(scene, cocoaSpot.x, T.heightAt(cocoaSpot.x, cocoaSpot.z), cocoaSpot.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700)];
-pins.push(makeSpotPin(scene, T.pipe.gate.x, T.heightAt(T.pipe.gate.x, T.pipe.gate.z), T.pipe.gate.z, 'DROP IN', 'the way into the half pipe', '#1640c8', 14, 320));
+pins.push(makeSpotPin(scene, T.pipe.gate.x, T.heightAt(T.pipe.gate.x, T.pipe.gate.z) + 3.2, T.pipe.gate.z, 'DROP IN', 'the way into the half pipe', '#1640c8', 14, 320));
 pins.push(makeSpotPin(scene, cafes[1].p.x, T.heightAt(cafes[1].p.x, cafes[1].p.z), cafes[1].p.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700));
 if (park.carpet) { const c = park.carpet.pts[0]; pins.push(makeSpotPin(scene, c[0], c[1], c[2], 'MAGIC CARPET', 'ride up · lap the park', '#2f7bff', 4, 260)); }
 function finishRun(skip = false) {

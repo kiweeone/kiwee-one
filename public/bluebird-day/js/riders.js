@@ -13,7 +13,7 @@ const SWAP = [
   ['land with the board in line with your direction', 'land with the skis in line with your direction'], ['<b>50-50</b>', '<b>Straight slide</b>'], ['with the board along it', 'with the skis along it'],
   ['<b>Boardslide</b>', '<b>Rail slide</b>'], ['drop onto it across the board', 'drop onto it with the skis across'], ['board not in line on touchdown', 'skis not in line on touchdown'],
   ['Maya swings the board across and skids. Each new press takes the other edge: heel side, then toe side.', 'Viktor throws the skis across into a hockey stop. Each new press takes the other side.'],
-  ['she unstraps the back foot and kicks along like on a skateboard (up to about 18 km/h). Let go and she straps back in.', 'he pushes with both poles (up to about 18 km/h).'],
+  ['she unstraps the back foot and kicks along like on a skateboard (up to about 18 km/h). Let go and she straps back in.', 'he pushes with both poles whenever he is slower than 25 km/h.'],
   ['Maya hikes the ridge to the summit', 'Viktor puts skins on his skis and skins up the ridge to the summit'], ['⛰ Hike to Musala', '⛰ Skin up to Musala'],
   ['then strap in and drop', 'then click in and drop'], ['Maya finishes the flip by herself', 'Viktor finishes the flip by himself'], ['she tucks by herself', 'he tucks by himself'], ['in front of her', 'in front of him'], ['steps off the board', 'steps out of the skis'], ['step off the board', 'step out of the skis'], ['strap back in', 'click back in'], [/\bMaya\b/g, 'Viktor'],
 ];

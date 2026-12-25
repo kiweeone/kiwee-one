@@ -67,7 +67,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
   // turn, comes up between turns, soaks up dips and landings. Nothing snaps from one pose to the next.
   const D = {}; let vy0 = 0, air0 = false, inp0 = 0;
   const spr = (k, tgt, w, z, dt) => { const s = D[k] || (D[k] = [tgt, 0]); const n = Math.max(1, Math.ceil(dt / .01)), h = dt / n; for (let i = 0; i < n; i++) { s[1] += (w * w * (tgt - s[0]) - 2 * z * w * s[1]) * h; s[0] += s[1] * h; } return s[0]; };
-  const PUSHM = { stop: 5, /* m/s: 18 km/h, about as fast as you can kick along on one foot */ un: .62, go: .86, in: .58 }, PUSHV = { stop: 5.4, un: .05, go: 1.02, in: .05 }; let PUSH = PUSHM;
+  const PUSHM = { start: 4.4, top: 5.3, kick: 4.6, stop: 5, /* m/s: 18 km/h, about as fast as you can kick along on one foot */ un: .62, go: .86, in: .58 }, PUSHV = { stop: 7.3, /* 25 km/h and a bit: he poles whenever he is slower than that */ start: 6.95, top: 7.3, kick: 6.2, un: .05, go: 1.02, in: .05 }; let PUSH = PUSHM;
   function dynamics(dt, input) {
     dt = Math.min(.05, Math.max(1e-4, dt)); const sp = Math.hypot(S.vel.x, S.vel.z), fast = ss(3, 24, sp), st = S.wipe > 0 ? 0 : clamp((input && input.steer) || 0) * (S.switch ? -1 : 1);
     D.st = spr('steer', st, 9, .8, dt); D.hp = spr('hip', S.edge, 13, .72, dt); D.to = spr('torso', S.edge, 8, .58, dt); D.ar = spr('arms', S.edge, 5.6, .45, dt);
@@ -271,16 +271,16 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
         if (S.boost > 0) { S.boost -= dt; const k2 = Math.min(1, S.boost); nv += .25 * dt * k2 - loss * (1 - k2) * .6 - loss * .4; } else nv -= loss;
         S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, S.boost > 0 ? 38 : pow > .5 ? 28 : 36)));
         const RP = T.pipe && T.pipe.onRamp(S.pos.x, S.pos.z); S.ramp = !!RP;
-        if (RP && S.vel.z < 0) { const cap = 16 - 4.5 * RP.k, v3 = S.vel.length(); if (v3 > cap) S.vel.multiplyScalar(1 - Math.min(.5, (v3 - cap) / v3 * 3.4 * dt)); let d = RP.h + (S.switch ? Math.PI : 0) - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); S.h += d * Math.min(1, dt * (input.steer ? .8 : 2.4)); const o = Math.abs(RP.t) - 3.4; if (o > 0) { const sd = Math.sign(RP.t); if (S.vel.x * sd > 0) S.vel.x *= Math.max(0, 1 - dt * 5 * o); S.vel.x -= sd * o * 9 * dt; } }   // soft snow in the drop-in: she arrives in the pipe at a speed that works, and in the middle
+        if (RP && S.vel.z < 0) { const cap = 28 - 9.5 * ss(.42, 1, RP.k), v3 = S.vel.length(); if (v3 > cap) S.vel.multiplyScalar(1 - Math.min(.5, (v3 - cap) / v3 * 3.4 * dt)); let d = RP.h + (S.switch ? Math.PI : 0) - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); S.h += d * Math.min(1, dt * (input.steer ? .8 : 2.4)); const o = Math.abs(RP.t) - 3.4; if (o > 0) { const sd = Math.sign(RP.t); if (S.vel.x * sd > 0) S.vel.x *= Math.max(0, 1 - dt * 5 * o); S.vel.x -= sd * o * 9 * dt; } }   // soft snow in the drop-in: she arrives in the pipe at a speed that works, and in the middle
       }
       // push: strap out, kick along like on a skateboard, let go and she straps back in
-      if (input.push && !S.pm && speed < 4.4 && !input.brake && S.mode === 'ride' && !S.onRoof) { S.pm = 'un'; S.pt = 0; S.pu = 0; S.pk = S.switch && speed > 3; }
+      if (input.push && !S.pm && speed < PUSH.start && !input.brake && S.mode === 'ride' && !S.onRoof) { S.pm = 'un'; S.pt = 0; S.pu = 0; S.pk = S.switch && speed > 3; }
       if (S.pm) {   // uphill: the free foot holds her, every kick climbs a little; the steeper it is, the slower
         const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1), up = Math.max(0, -gS.dot(f)), grade = up / G; S.pg = grade;
-        if (grade > .01 && grade < .42) { const cap = Math.max(1.5, 5.3 - grade * 13); if (speed > cap) S.vel.multiplyScalar(1 - dt * 1.6); S.vel.addScaledVector(f, up * dt); const a = S.vel.dot(f); if (a < 0) S.vel.addScaledVector(f, -a * Math.min(1, dt * 14)); }
+        if (grade > .01 && grade < .42) { const cap = Math.max(1.5, PUSH.top - grade * (S.skis ? 19 : 13)); if (speed > cap) S.vel.multiplyScalar(1 - dt * 1.6); S.vel.addScaledVector(f, up * dt); const a = S.vel.dot(f); if (a < 0) S.vel.addScaledVector(f, -a * Math.min(1, dt * 14)); }
         S.pt += dt; const quit = !input.push || input.brake || speed > PUSH.stop;
         if (S.pm === 'un' && S.pt > PUSH.un) { S.pm = 'go'; S.pt = 0; S.pu = 0; if (!S.skis) S.events.push('unstrap'); }
-        else if (S.pm === 'go') { const u0 = S.pu; S.pu += dt / PUSH.go; const st = stride(S.pu); if (st.on && speed < Math.max(1.9, 5.3 - S.pg * 12)) { const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1); S.vel.addScaledVector(f, 4.6 * Math.max(.42, 1 - S.pg * 1.7) * Math.sin(st.k * Math.PI) * dt); } if (stride(u0).on !== st.on && st.on) S.events.push('kick');
+        else if (S.pm === 'go') { const u0 = S.pu; S.pu += dt / PUSH.go; const st = stride(S.pu); if (st.on && speed < Math.max(1.9, PUSH.top - S.pg * (S.skis ? 18 : 12))) { const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize().multiplyScalar(S.pk ? -1 : 1); S.vel.addScaledVector(f, PUSH.kick * Math.max(.42, 1 - S.pg * 1.7) * Math.sin(st.k * Math.PI) * dt); } if (stride(u0).on !== st.on && st.on) S.events.push('kick');
           if (S.pu >= 1) { if (quit) { S.pu = 0; S.pm = 'in'; S.pt = 0; } else S.pu -= 1; } }
         else if (S.pm === 'in' && S.pt > PUSH.in) { S.pm = null; if (!S.skis) S.events.push('strap'); } }
       if (speed < 6.5 && !input.brake && S.mode === 'ride') { const fp2 = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(); if (S.vel.dot(fp2) < -1.2) fp2.negate(); S.vel.addScaledVector(fp2, (S.pm ? .5 : speed < 3 ? 2.4 : 1.4) * dt); S.skate = 1; } else S.skate = 0;
@@ -289,14 +289,14 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
       if (S.pos.y > h2 + .06 && (S.vel.y > -.5 || (T.pipe && T.pipe.inside(S.pos.x, S.pos.z) && S.pos.y > h2 + .3))) { S.pa = null; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.onRoof = false; }
       else { S.pos.y = h2; S.onRoof = h2 > T.heightAt(S.pos.x, S.pos.z) + .3; }
       // ollie
-      if (input.pop && S.pm) input.pop = false;   // one foot out: no ollie
+      if (input.pop && S.pm) { if (S.skis) S.pm = null; else input.pop = false; }   // one foot out: no ollie (Viktor just jumps)
       if (input.pop) { S.vel.addScaledVector(n, 3.6 + S.charge * 2.3); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pos.y += .05; input.pop = false; S.charge = 0; S.events.push('pop'); }
       S.grab = Math.max(0, S.grab - dt * 6); if (S.ftuck) S.ftuck = Math.max(0, S.ftuck - dt * 5);
     } else {
       S.airT += dt; if (S.pm) S.pm = null;
       S.ftuck = (S.ftuck || 0) + ((S.flipDir ? 1 : 0) - (S.ftuck || 0)) * Math.min(1, dt * 12);   // flipping: tucked up tight, which keeps the speed
       S.vel.y -= G * .75 * dt; if (S.pa) { S.pa.t += dt; S.h += S.pa.turn * dt / S.pa.T; S.pa.top = Math.max(S.pa.top, S.pos.y); } else S.vel.multiplyScalar(1 - .0035 * (1 - .8 * S.ftuck) * S.vel.length() * dt);   // floaty game air: more hang time for grabs
-      if (T.pipe && !S.pa && S.vel.z < 0) { const t = T.pipe.rampT(S.pos.x, S.pos.z); if (t !== null && Math.abs(t) < 14 && S.pos.z < T.pipe.gate.z + 2) { const vx = clamp((T.pipe.lane(S.pos.z - 8) - S.pos.x) * 1.1, -6, 6); S.vel.x += (vx - S.vel.x) * Math.min(1, dt * 2.6); if (S.vel.z < -14) S.vel.z += (-14 - S.vel.z) * Math.min(1, dt * 1.5); if (S.vel.y < -17) S.vel.y = -17; } }   // jumped off the drop-in: drift back over the ramp
+      if (T.pipe && !S.pa && S.vel.z < 0) { const t = T.pipe.rampT(S.pos.x, S.pos.z); if (t !== null && Math.abs(t) < 14 && S.pos.z < T.pipe.gate.z + 2) { const vx = clamp((T.pipe.lane(S.pos.z - 8) - S.pos.x) * 1.1, -6, 6); S.vel.x += (vx - S.vel.x) * Math.min(1, dt * 2.6); if (S.vel.z < -15) S.vel.z += (-15 - S.vel.z) * Math.min(1, dt * 1.7); if (S.vel.y < -24) S.vel.y = -24; } }   // jumped off the drop-in: drift back over the ramp
       input.pop = false;
       S.edge *= Math.max(0, 1 - dt * 2);
       const spinW = input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins
@@ -314,7 +314,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
       const h2 = gAt(S.pos.x, S.pos.z);
       if (S.pos.y <= h2) {
         S.pos.y = h2; S.air = false; nAt(S.pos.x, S.pos.z, n); S.onRoof = h2 > T.heightAt(S.pos.x, S.pos.z) + .3;
-        const vn = S.vel.dot(n); S.vel.addScaledVector(n, -vn);
+        const vn = S.vel.dot(n); S.vel.addScaledVector(n, -vn); if (T.pipe && S.vel.z < 0 && S.vel.length() < 16 && T.pipe.onRamp(S.pos.x, S.pos.z)) S.vel.setLength(16);   // landed on the drop-in: straight on into the pipe
         const vd = pipeDir(T, S.vel) || S.vel.clone().setY(0).normalize(), f2 = new V3(Math.sin(S.h), 0, Math.cos(S.h)), off = Math.abs(vd.x * f2.z - vd.z * f2.x);  // sin of board/velocity angle
         const turns = Math.round(Math.abs(S.spinAcc) / Math.PI), spin = turns * 180;
         const TAU = Math.PI * 2, flips = S.flipDir ? Math.round(S.flip / TAU) : 0, flipOff = S.flipDir ? Math.abs(S.flip - flips * TAU) : 0;
@@ -388,7 +388,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     const gs = -G * eS.y, gc = -G * eC.y; vs += gs * dt; vc += gc * dt;
     const hgt = Q.wall(t0) * Q.on(s0), up = vc * t0 > 0, a = Math.abs(t0), hold = !!(input.push || input.tuck || S.charge > .02), E = .5 * vc * vc + G * hgt, EL = G * Q.H;
     // steering bends the line; let go and she follows it
-    if (input.steer && !input.brake) { const an = input.steer * 1.25 * dt * (S.vel.lengthSq() > 9 ? 1 : .5), c = Math.cos(an), q = Math.sin(an), v1 = vs * c + vc * q, v2 = vc * c - vs * q; vs = v1; vc = v2; }
+    if (input.steer && !input.brake) { const an = input.steer * 1.25 * dt * (S.vel.lengthSq() > 9 ? 1 : .5), c = Math.cos(an), q = Math.sin(an), v = Math.hypot(vs, vc), dir = Math.sign(vs || 1), keep = Math.min(Math.abs(vs), .55 * Math.sqrt(v * v + 2 * G * hgt), 8.5, v * .97); let v1 = vs * c + vc * q, v2 = vc * c - vs * q; if (v > 3 && v1 * dir < keep) { v1 = dir * keep; v2 = Math.sign(v2 || vc || t0 || 1) * Math.sqrt(Math.max(0, v * v - v1 * v1)); } vs = v1; vc = v2; }   // she always keeps running down the pipe, however hard she turns up the wall
     // pump
     S.pl = S.pl || 0; let add = 0;
     if (hold && (!up || a < Q.flat + 1.2)) S.pl = Math.min(1, S.pl + dt * 2.4);
@@ -398,11 +398,11 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     // rolling straight along the floor and pumping: the line opens up toward a wall
     if (hold && a < Q.flat + 2 && Math.abs(vc) < .8 * Math.abs(vs) + 1 && !input.steer) { const sd = Math.sign(vc || t0 || 1), v = Math.hypot(vs, vc), an = Math.atan2(Math.abs(vc), Math.abs(vs)) + 1.5 * dt; vc = sd * v * Math.sin(an); vs = Math.sign(vs || 1) * v * Math.cos(an); }
     // the faster she runs down the pipe, the more of it a hard edge turns up the wall
-    const lim = hold || Math.abs(vc) > 5 ? 6 : 10; if (Math.abs(vs) > lim && Math.abs(vc) > 1) { const v1 = Math.sign(vs) * (Math.abs(vs) - (Math.abs(vs) - lim) * Math.min(1, 1.6 * dt)); add += .5 * (vs * vs - v1 * v1) * .8; vs = v1; }
+    const lim = hold || Math.abs(vc) > 5 ? 8.5 : 11; if (Math.abs(vs) > lim && Math.abs(vc) > 1 && E < EL + G * .75 * (hold ? 5.5 : 2.2)) { const v1 = Math.sign(vs) * (Math.abs(vs) - (Math.abs(vs) - lim) * Math.min(1, 1.6 * dt)); add += .5 * (vs * vs - v1 * v1); vs = v1; }
     if (hold && Math.abs(vs) < 3.2 && Math.abs(vc) > 3) vs += Math.sign(vs || 1) * 1.2 * dt;
     const cap = EL + G * .75 * 9.5, e1 = Math.min(Math.max(cap, E - 12 * dt), E + add), v2 = Math.max(0, vc * vc + 2 * (e1 - E)); vc = Math.sign(vc || (t0 >= 0 ? 1 : -1)) * Math.sqrt(v2);
     // very little friction on polished snow; braking still brakes
-    S.brake += ((input.brake ? 1 : 0) - S.brake) * Math.min(1, dt * 6); const v = Math.hypot(vs, vc) || 1e-6, nv = Math.max(0, v - (.012 * G + .0008 * v * v + S.brake * 9) * dt); vs *= nv / v; vc *= nv / v;
+    S.brake += ((input.brake ? 1 : 0) - S.brake) * Math.min(1, dt * 6); const v = Math.hypot(vs, vc) || 1e-6, nv = Math.max(0, v - (.007 * G + .0005 * v * v + S.brake * 9) * dt); vs *= nv / v; vc *= nv / v;
     S.vel.copy(eS).multiplyScalar(vs).addScaledVector(eC, vc);
     // the board points where she is going (or the other way round, riding switch)
     if (nv > .8) { const hd = Math.atan2(P0.tx * vs + P0.ax * vc, P0.tz * vs + P0.az * vc); let d = hd - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); S.switch = Math.abs(d) > Math.PI / 2; if (S.switch) d -= Math.sign(d) * Math.PI; S.h += d * Math.min(1, dt * 9); }

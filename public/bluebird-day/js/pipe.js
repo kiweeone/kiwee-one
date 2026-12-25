@@ -15,8 +15,8 @@ export function pipeShape(ground) {
     else { r.s = LEN1 + ARC + CX - x; r.t = Z - R - z; r.tx = -1; r.tz = 0; r.ax = 0; r.az = -1; }
     return r; };
   o.point = (s, t) => { if (s < LEN1) return [X + t, Z + LEN1 - s]; if (s < LEN1 + ARC) { const a = (s - LEN1) / R; return [CX + Math.cos(a) * (R + t), Z - Math.sin(a) * (R + t)]; } return [CX - (s - LEN1 - ARC), Z - R - t]; };
-  // The pipe runs gently downhill: its snow is 7.5 m deep at the head, with a steeper roll-in over the first metres, and thins out to the gorge floor at the mouth.
-  const tilt = s => { const k = clamp(1 - s / L, 0, 1.1), r = clamp(1 - s / 18, 0, 1.6); return 7.5 * k + 4.5 * r * r; };
+  // The pipe runs gently downhill: its snow is 6 m deep at the head and thins out to the gorge floor at the mouth.
+  const tilt = s => 6 * clamp(1 - s / L, 0, 1.1);
   const FY = []; for (let i = -10; i <= Math.ceil(L) + 10; i++) { const [x, z] = o.point(i, 0); FY.push(ground(x, z)); }
   const F2 = FY.map((_, i) => { let a = 0, n = 0; for (let k = -14; k <= 14; k++) { const v = FY[clamp(i + k, 0, FY.length - 1)]; a += v; n++; } return a / n + .35 + tilt(i - 10); });
   o.floor = s => { const f = clamp(s + 10, 0, F2.length - 1.001), i = f | 0; return F2[i] + (F2[i + 1] - F2[i]) * (f - i); };
@@ -26,13 +26,18 @@ export function pipeShape(ground) {
   const q = {};
   o.near = (x, z) => { if (x < CX - LEN2 - 14 || x > X + 30 || z < Z - R - 32 || z > Z + LEN1 + 8) return null; o.at(x, z, q); return q.s < -4 || q.s > L + 3 || Math.abs(q.t) > 31 ? null : q; };
   o.inside = (x, z) => { const p = o.near(x, z); return p && Math.abs(p.t) <= PIPE.W + .3 && p.s > 7 && p.s < L - 8 ? p : null; };   // only where the walls stand at full height; the ends are ridden like any slope
-  // ---- the drop-in: a snow ramp down the head of the gorge, from the rim to the start of the pipe. It only ever adds snow.
+  // ---- the drop-in: straight down the gorge's own wall, close to 70 degrees, with just enough snow to smooth the line and to bend it into the pipe at the bottom.
   const RT = -1039, RB = Z + LEN1 - 1, HWR = 4.6, prof = []; o.lane = z => X + 8.5 * ss(-1094, -1050, z);
-  { const y0 = ground(o.lane(RT), RT) + .1, y1 = o.floor(LEN1 + Z - RB), n = Math.round((RT - RB) * 2), m1 = (o.floor(1) - o.floor(3)) / 2, sl = (M, u) => u < 13 ? .14 + (M - .14) * ss(0, 13, u) : M + (m1 - M) * ss(RT - RB - 20, RT - RB, u);
-    let lo = .2, hi = 3; for (let k = 0; k < 40; k++) { const M = (lo + hi) / 2; let y = y0; for (let i = 0; i < n; i++) y -= sl(M, (i + .5) / 2) / 2; if (y > y1) lo = M; else hi = M; } let y = y0; prof.push(y); for (let i = 0; i < n; i++) { y -= sl(lo, (i + .5) / 2) / 2; prof.push(y); } o.rampSlope = lo; }
+  { const n = Math.round((RT - RB) * 2), y1 = o.floor(0), M = 2.6, raw = z => Math.max(ground(o.lane(z) - 1.5, z), ground(o.lane(z), z), ground(o.lane(z) + 1.5, z)); let y = raw(RT) + .05, zb = 0;   // over the edge and down the wall, never flatter than it is
+    const flat = z => y1 + (z - (Z + LEN1)) * .045, R0 = 13, ang = Math.atan(M), y2 = R0 * (1 - Math.cos(ang));   // the run-out along the floor, and the curve into it
+    // where the steep line has to start so that the curve ends on the run-out: slide it until it just touches the wall
+    const mk = zt => { const zc = zt - R0 * Math.sin(ang), base = flat(zc); return z => z >= zt ? base + y2 + (z - zt) * M : z > zc ? base + R0 - Math.sqrt(R0 * R0 - (z - zc) * (z - zc)) : flat(z); };
+    let zt = RT - 6, f = mk(zt); for (let k = 0; k < 400; k++) { let ok = true; for (let z = RT - 8; z >= RB; z -= .5) if (f(z) < raw(z) - 1.1) { ok = false; break; } if (ok) break; zt -= .1; f = mk(zt); }
+    const zc = zt - R0 * Math.sin(ang);
+    for (let i = 0; i <= n; i++) { const z = RT - i / 2; prof.push(Math.min(f(z), raw(z) + (z > zt ? 1.6 : 99))); } for (let k = 0; k < 5; k++) for (let i = 1; i < n; i++) prof[i] = prof[i] * .5 + (prof[i - 1] + prof[i + 1]) * .25; o.rampSlope = M; o.rampFoot = zc; }
   o.rampY = z => { if (z <= RB) return o.floor(LEN1 + Z - z); const f = clamp((RT - z) * 2, 0, prof.length - 1.001), i = f | 0; return prof[i] + (prof[i + 1] - prof[i]) * (f - i); };
   o.rampT = (x, z) => z > RT + 1 || z < Z - 2 ? null : x - o.lane(z);          // metres off the middle of the ramp
-  o.ramp = (x, z, g) => { const t = o.rampT(x, z); if (t === null || Math.abs(t) > 44) return g; const a = Math.abs(t), top = 1 - ss(RT - 9, RT + 1, z), berm = 1.2 * top * (1 - ss(-4, 7, LEN1 + Z - z)), y = o.rampY(z) + berm * ss(HWR - 1.2, HWR + 1.6, a) - Math.max(0, a - HWR - 2.4) * 1.15 - (1 - top) * .6, d = y - g; return d > 1.2 ? y : d < -1.2 ? g : g + (d + 1.2) * (d + 1.2) / 4.8; };   // a soft edge where it meets the mountain
+  o.ramp = (x, z, g) => { const t = o.rampT(x, z); if (t === null || Math.abs(t) > 30) return g; const a = Math.abs(t), top = 1 - ss(RT - 9, RT + 1, z), berm = (.35 + .85 * ss(o.rampFoot + 16, o.rampFoot, z)) * top * (1 - ss(-4, 7, LEN1 + Z - z)), y = o.rampY(z) + berm * ss(HWR - 1.2, HWR + 1.2, a) - Math.max(0, a - HWR - 1.6) * 2.4 - (1 - top) * 3.2, d = y - g; return d > .8 ? y : d < -.8 ? g : g + (d + .8) * (d + .8) / 3.2; };   // steep sides: the gorge around it stays open
   // how far down the ramp (0..1) and the line to hold; null when not on it
   const rl = {}; o.onRamp = (x, z) => { const t = o.rampT(x, z); if (t === null || Math.abs(t) > HWR + 2.4 || z > RT - 3) return null; rl.t = t; rl.k = clamp((RT - z) / (RT - RB), 0, 1); const e = o.lane(z - 6); rl.h = Math.atan2(e - x, -6); return rl; };
   o.gate = { x: o.lane(RT), z: RT, hw: HWR + 1.6 };

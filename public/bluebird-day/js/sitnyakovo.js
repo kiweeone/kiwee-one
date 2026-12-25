@@ -50,6 +50,7 @@ export function makeSitnyakovo(T, world, scene, { chalet, hotel, put }) {
     const [sx, sz] = free(cx - 20, cz - 22, 3), s = board(['СИТНЯКОВО · 1904', "THE KING'S COTTAGE"], '#5b1420', '#f3d27a'); s.position.set(sx, Z(sx, sz) - .2, sz); s.rotation.y = a + .5; scene.add(s); }
   // --- top of the chair: the look-out hut with a terrace, 1,780 m
   { const [x, z] = free(2404, -2196, 9), h = at(chalet(13, 9, 6.6, '#8a5a34', true, { sign: 'СИТНЯКОВО 1780 m', roof: '#5a3a24', shutter: '#8a2b1f' }), x, z, .15, 9, true); out.top = [x, z]; h.userData.kind = 'top'; }
+  { const r = world.runs.find(q => q.id === 'sitnyakovo_1').pts, a = r[1], b = r[6], l = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / l, uz = (b[2] - a[2]) / l, x = a[0] + ux * 21 - uz * 3.6, z = a[2] + uz * 21 + ux * 3.6, s = board(["THE KING'S COTTAGE", '↩ behind you · 600 m'], '#5b1420', '#f3d27a', 5.2); s.position.set(x, Z(x, z) - .2, z); s.rotation.y = Math.atan2(-ux, -uz); scene.add(s); }   // you start with your back to it
   // --- Martinovi Baraki top: a small operator's hut on the clearing
   at(chalet(7, 5, 3.6, '#7a5232', false, { sign: 'МАРТИНОВИ БАРАКИ' }), 2128, -2940, -1.4, 5);
   // --- the big hotel in the forest: three wings from one corner

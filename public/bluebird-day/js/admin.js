@@ -50,7 +50,7 @@ export function makeAdmin({ secrets, T, world, park, spawn, pause, S, COL, toast
   run('Yastrebets top', 'haramia', 1); run('Yastrebets 1 start', 'yastrebets_1'); run('Markudjik top', 'link_646083', 1); run('Musala', 'musala_freeride', 1); if (park.entry) add('Snow park', park.entry.x, park.entry.z, park.entry.h);
   { const e = world.lifts.yastrebets_express; if (e) for (const [n, p] of [['Express base', e.path[0]], ['Express top', e.path[e.path.length - 1]]]) add(n, p[0], p[2] + 16); }
   { const r = world.runs.find(q => q.id === 'crazy'); if (r) add('💀 Crazy Downhill', r.pts[0][0], r.pts[0][2], 1.03, '#1a1a1a'); }
-  run('Sitnyakovo top', 'sitnyakovo_1', 1); run('Martinovi Baraki top', 'martinovi_1', 1); run('Cherveno Zname', 'cherveno_zname', 1); run('Rila slope', 'rila', 1);
+  run('Sitnyakovo top', 'sitnyakovo_1', 1); add("👑 King's Cottage", 2664, -1875); run('Martinovi Baraki top', 'martinovi_1', 1); run('Cherveno Zname', 'cherveno_zname', 1); run('Rila slope', 'rila', 1);
   for (const [n, k] of [['Sitnyakovo Express', 'sitnyakovo_express'], ['Martinovi Express', 'martinovi_express']]) { const l = world.lifts[k]; if (l) add(n, l.path[0][0], l.path[0][2] + 24, Math.PI); }
   for (const k of park.kickers) if (!k.secret && !/Bluebird|container/i.test(k.name || '')) add('Kicker · ' + (k.label || k.name || ''), k.x - k.ux * (k.len + 42), k.z - k.uz * (k.len + 42), Math.atan2(k.ux, k.uz), '#00a2ff');
   const row = box.querySelector('#admP'), chip = (p, first) => { const b = document.createElement('button'); b.textContent = p.n; b.onclick = () => go(p.x, p.z, p.h, p.n); if (first) { b.style.background = '#ffd34d'; row.prepend(b); } else row.appendChild(b); }; for (const p of spots) chip(p);

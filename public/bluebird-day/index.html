@@ -206,8 +206,11 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
  body.touch #camBtn{margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* the title in two steps: who rides, then which run */
+#title[data-step="1"] #go1,#title[data-step="1"] #go2,#title[data-step="1"] #go3,#title[data-step="1"] #back,#title[data-step="2"] #who,#title[data-step="2"] #next{display:none}
+#back{display:flex;align-items:center;gap:10px;border:0;background:var(--snow);color:#1a1a1a;padding:0 clamp(18px,4vw,48px);min-height:44px;font:900 16px var(--font);text-align:left;cursor:pointer}#back small{font:700 13px var(--font);text-decoration:underline;opacity:.65}
 /* three areas to choose from: side by side on a phone held sideways, one line each on a phone held upright */
-@media (max-height:500px) and (orientation:landscape){#title .bands{flex-direction:row;flex-wrap:wrap}#title #who{flex:0 0 100%}#title .band{flex:1 1 0;width:auto;min-width:0;padding:12px 14px;font-size:19px;letter-spacing:-.02em;gap:8px}#title .band small{display:none}}
+@media (max-height:500px) and (orientation:landscape){#title .bands{flex-direction:row;flex-wrap:wrap}#title #who,#title #back{flex:0 0 100%}#title .band{flex:1 1 0;width:auto;min-width:0;padding:12px 14px;font-size:19px;letter-spacing:-.02em;gap:8px}#title .band small{display:none}}
 @media (max-width:560px) and (orientation:portrait){#title .band>span:first-child{min-width:0}#title .band small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 </style>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
@@ -222,13 +225,15 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 <div id="stage"></div>
 <div id="loading" class="overlay on"><div class="label" style="color:#fff">Bluebird Day</div><div id="ltxt" class="mega" style="font-size:clamp(34px,7vw,72px)">Starting…</div><div class="bar"><div id="lbar"></div></div></div>
 
-<div id="title" class="overlay">
+<div id="title" class="overlay" data-step="1">
   <div class="head"><div class="label" id="eyebrow">Borovets · Rila Mountain</div><h1 class="mega">Bluebird<br>Day</h1></div>
   <div class="bands">
     <div id="who"><div id="pick" role="group" aria-label="Choose your rider"><span class="q">Who's riding?</span>
       <button type="button" data-who="maya" aria-pressed="true"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M5 26.5C3.6 25 4 22.900 5.500 21.400L21.400 5.500C22.900 4 25 3.600 26.500 5C28 6.400 30 8.300 29 11.500C28.400 13.600 13.600 28.400 11.500 29C8.300 30 6.400 28 5 26.500Z" fill="currentColor"/><path d="M11 17.500l5.500 5.500M17.500 11l5.500 5.500" stroke="var(--on)" stroke-width="2.600"/></svg><span>Maya<small>Snowboard</small></span></button>
       <button type="button" data-who="viktor" aria-pressed="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M8 31V9C8 5 9.500 3 11 3s3 2 3 6v22zM20 31V9c0-4 1.500-6 3-6s3 2 3 6v22z" fill="currentColor"/><path d="M7 20h8M19 20h8" stroke="var(--on)" stroke-width="2.600"/></svg><span>Viktor<small>Skis</small></span></button></div>
     <div id="ini"><label for="nm">Your initials <small>for the top 10</small></label><input id="nm" maxlength="3" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="AAA" aria-label="Your three initials"></div></div>
+    <button class="band b-lime" id="next"><span>Choose your run</span><span class="arr">→</span></button>
+    <button id="back" aria-label="Back: change rider or initials"><span>←</span><b id="backT"></b><small>change</small></button>
     <button class="band b-lime" id="go1"><span>Yastrebets runs<small>Haramiya → Popangelov, Yastrebets 1 &amp; 3, Fonfon · the fast reds</small></span><span class="arr">→</span></button>
     <button class="band b-green" id="go2"><span>Markudjik → Musala pathway<small>The high bowl, then the long forest cruise to the village</small></span><span class="arr">→</span></button>
     <button class="band" id="go3" style="background:#8c1d2c;color:#fff"><span>Sitnyakovo → Hotel Rila<small>New side · Martinovi Baraki, the black Cherveno Zname, the royal ski way</small></span><span class="arr">→</span></button>

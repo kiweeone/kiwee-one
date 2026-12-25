@@ -30,8 +30,12 @@ const MOBILE = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/i.
 const progress = (p, t) => { $('lbar').style.width = (p * 100).toFixed(0) + '%'; if (t) $('ltxt').textContent = t; };
 
 // ---------- renderer / scene ----------
+let LITE = false; try { LITE = sessionStorage.getItem('bbd-lite') === '1'; } catch (_) {}   // set after the phone ran out of graphics memory once
 const R = new THREE.WebGLRenderer({ antialias: !MOBILE || devicePixelRatio < 2.5, powerPreference: 'high-performance' });
-R.setPixelRatio(Math.min(devicePixelRatio || 1, MOBILE ? 1.6 : 2));
+R.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1.1 : MOBILE ? 1.6 : 2));
+// a phone short of graphics memory drops the 3D picture and leaves a flat blue page: start again with less detail instead
+R.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (document.hidden) return; const again = LITE; try { sessionStorage.setItem('bbd-lite', '1'); } catch (_) {}
+  if (!again) location.reload(); else { const b = $('err'); b.textContent = 'Your phone ran out of graphics memory. Close a few other tabs, then tap here to try again.'; b.style.display = 'block'; b.onclick = () => location.reload(); } });
 R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = .98;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 $('stage').appendChild(R.domElement);
@@ -48,7 +52,7 @@ scene.fog = new THREE.Fog('#b9d4f2', 1800, 11000);
 const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .3;
 const hemi = new THREE.HemisphereLight('#6fa6ff', '#eef3fb', .5); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff0d6', 4.2); sun.castShadow = true;
-sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 400 });
+sun.shadow.mapSize.setScalar(LITE ? 512 : MOBILE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 400 });
 sun.shadow.bias = -.0003; sun.shadow.normalBias = .035; sun.shadow.radius = 2; scene.add(sun, sun.target);
 
 // ---------- load ----------
@@ -96,7 +100,7 @@ if (T.carpetDist) trees.remove(t => T.carpetDist(t.x, t.z)[0] < 4.5);   // clear
 }
 const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
 progress(.6, window.HBD ? 'Maya is putting her boots on…' : 'Maya and Viktor are putting their boots on…');
-const rider = await makeRider(BASE, scene, { solo: !!window.HBD }), loot = makeLoot(T, scene, MOBILE);   // the birthday edition stays Maya's alone
+const rider = await makeRider(BASE, scene, { solo: !!window.HBD, small: MOBILE || LITE }), loot = makeLoot(T, scene, MOBILE);   // the birthday edition stays Maya's alone
 const me = () => RIDERS[rider.who];
 const npcs = makeNPCs(T, world, scene, MOBILE ? 12 : 22, { puff: (...a) => puff(...a) });
 let bumpT = 0; const bumped = () => { const S = rider.S; S.vel.x *= .72; S.vel.z *= .72; if (performance.now() - bumpT > 4000) { bumpT = performance.now(); toast('Oops! Mind the others', 1600); } };
@@ -331,12 +335,13 @@ function updateCam(dt) {
 }
 
 // ---------- modes ----------
-let taleOff = () => {};
-function setMode(m) { trees.see.on.value = 0;
+let taleOff = () => {}, titleDy = 0;
+const step = n => { $('title').dataset.step = n; };   // title: 1 = who rides, 2 = which run
+function setMode(m) { trees.see.on.value = 0; if (m !== 'cocoa') cam.clearViewOffset();
   mode = m; document.body.dataset.mode = m; rider.root2.visible = false; if (m !== 'ride') { loot.clear(); taleOff(); }
   $('hud').style.display = m === 'ride' ? '' : 'none'; $('pads').style.display = m === 'ride' && MOBILE ? '' : 'none';
   if (m !== 'ride') { nearLift = null; $('liftBtn').style.display = 'none'; hikeShown = false; $('hikeBtn').style.display = 'none'; if (view.on) exitView(true); view.near = null; $('viewBtn').style.display = 'none'; }
-  if (m === 'title') { rider.root.visible = true; rider.setGear(true); rider.mug.visible = false; rider.S.mode = 'wave'; const w = waveSpot(); rider.setStart(T, w.p, w.h); }
+  if (m === 'title') { step(1); rider.root.visible = true; rider.setGear(true); rider.mug.visible = false; rider.S.mode = 'wave'; const w = waveSpot(); rider.setStart(T, w.p, w.h); }
 }
 setMode('title');
 // ---------- who's riding? ----------
@@ -344,7 +349,7 @@ const pick = { k: 1 }, TX = { how: $('how').innerHTML, howto: $('howto').innerHT
 function setWho(w, quiet) {
   if (HBD) w = 'maya'; if (!RIDERS[w]) w = 'maya'; const same = rider.who === w; rider.setWho(w); if (!same && !quiet) { pick.k = 0; blip(w === 'viktor' ? 520 : 660, .1, 'triangle', .12); }
   document.querySelectorAll('#pick button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.who === w)));
-  for (const k in TX) $(k).innerHTML = textsFor(w, TX[k], MOBILE); grabLabel(); try { if (!quiet) localStorage.setItem('bbd-who', w); } catch (_) {}
+  if (!HBD) $('backT').textContent = `${RIDERS[w].name} · ${$('nm').value}`; for (const k in TX) $(k).innerHTML = textsFor(w, TX[k], MOBILE); grabLabel(); try { if (!quiet) localStorage.setItem('bbd-who', w); } catch (_) {}
 }
 if (HBD) $('pick').remove(); else document.querySelectorAll('#pick button').forEach(b => b.onclick = () => setWho(b.dataset.who));
 { let w = 'maya'; try { w = new URLSearchParams(location.search).get('rider') || localStorage.getItem('bbd-who') || w; } catch (_) {} setWho(w, true); }
@@ -355,9 +360,11 @@ R.domElement.addEventListener('click', e => { if (mode !== 'title' || HBD || pic
 const nmIn = $('nm'), nameOk = () => /^[A-Z0-9]{3}$/.test(nmIn.value);
 try { nmIn.value = localStorage.getItem('bbd-name') || (HBD ? 'MAY' : ''); } catch (_) { nmIn.value = HBD ? 'MAY' : ''; }
 nmIn.addEventListener('input', () => { nmIn.value = nmIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3); $('who').classList.remove('bad'); if (nameOk()) { try { localStorage.setItem('bbd-name', nmIn.value); } catch (_) {} } });
-nmIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && nameOk()) { nmIn.blur(); begin('yastrebets'); } });
+nmIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && nameOk()) { nmIn.blur(); toStep2(); } });
 nmIn.addEventListener('keyup', e => e.stopPropagation());
 const needName = () => { if (nameOk()) return true; const w = $('who'); w.classList.remove('bad'); void w.offsetWidth; w.classList.add('bad'); nmIn.focus(); toast('Type your three initials first', 1800); return false; };
+const toStep2 = () => { if (!needName()) return; nmIn.blur(); $('backT').textContent = HBD ? nmIn.value : `${me().name} · ${nmIn.value}`; step(2); blip(660, .1, 'triangle', .12); };
+$('next').onclick = toStep2; $('back').onclick = () => step(1);
 $('go1').onclick = () => needName() && begin('yastrebets'); $('go2').onclick = () => needName() && begin('markudjik'); $('go3').onclick = () => needName() && begin('sitnyakovo');
 // new riders: the MENU button flashes at the start of a ride until they have read how to ride or how to do tricks
 const learn = { t: 0, done: false, stop() { clearTimeout(learn.t); $('pauseBtn').classList.remove('learn'); }, start() { learn.stop(); if (learn.done) return; learn.t = setTimeout(() => { $('pauseBtn').classList.add('learn'); learn.t = setTimeout(learn.stop, 12000); }, 1500); }, read() { learn.done = true; learn.stop(); try { localStorage.setItem('bbd-learned', '1'); } catch (_) {} } };
@@ -381,7 +388,7 @@ async function begin(which) {
   startAudio(); if (MOBILE) await askTilt(); tilt0 = null;
   $('title').classList.remove('on'); resetRun(which); setMode('ride'); if (muted && A.master) A.master.gain.value = 0;
   learn.start(); toast(which === 'sitnyakovo' ? 'Sitnyakovo → Martinovi Baraki → Hotel Rila' : which === 'markudjik' ? 'Markudjik bowl → Musala pathway' : 'Haramiya → Yastrebets runs', 2200);
-  if (HBD && !heartFound) { clearTimeout(begin.h); setTimeout(() => $('hint').classList.add('on'), 2600); begin.h = setTimeout(() => $('hint').classList.remove('on'), 10600); }
+  if (HBD && !heartFound && which !== 'sitnyakovo') { clearTimeout(begin.h); setTimeout(() => $('hint').classList.add('on'), 2600); begin.h = setTimeout(() => $('hint').classList.remove('on'), 10600); }
 }
 // finish → cocoa
 let cocoaT = 0, rideT = 0; const COC = {};
@@ -823,7 +830,8 @@ function frame() {
     if (!window.__camHold) {
     cam.position.copy(P0).addScaledVector(side, HBD || wide ? 0 : -.6).addScaledVector(back, wide ? 5.6 : 6.4).add(new THREE.Vector3(0, 1.55, 0));
     const look = P0.clone().add(new THREE.Vector3(0, wide ? -.15 : 1.05, 0)).addScaledVector(side, wide ? (HBD ? -1.5 : -1.1) : HBD ? 0 : -.6);
-    cam.lookAt(look); cam.fov = wide ? 46 : 58; cam.updateProjectionMatrix();
+    cam.lookAt(look); cam.fov = wide ? 46 : 58; cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    { const top = document.querySelector('#title .bands').getBoundingClientRect().top, f = P0.clone().setY(P0.y - .12).project(cam), dy = Math.round(Math.max(0, (1 - f.y) / 2 * innerHeight - top + 12)); titleDy += (dy - titleDy) * (T0 < .3 ? 1 : Math.min(1, dt * 7)); if (titleDy > 1 && top > 100) cam.setViewOffset(innerWidth, innerHeight, 0, titleDy, innerWidth, innerHeight); }   // boots just above the buttons, on every screen
     }
     sun.position.copy(P).addScaledVector(sunDir, 200); sun.target.position.copy(P);
     if (T0 < .1) trees.update(P.x, P.z, true);
@@ -869,6 +877,7 @@ function frame() {
   updSpray(dt); updPuff(dt);
   cam.layers[mode === 'title' ? 'disable' : 'enable'](1); for (const f of furniture.flakes) if (!f.got) { f.s.layers.set(1); f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
   if (!window.__noRender) R.render(scene, cam);
+  reveal();
   requestAnimationFrame(frame);
 }
 function respawnNear() {
@@ -880,7 +889,8 @@ function respawnNear() {
   rider.setStart(T, new THREE.Vector3(a[0], 0, a[2]), Math.atan2(b[0] - a[0], b[2] - a[2])); camSnap = true;
 }
 progress(1, 'Ready');
-$('loading').classList.remove('on'); if (mode === 'title') $('title').classList.add('on');
+let shown = 0;   // the loading screen stays until the mountain has really been drawn
+function reveal() { if (shown > 3 || ++shown < 3) return; shown = 9; $('loading').classList.remove('on'); if (mode === 'title') $('title').classList.add('on'); }
 function autopilot(ids) {
   const pts = []; for (const id of ids) { const r = byId[id]; if (r) pts.push(...r.pts); }
   let idx = -1;

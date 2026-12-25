@@ -4,9 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { V3, Q, clamp, ss, wpos, ik2, rotW, setW, makeHands } from './rig.js';
 import { makeSkier } from './skier.js';
 
-export async function makeRider(base, scene, { solo = false } = {}) {
+export async function makeRider(base, scene, { solo = false, small = false } = {}) {
   const loader = new GLTFLoader();
-  const names = ['maya', 'board', ...(solo ? [] : ['viktor', 'skis', 'poles'])], [maya, board, viktor, skis, poles] = await Promise.all(names.map(n => loader.loadAsync(base + `models/${n}.glb`)));
+  const names = ['maya', 'board', ...(solo ? [] : ['viktor', 'skis', 'poles'])], [maya, board, viktor, skis, poles] = await Promise.all(names.map(n => loader.loadAsync(base + `models/${n}${small ? '_m' : ''}.glb`)));
   // root: x = toe side, y = up, z = nose / travel
   const root0 = new THREE.Group(), root2 = new THREE.Group(); let root = root0; scene.add(root0, root2); root2.visible = false;   // root2: the rider you didn't pick, on the title screen
   const tilt0 = new THREE.Group(), tilt2 = new THREE.Group(), MG = new THREE.Group(); let tilt = tilt0; root0.add(tilt0); root2.add(tilt2); tilt0.add(MG);           // edge roll + crouch-free stuff

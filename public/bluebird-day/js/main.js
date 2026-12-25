@@ -336,14 +336,17 @@ nmIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Ente
 nmIn.addEventListener('keyup', e => e.stopPropagation());
 const needName = () => { if (nameOk()) return true; const w = $('who'); w.classList.remove('bad'); void w.offsetWidth; w.classList.add('bad'); nmIn.focus(); toast('Type your three initials first', 1800); return false; };
 $('go1').onclick = () => needName() && begin('yastrebets'); $('go2').onclick = () => needName() && begin('markudjik');
-function togglePause(force) { paused = force ?? !paused; $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; $('tricks').style.display = 'none'; $('secretsM').style.display = 'none'; $('pause').classList.remove('reading', 'r-howto', 'r-tricks', 'r-secretsM'); if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
+// new riders: the MENU button flashes at the start of a ride until they have read how to ride or how to do tricks
+const learn = { t: 0, done: false, stop() { clearTimeout(learn.t); $('pauseBtn').classList.remove('learn'); }, start() { learn.stop(); if (learn.done) return; learn.t = setTimeout(() => { $('pauseBtn').classList.add('learn'); learn.t = setTimeout(learn.stop, 12000); }, 1500); }, read() { learn.done = true; learn.stop(); try { localStorage.setItem('bbd-learned', '1'); } catch (_) {} } };
+try { learn.done = localStorage.getItem('bbd-learned') === '1'; } catch (_) {}
+function togglePause(force) { paused = force ?? !paused; learn.stop(); $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; $('tricks').style.display = 'none'; $('secretsM').style.display = 'none'; $('pause').classList.remove('reading', 'r-howto', 'r-tricks', 'r-secretsM'); if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
 $('pauseBtn').onclick = () => togglePause(true); $('camBtn').onclick = () => toggleCam(); $('mResume').onclick = () => togglePause(false);
 function menuPanel(id) {   // one panel open at a time; while reading, the menu hides the rest and scrolls to the panel's button
   const h = $(id), open = h.style.display !== 'block', B = { howto: 'mHow', tricks: 'mTricks', secretsM: 'mSecrets' }; for (const o of Object.keys(B)) $(o).style.display = 'none';
   h.style.display = open ? 'block' : 'none'; $('pause').classList.toggle('reading', open); for (const o of Object.keys(B)) $('pause').classList.toggle('r-' + o, open && id === o);
   if (open) $(B[id]).scrollIntoView({ block: 'start' }); else $('pause').scrollTop = $('pause').scrollHeight; }
-$('mHow').onclick = () => menuPanel('howto');
-$('mTricks').onclick = () => menuPanel('tricks');
+$('mHow').onclick = () => { learn.read(); menuPanel('howto'); };
+$('mTricks').onclick = () => { learn.read(); menuPanel('tricks'); };
 $('mSecrets').onclick = () => { $('secretsM').innerHTML = secrets.html(); menuPanel('secretsM'); };
 $('mMap').onclick = () => { togglePause(false); if (admin) admin.show(true); };
 $('mCocoa').onclick = () => { togglePause(false); finishRun(true); };
@@ -354,7 +357,7 @@ $('mQuit').onclick = quitToTitle; $('cQuit').onclick = quitToTitle;
 async function begin(which) {
   startAudio(); if (MOBILE) await askTilt(); tilt0 = null;
   $('title').classList.remove('on'); resetRun(which); setMode('ride'); if (muted && A.master) A.master.gain.value = 0;
-  toast(which === 'markudjik' ? 'Markudjik bowl → Musala pathway' : 'Haramiya → Yastrebets runs', 2200);
+  learn.start(); toast(which === 'markudjik' ? 'Markudjik bowl → Musala pathway' : 'Haramiya → Yastrebets runs', 2200);
   if (HBD && !heartFound) { clearTimeout(begin.h); setTimeout(() => $('hint').classList.add('on'), 2600); begin.h = setTimeout(() => $('hint').classList.remove('on'), 10600); }
 }
 // finish → cocoa

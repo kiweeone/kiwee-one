@@ -73,6 +73,8 @@ button{font-family:var(--font);cursor:pointer}
 #run{font:900 18px/1 var(--font);letter-spacing:-.02em;gap:10px;align-self:stretch}
 #runchip{width:16px;height:16px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 2px #fff;flex:none}
 #pauseBtn{width:auto!important;padding:0 14px;letter-spacing:.06em;font-size:14px!important}
+#pauseBtn.learn{position:relative;background:#ffd34d;color:#1a1a1a;animation:learn 1s ease-in-out infinite}@keyframes learn{0%,100%{background:#ffd34d;color:#1a1a1a;transform:scale(1.08)}50%{background:#1a1a1a;color:#fff;transform:scale(1)}}
+#pauseBtn.learn::after{content:'↑ How to do tricks';position:absolute;top:calc(100% + 8px);right:0;padding:8px 11px;background:#fff;color:#1a1a1a;font:900 13px/1 var(--font);letter-spacing:0;white-space:nowrap}
 #bubble{position:fixed;z-index:12;display:none;width:min(220px,56vw);background:#fff;color:var(--ink);padding:10px 13px 11px;border-radius:16px;font:600 13px/1.38 var(--font);box-shadow:0 8px 24px rgba(0,30,80,.22);pointer-events:none;left:-999px;top:-999px;animation:bub .5s .6s both}
 #title.on+#bubble{display:block}#bubble b{font-weight:900}#bubble .kbd{font-size:11px;padding:0 4px}#bubble .more{display:block;margin-top:5px;font-weight:800;color:var(--deep)}
 #bubble i{position:absolute;bottom:-8px;left:var(--tx,30px);width:18px;height:18px;background:#fff;transform:rotate(45deg);border-radius:0 0 4px 0}#bubble.right i{bottom:auto;left:-8px;top:var(--ty,20px);border-radius:0 0 0 4px}#bubble.left i{bottom:auto;left:auto;right:-8px;top:var(--ty,20px);border-radius:0 4px 0 0}
@@ -215,7 +217,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <div id="stats" class="chip"><div><b id="spd">0</b><span>km/h</span></div><div><b id="tim">0:00.0</b><span>time</span></div><div><b id="flk">0</b><span>flakes</span></div><div><b id="pts">0</b><span>tricks</span></div></div>
     <div id="run" class="chip"><span id="runchip"></span><span id="runname">Yastrebets</span></div>
     <button id="camBtn" aria-label="Switch camera" title="Camera (C)">👀</button>
-    <button id="pauseBtn" aria-label="Menu">MENU</button>
+    <button id="pauseBtn" aria-label="Menu: how to ride and do tricks">MENU</button>
   </div>
   <div id="trick"></div>
   <canvas id="mini"></canvas>

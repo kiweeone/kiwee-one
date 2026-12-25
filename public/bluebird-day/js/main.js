@@ -86,7 +86,7 @@ trees.remove(t => { if (t.z > -3380) return false; for (const [x, z, r] of T.vil
 { const c = huts.cafe.position, B = world.nodes.finish_gondola_base, ox = Math.sin(huts.cafe.rotation.y), oz = Math.cos(huts.cafe.rotation.y), px = c.x + ox * 13, pz = c.z + oz * 13, dx = px - B[0], dz = pz - B[2], l2 = dx * dx + dz * dz;   // open view from the base square to the cocoa hut
   trees.remove(t => { const k = Math.max(-.3, Math.min(1, ((t.x - B[0]) * dx + (t.z - B[2]) * dz) / l2)); return Math.hypot(t.x - B[0] - dx * k, t.z - B[2] - dz * k) < 17 || Math.hypot(t.x - c.x, t.z - c.z) < 15; }); }
 { const k = park.fonfon; if (k) trees.remove(t => (Math.abs(t.x - k.x - Math.max(0, (t.z + 1990) * .3)) < 13 && t.z > -2125 && t.z < -1950) || Math.hypot(t.x - k.target.x, t.z - k.target.z) < 24); }   // room for the Fonfon big air
-trees.remove(t => { const p = T.pipe.near(t.x, t.z); return p && Math.abs(p.t) < T.pipe.W + 7; });
+trees.remove(t => { const p = T.pipe.near(t.x, t.z); return p && Math.abs(p.t) < T.pipe.W + 7 || t.x > 440 && t.x < 600 && t.z > -1190 && t.z < -1015 && (T.pipe.height(t.x, t.z, T.rawH(t.x, t.z)) - T.rawH(t.x, t.z) > .2 || t.z > -1042 && Math.abs(t.x - T.pipe.gate.x) < 12); });
 { const C = 40, h = new Map(); clearCrazy(world, trees); crazySign(T, scene); for (const r of world.runs) if (!r.free && !r.wild) for (const p of r.pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((p[0] / C | 0) + a) + ',' + ((p[2] / C | 0) + b); (h.get(k) || h.set(k, []).get(k)).push(p); }   // no trunk closer than 2 m to the edge of a piste
   trees.remove(t => { for (const p of h.get((t.x / C | 0) + ',' + (t.z / C | 0)) || []) { const w = p[3] + 2; if ((p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < w * w) return true; } return false; }); }
 for (const l of Object.values(lifts.lifts)) if (l.chair) { const A = l.pts[0], L = Math.hypot(l.pts[l.pts.length - 1].x - A.x, l.pts[l.pts.length - 1].z - A.z); trees.remove(t => { const x = t.x - A.x, z = t.z - A.z, u = x * l.dir.x + z * l.dir.z, v = x * l.side.x + z * l.side.z; return u > -12 && u < L + 12 && v < 10.5 && v > -6.5; }); }   // room for the chairs and for the camera beside them
@@ -394,7 +394,8 @@ async function begin(which) {
 let cocoaT = 0, rideT = 0; const COC = {};
 const cocoaSpot = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y)); return new THREE.Vector3(cf.x + o.x * 13, 0, cf.z + o.z * 13); })();
 const cafes = [{ hut: huts.cafe, p: cocoaSpot, name: 'Gondola base · 1,315 m' }, (() => { const h = huts.sit.cafe2, a = h.rotation.y, x = h.position.x + Math.sin(a) * 13, z = h.position.z + Math.cos(a) * 13; return { hut: h, p: new THREE.Vector3(x, 0, z), name: 'Rila slope · 1,345 m' }; })()], nearCafe = p => cafes.reduce((a, b) => Math.hypot(b.p.x - p.x, b.p.z - p.z) < Math.hypot(a.p.x - p.x, a.p.z - p.z) ? b : a);
-const pins = [makeSpotPin(scene, T.pipe.point(T.pipe.L * .5, 0)[0], T.pipe.floor(T.pipe.L * .5) + T.pipe.H + 5, T.pipe.point(T.pipe.L * .5, 0)[1], 'HALF PIPE', 'hold push · let go going up', '#1640c8', 48, 420), makeSpotPin(scene, cocoaSpot.x, T.heightAt(cocoaSpot.x, cocoaSpot.z), cocoaSpot.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700)];
+const pins = [makeSpotPin(scene, T.pipe.point(T.pipe.L * .5, 0)[0], T.pipe.floor(T.pipe.L * .5) + T.pipe.H + 5, T.pipe.point(T.pipe.L * .5, 0)[1], 'HALF PIPE', 'hold JUMP · let go at the lip', '#1640c8', 48, 420), makeSpotPin(scene, cocoaSpot.x, T.heightAt(cocoaSpot.x, cocoaSpot.z), cocoaSpot.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700)];
+pins.push(makeSpotPin(scene, T.pipe.gate.x, T.heightAt(T.pipe.gate.x, T.pipe.gate.z), T.pipe.gate.z, 'DROP IN', 'the way into the half pipe', '#1640c8', 14, 320));
 pins.push(makeSpotPin(scene, cafes[1].p.x, T.heightAt(cafes[1].p.x, cafes[1].p.z), cafes[1].p.z, '☕ COCOA', 'finish · stop here', '#e10600', 5, 700));
 if (park.carpet) { const c = park.carpet.pts[0]; pins.push(makeSpotPin(scene, c[0], c[1], c[2], 'MAGIC CARPET', 'ride up · lap the park', '#2f7bff', 4, 260)); }
 function finishRun(skip = false) {
@@ -731,6 +732,9 @@ function frame() {
       const e = S.events.shift();
       if (e === 'pop') { thump(.25); }
       else if (e === 'pump') { thump(.14); blip(330 + 60 * Math.min(8, S.vel.length() / 2), .08, 'sine', .07); }
+      else if (e === 'popup') blip(440, .06, 'sine', .06);
+      else if (e === 'popPerfect') { toast('💥 Perfect pop!', 900); blip(880, .12, 'triangle', .12); setTimeout(() => blip(1320, .16, 'triangle', .1), 70); trickPts += 60; }
+      else if (e === 'popLip') blip(720, .1, 'triangle', .09);
       else if (e === 'lip') { emit(S.pos, new THREE.Vector3(0, 3, 0), 26, 2.2); blip(660, .1, 'triangle', .08); }
       else if (e === 'unstrap') { blip(1900, .03, 'square', .04); setTimeout(() => blip(1300, .03, 'square', .03), 70); }
       else if (e === 'strap') { blip(1300, .03, 'square', .04); setTimeout(() => blip(2100, .04, 'square', .05), 80); }
@@ -788,11 +792,11 @@ function frame() {
     if (!S.air && S.pos.x > 1238 && S.pos.x < 1480 && S.pos.z < -3240) { const w = T.river.water(S.pos.x, S.pos.z); if (w > S.pos.y - .4) {   // the Bistritsa never freezes: it slows her down and splashes
       const v = Math.hypot(S.vel.x, S.vel.z), k = v > 3 ? Math.exp(-1.5 * dt) : 1; S.vel.x *= k; S.vel.z *= k; if (v > 1) puff(S.pos.clone(), new THREE.Vector3(S.vel.x * .3, 2.2, S.vel.z * .3), 3, 1.6, .7); secrets.find('splash'); if (!splashed) { splashed = true; toast('💦 Splash! The Bistritsa never freezes', 2600); } } }
     secrets.update(dt, S, trees); if (S.inPipe) secrets.find('pipe'); if (palaceSeen) secrets.find('palace');
-    if (S.inPipe && !pipeSeen) { pipeSeen = true; toast(`You found the half pipe! Hold ${MOBILE ? 'PUSH' : '↑'} on the way down, let go on the way up`, 4200); chime(); }
+    if (S.inPipe && !pipeSeen) { pipeSeen = true; toast(`You found the half pipe! Hold JUMP${MOBILE ? '' : ' (space)'} on the way down, let go at the lip`, 4600); chime(); }
     // run name + off-piste nudge
     const rid = T.sample(T.runId, S.pos.x, S.pos.z) - 1;
     if (rid >= 0 && rid !== lastRun) { const r = runs[rid]; if (r && r.name && (lastRun < 0 || runs[lastRun]?.key !== r.key)) { $('runchip').style.background = COL[r.color]; $('runname').textContent = r.name + (r.name_bg && innerWidth > 560 ? ' · ' + r.name_bg : '');   /* phones: English name only, so it fits */ toast(`<span class="dot" style="background:${COL[r.color]}"></span>${r.name}`, 1500); } lastRun = rid; }
-    if (S.onPiste || S.inPipe) offT = 0; else if (rid >= 0 && runs[rid].wild) offT = 4; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
+    if (S.onPiste || S.inPipe || S.ramp) offT = 0; else if (rid >= 0 && runs[rid].wild) offT = 4; else { offT += dt; if (offT > 3 && offT < 3 + dt * 1.5) { const d = T.sample(T.dens, S.pos.x, S.pos.z) / 255; toast(d > .35 ? 'Off piste · trees ahead – the run is safer' : 'Off piste · free riding – the marked run is safer', 2000); } }
     // finish
     const nc = nearCafe(S.pos), ncd = Math.hypot(S.pos.x - nc.p.x, S.pos.z - nc.p.z); if (ncd < 7 && started && !carpetRide) finishRun();   // the cocoa pin, not the whole base area
     else if (!cocoaHint && started && (Math.hypot(S.pos.x - finish.x, S.pos.z - finish.z) < 70 || nc !== cafes[0] && ncd < 85)) { cocoaHint = true; toast('☕ Ride to the red pin for your cocoa', 2400); }

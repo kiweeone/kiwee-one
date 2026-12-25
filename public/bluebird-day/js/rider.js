@@ -270,6 +270,8 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
         const loss = (mu * G * n.y + (S.tuck > .5 ? .00185 : .0029) * nv * nv) * dt;
         if (S.boost > 0) { S.boost -= dt; const k2 = Math.min(1, S.boost); nv += .25 * dt * k2 - loss * (1 - k2) * .6 - loss * .4; } else nv -= loss;
         S.vel.copy(vd).multiplyScalar(Math.max(0, Math.min(nv, S.boost > 0 ? 38 : pow > .5 ? 28 : 36)));
+        const RP = T.pipe && T.pipe.onRamp(S.pos.x, S.pos.z); S.ramp = !!RP;
+        if (RP && S.vel.z < 0) { const cap = 16 - 4.5 * RP.k, v3 = S.vel.length(); if (v3 > cap) S.vel.multiplyScalar(1 - Math.min(.5, (v3 - cap) / v3 * 3.4 * dt)); let d = RP.h + (S.switch ? Math.PI : 0) - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); S.h += d * Math.min(1, dt * (input.steer ? .8 : 2.4)); const o = Math.abs(RP.t) - 3.4; if (o > 0) { const sd = Math.sign(RP.t); if (S.vel.x * sd > 0) S.vel.x *= Math.max(0, 1 - dt * 5 * o); S.vel.x -= sd * o * 9 * dt; } }   // soft snow in the drop-in: she arrives in the pipe at a speed that works, and in the middle
       }
       // push: strap out, kick along like on a skateboard, let go and she straps back in
       if (input.push && !S.pm && speed < 4.4 && !input.brake && S.mode === 'ride' && !S.onRoof) { S.pm = 'un'; S.pt = 0; S.pu = 0; S.pk = S.switch && speed > 3; }
@@ -294,6 +296,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
       S.airT += dt; if (S.pm) S.pm = null;
       S.ftuck = (S.ftuck || 0) + ((S.flipDir ? 1 : 0) - (S.ftuck || 0)) * Math.min(1, dt * 12);   // flipping: tucked up tight, which keeps the speed
       S.vel.y -= G * .75 * dt; if (S.pa) { S.pa.t += dt; S.h += S.pa.turn * dt / S.pa.T; S.pa.top = Math.max(S.pa.top, S.pos.y); } else S.vel.multiplyScalar(1 - .0035 * (1 - .8 * S.ftuck) * S.vel.length() * dt);   // floaty game air: more hang time for grabs
+      if (T.pipe && !S.pa && S.vel.z < 0) { const t = T.pipe.rampT(S.pos.x, S.pos.z); if (t !== null && Math.abs(t) < 14 && S.pos.z < T.pipe.gate.z + 2) { const vx = clamp((T.pipe.lane(S.pos.z - 8) - S.pos.x) * 1.1, -6, 6); S.vel.x += (vx - S.vel.x) * Math.min(1, dt * 2.6); if (S.vel.z < -14) S.vel.z += (-14 - S.vel.z) * Math.min(1, dt * 1.5); if (S.vel.y < -17) S.vel.y = -17; } }   // jumped off the drop-in: drift back over the ramp
       input.pop = false;
       S.edge *= Math.max(0, 1 - dt * 2);
       const spinW = input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins
@@ -406,12 +409,15 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     const lean = clamp((input.steer || 0) * .5, -.6, .6) * (S.switch ? -1 : 1); S.edge += (lean - S.edge) * Math.min(1, dt * 7);
     S.crouchP = S.pl; S.skate = 0; S.grab = Math.max(0, S.grab - dt * 6); if (S.ftuck) S.ftuck = Math.max(0, S.ftuck - dt * 5);
     S.pos.addScaledVector(S.vel, dt);
-    if (input.pop) { input.pop = false; S.charge = 0; if (a < Q.flat && nv < 9) { S.vel.addScaledVector(n, 3.6); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pa = null; S.pos.y += .05; S.events.push('pop'); return; } }
+    // JUMP: let go on the way up. She always makes it over the lip; right at the lip goes highest.
+    if (S.popT != null) S.popT += dt; if (!up) S.popT = null;
+    if (input.pop && up && a > Q.flat + .6) { input.pop = false; S.charge = 0; S.popT = 0; const need = 2 * G * Math.max(0, Q.H - Q.wall(t0)) + 9; if (Math.abs(vc) > 2 && vc * vc < need) S.vel.addScaledVector(eC, vc * (Math.sqrt(need) / Math.abs(vc) - 1)); S.events.push('popup'); }
+    if (input.pop) { input.pop = false; S.charge = 0; if (a < Q.flat + .6) { S.vel.addScaledVector(n, 3.6); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pa = null; S.pos.y += .05; S.events.push('pop'); return; } }
     P = Q.at(S.pos.x, S.pos.z, {}); const sd = Math.sign(t0);
-    if (Math.abs(P.t) >= Q.W - .02 && up && Q.on(P.s) > .55) {   // over the lip: straight up, and back down onto the same wall
-      const vy = Math.max(1.2, Math.abs(vc) * .99), g = G * .75, lip = Q.floor(P.s) + Q.H * Q.on(P.s), dn = 1.7, T1 = (vy + Math.sqrt(vy * vy + 2 * g * dn)) / g;
+    if (Math.abs(P.t) >= Q.W - .02 && up && P.s > 7 && P.s < Q.L - 8) {   // over the lip: straight up, and back down onto the same wall
+      const pop = S.popT == null ? 0 : S.popT < .16 ? 1.7 : S.popT < .4 ? 1 : .4, g = G * .75, vy = Math.max(1.2, Math.min(Math.sqrt(2 * g * 9.5), Math.abs(vc) * .99 + pop)), lip = T.heightAt(...Q.point(P.s, sd * (Q.W - .03))), dn = 1.7, fall = Q.floor(P.s) - Q.floor(clamp(P.s + vs * vy / g * 2, 7, Q.L - 8)), T1 = (vy + Math.sqrt(vy * vy + 2 * g * Math.max(.2, dn + fall))) / g; S.popT = null; if (pop) S.events.push(pop > 1.5 ? 'popPerfect' : 'popLip');
       const [x0, z0] = Q.point(P.s, sd * (Q.W - .05)); S.pos.set(x0, lip + .03, z0);
-      const s1 = clamp(P.s + vs * T1, 7, Q.L - 12), [x1, z1] = Q.point(s1, sd * Q.tAt(Q.H - dn)), R1 = Q.at(x1, z1, {}), v1 = (s1 - P.s) / T1;
+      const s1 = clamp(P.s + vs * T1, 7.5, Q.L - 8.5), [x1, z1] = Q.point(s1, sd * Q.tAt(Q.H - dn)), R1 = Q.at(x1, z1, {}), v1 = (s1 - P.s) / T1;
       S.vel.set((x1 - x0) / T1, vy, (z1 - z0) / T1);
       const h1 = Math.atan2(R1.tx * (v1 || .01) - R1.ax * sd * vy, R1.tz * (v1 || .01) - R1.az * sd * vy) + (S.switch ? Math.PI : 0); let turn = h1 - S.h; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       S.pa = { t: 0, T: T1, turn, lip, top: lip, ax: -P.ax * sd, az: -P.az * sd }; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.grabT = 0; S.edge = 0; S.events.push('lip'); return; }

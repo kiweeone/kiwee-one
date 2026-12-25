@@ -831,6 +831,7 @@ export function makePisteStuff(T, world, scene) {
   // no poles inside another run's piste (where runs merge), and never two poles closer than ~14 m
   const placed = new Map(), cellK = (x, z) => ((x / 14) | 0) + ',' + ((z / 14) | 0);
   const markerOk = (r, x, z) => {
+    if (T.pipe.ramp(x, z, T.rawH(x, z)) - T.rawH(x, z) > .1) return false;   // nor on the drop-in
     if (T.pipe.near(x, z) && Math.abs(T.pipe.at(x, z).t) < T.pipe.W + 6) return false;   // no piste poles in the half pipe
     if (((x - 424) / 39) ** 2 + ((z + 3450) / 33) ** 2 < 1) return false;   // nor in the reservoir
     for (const o of world.runs) { if (o === r || o.free || o.minor) continue; for (let i = 0; i < o.pts.length; i += 2) { const q = o.pts[i], lim = (q[3] * 1.05) ** 2; if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < lim) return false; } }

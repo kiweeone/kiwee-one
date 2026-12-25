@@ -84,7 +84,7 @@ void main(){ vec3 o=vW-cameraPosition; float dist=length(o); vec3 d=o/dist; vec2
  vec3 c=mix(lo,hi,clamp(wrap*.8+smoothstep(.3,.75,b)*.3+rim,0.,1.));
  vec3 h=d; h.y=.015; c=mix(c,lkSky(normalize(h)),(1.-exp(-dist*.000055))*.85);
  gl_FragColor=vec4(c,a); }` }));
-  sea.position.set(800, LV, -5200); sea.renderOrder = 2; sea.frustumCulled = false; scene.add(sea);
+  sea.position.set(800, LV, -5200); sea.renderOrder = -.5;   /* first of the see-through things, so flakes, spray and bubbles stay in front of it */ sea.frustumCulled = false; scene.add(sea);
 
   let y = 1092, t = 0; const o = {};
   const set = (u, a, b, k) => { const v = S[u].value; v.x = lerp(a[0], b[0], k); v.y = lerp(a[1], b[1], k); v.z = lerp(a[2], b[2], k); };

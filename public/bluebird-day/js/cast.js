@@ -36,6 +36,6 @@ let wi = 0; export function updatePeople(cam) { const p = cam.position, tall = (
 export function plank(len, tip, waist, tail, up0, up1, col, th = .014) {
   const N = 30, P = [], C = [], I = [], c = new THREE.Color(); for (let i = 0; i <= N; i++) { const u = i / N, k = u * 2 - 1, e = 1 - Math.max(0, Math.abs(k) - .86) / .14, round = Math.sqrt(Math.max(.0004, 1 - (1 - e) ** 2)), w = (waist + ((k > 0 ? tip : tail) - waist) * Math.min(1, (Math.abs(k) / .8) ** 2)) * round / 2, y = (k > .74 ? up1 * ((k - .74) / .26) ** 2 : 0) + (k < -.78 ? up0 * ((-.78 - k) / .22) ** 2 : 0), z = k * len / 2;
     for (const [x, h] of [[-w, 0], [w, 0], [w, th], [0, th * 1.35], [-w, th]]) { P.push(x, y + h, z); c.set(h ? col(u, x / (w || 1)) : '#1c1c20'); C.push(c.r, c.g, c.b); } }
-  for (let i = 0; i < N; i++) for (let j = 0; j < 5; j++) { const a = i * 5 + j, b = i * 5 + (j + 1) % 5; I.push(a, a + 5, b, b, a + 5, b + 5); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < 5; j++) { const a = i * 5 + j, b = i * 5 + (j + 1) % 5; I.push(a, b, a + 5, b, b + 5, a + 5); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); const n = g.toNonIndexed(); n.computeVertexNormals(); return n;
 }

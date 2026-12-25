@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { part, gloss } from './cast.js';
 import { figure, rnd, dress } from './npc.js';
 const M = (c, r = .5, m = 0, e) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...(e ? { emissive: e, emissiveIntensity: 0 } : {}) });
 
@@ -151,33 +152,10 @@ function taper(r1, r2, len, mat) {
   const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), mat); m.castShadow = true; return m;
 }
 // voxel bear: every part is a cloud of little cubes sampled from simple shapes – chunky, pixel-art look
-export function voxels(inside, [x0, x1, y0, y1, z0, z1], vs, color) {
-  const pts = [];
-  for (let x = x0; x <= x1; x += vs) for (let y = y0; y <= y1; y += vs) for (let z = z0; z <= z1; z += vs) if (inside(x, y, z)) pts.push([x, y, z]);
-  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(vs, vs, vs), new THREE.MeshStandardMaterial({ roughness: .9 }), pts.length), mt = new THREE.Matrix4(), c = new THREE.Color();
-  pts.forEach((q, i) => { mt.makeTranslation(q[0], q[1], q[2]); m.setMatrixAt(i, mt); m.setColorAt(i, c.set(color(q[0], q[1], q[2]))); });
-  m.castShadow = true; m.receiveShadow = true; return m;
-}
 function bearModel() {
-  const g = new THREE.Group(), vs = .1, hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
-  const furs = ['#5a3a20', '#4e321c', '#634127', '#563820'], fur = (x, y, z) => furs[(hash(x, y, z) * 4) | 0];
-  const E = (cx, cy, cz, rx, ry, rz) => (x, y, z) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1;
-  const body = new THREE.Group(); body.position.y = .95; g.add(body);
-  const torso = E(0, 0, -.05, .46, .42, .8), hump = E(0, .2, .42, .44, .38, .38);
-  body.add(voxels((x, y, z) => torso(x, y, z) || hump(x, y, z), [-.5, .5, -.45, .6, -.9, .85], vs, (x, y, z) => y < -.25 ? '#3e2716' : fur(x, y, z)));
-  body.add(voxels((x, y, z) => Math.abs(x) < .06 && Math.abs(y - .1) < .06 && Math.abs(z + .88) < .06, [-.1, .1, 0, .2, -.95, -.8], vs, () => '#3e2716'));   // stub tail
-  const head = new THREE.Group(); head.position.set(0, .14, .92); body.add(head);
-  const skull = E(0, 0, 0, .27, .25, .26);
-  head.add(voxels((x, y, z) => skull(x, y, z) || (Math.abs(x) < .12 && y > -.16 && y < .04 && z > .1 && z < .42) || (Math.abs(Math.abs(x) - .18) < .07 && y > .16 && y < .32 && Math.abs(z + .02) < .06),
-    [-.3, .3, -.3, .35, -.3, .45], vs, (x, y, z) => z > .3 && y > -.06 ? '#141010' : z > .14 && y < .05 && Math.abs(x) < .14 ? '#9a7650' : y > .16 && Math.abs(Math.abs(x) - .18) < .05 ? '#3e2716' : (y > .02 && y < .12 && Math.abs(Math.abs(x) - .12) < .05 && z > .17 ? '#0d0b0a' : fur(x, y, z))));
-  const legs = [];
-  for (const [x, z, fr] of [[-.27, .45, 1], [.27, .45, 1], [-.28, -.58, 0], [.28, -.58, 0]]) {
-    const piv = new THREE.Group(); piv.position.set(x, .9, z); g.add(piv);
-    piv.add(voxels((px, py, pz) => py > -.9 && py <= .05 && (px * px + pz * pz) <= (.16 - (-py) * .05) ** 2 * 1.2 || (py > -.95 && py <= -.8 && Math.abs(px) < .14 && pz > -.12 && pz < .22), [-.2, .2, -.95, .1, -.2, .25], vs, (px, py, pz) => py < -.75 ? '#2f1e12' : fur(px + x, py, pz + z)));
-    legs.push({ piv, fr, ph: (x < 0) === !!fr ? 0 : Math.PI });
-  }
-  g.userData = { legs, body, head };
-  return g;
+  const g = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), legs = []; body.position.y = .95; g.add(body); body.add(part('bear.body', { rough: .95, fur: [.085, 62, .8] })); head.position.set(0, .14, .92); body.add(head); head.add(part('bear.head', { rough: .7, fur: [.05, 95, .5] })); for (const s of [-1, 1]) head.add(gloss(.0225, s * .08, .064, .222));
+  for (const [x, z, fr] of [[-.24, .45, 1], [.24, .45, 1], [-.25, -.58, 0], [.25, -.58, 0]]) { const piv = new THREE.Group(); piv.position.set(x, .9, z); g.add(piv); piv.add(part('bear.leg', { rough: .9, fur: [.07, 66, .8] })); legs.push({ piv, fr, ph: (x < 0) === !!fr ? 0 : Math.PI }); }
+  g.userData = { legs, body, head }; return g;
 }
 export function makeBear(T, world, scene) {
   const r = world.runs.find(r => r.id === 'musala_pathway'); if (!r) return { update() {} };
@@ -273,18 +251,7 @@ export function makeHeart(T, world, scene) {
 
 // ---------- red squirrels hopping across the Musala pathway and Yastrebets 1 (harmless, just for fun) ----------
 function squirrelModel() {
-  const g = new THREE.Group(), vs = .03, hash = (x, y, z) => { const h = Math.sin(x * 157.3 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
-  const fur = (x, y, z) => ['#b4521e', '#c2622a', '#a3481a'][(hash(x, y, z) * 3) | 0], E = (cx, cy, cz, rx, ry, rz) => (x, y, z) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1;
-  const body = E(0, .13, 0, .075, .085, .14), head = E(0, .22, .14, .065, .06, .07);
-  g.add(voxels((x, y, z) => body(x, y, z) || head(x, y, z) || (Math.abs(Math.abs(x) - .04) < .016 && y > .26 && y < .32 && Math.abs(z - .13) < .016),
-    [-.1, .1, 0, .34, -.16, .22], vs, (x, y, z) => z > .19 && y > .2 && y < .24 && Math.abs(Math.abs(x) - .035) < .015 ? '#111' : z > .205 && y < .22 ? '#2a1a10' : (y < .1 || (z > .05 && y < .18)) && Math.abs(x) < .05 ? '#f1dfc2' : fur(x, y, z)));
-  const tail = new THREE.Group(); tail.position.set(0, .12, -.12); g.add(tail);
-  const curve = t => [0, Math.sin(t * 2.2) * .26 + t * .1, -.05 - Math.sin(t * 1.6) * .12 + t * t * .1];          // bushy tail curling up over the back
-  tail.add(voxels((x, y, z) => { for (let t = 0; t <= 1.0001; t += .08) { const [cx, cy, cz] = curve(t), r = .05 + Math.sin(t * Math.PI) * .035; if ((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < r * r) return true; } return false; },
-    [-.1, .1, -.05, .4, -.25, .12], vs, (x, y, z) => fur(x, y, z)));
-  const feet = []; for (const [x, z] of [[-.05, .08], [.05, .08], [-.05, -.08], [.05, -.08]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(.035, .06, .06), M('#8a3a14', .9)); f.position.set(x, .03, z); g.add(f); feet.push(f); }
-  g.userData = { tail, feet }; g.scale.setScalar(1.7); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return g;
+  const g = new THREE.Group(), tail = new THREE.Group(); g.add(part('sq.body', { rough: .95, fur: [.012, 300, .4] })); for (const s of [-1, 1]) g.add(gloss(.0088, s * .0355, .238, .147)); tail.position.set(0, .12, -.12); tail.add(part('sq.tail', { rough: 1, fur: [.021, 190, .25] })); g.add(tail); g.userData = { tail }; g.scale.setScalar(1.7); return g;
 }
 export function makeSquirrels(T, world, scene) {
   const R = rnd(4242), list = [];

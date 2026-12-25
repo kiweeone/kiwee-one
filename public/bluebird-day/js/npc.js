@@ -1,77 +1,52 @@
 import * as THREE from 'three';
+import { cloth, piece, part, plank, watch } from './cast.js';
 const rnd = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 const M = (c, r = .7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-const PALETTE = [['#1f6fd1', '#1b1b22'], ['#f2c230', '#2a2f3a'], ['#2fb38a', '#20252c'], ['#7a3fd0', '#e8e8ee'], ['#e8e3d8', '#2d3d5a'], ['#ff6f91', '#1b1b22'], ['#2b2b2f', '#8c2f2f'], ['#13a3c9', '#efefef'], ['#c4511f', '#2b3a2a'], ['#ffffff', '#1f6fd1']];
+const PALETTE = [['#2b63a8', '#23242b'], ['#d9a92f', '#2f3542'], ['#2f8f77', '#22262d'], ['#5d3a94', '#d9d9de'], ['#d8d2c4', '#33425c'], ['#c9566f', '#25252c'], ['#2c2d32', '#7d2f2f'], ['#2a8fae', '#e2e2e2'], ['#b34d22', '#31402f'], ['#e9eaec', '#2f5f9e'], ['#6d7a3a', '#2b2a28'], ['#1f3b57', '#b9a488']];
 const SKIN = ['#e8bfa0', '#d9a27a', '#c48a63', '#f0cdb4', '#a86e4b'];
 
-// tapered limb: rounded ends, radius r1 at the joint (top) to r2 at the far end, hanging down by len
-function limb(r1, r2, len, mat) {
-  const pts = [], N = 6;
-  for (let i = 0; i <= N; i++) { const a = -Math.PI / 2 + i / N * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r2, -len + Math.sin(a) * r2)); }
-  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r1, Math.sin(a) * r1)); }
-  const g = new THREE.LatheGeometry(pts, 12); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m;
-}
-const lathe = (prof, mat, sz = 1, seg = 16) => { const g = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), seg); g.scale(1, 1, sz); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; };
-function figure(R, board) {
-  const [jc, pc] = PALETTE[(R() * PALETTE.length) | 0], skin = M(SKIN[(R() * SKIN.length) | 0], .75), jm = M(jc, .62), pm = M(pc, .78), dark = M('#141418', .5), helmet = M(['#f4f4f4', '#151515', jc, '#ffcf3a', '#2a6ad6'][(R() * 5) | 0], .3, .1);
-  const lens = new THREE.MeshStandardMaterial({ color: ['#ff8a1e', '#2d7cff', '#c33cff', '#ffd23a', '#9fe8ff'][(R() * 5) | 0], roughness: .1, metalness: .85 });
-  const tag = (m, part) => { m.userData.part = part; return m; };
-  const slim = .9 + R() * .2, tall = .94 + R() * .12;
-  const fig = new THREE.Group(), pelvis = new THREE.Group(); pelvis.position.y = .87; fig.add(pelvis); fig.scale.set(slim, tall, slim);
-  // pelvis / seat of the ski pants
-  pelvis.add(tag(lathe([[0, -.13], [.11, -.12], [.155, -.06], [.16, .03], [.15, .1], [0, .1]], pm, .72), 'pants'));
-  // jacket: waist → chest → square-ish shoulders, a bit of hem flare, flatter front-to-back
-  const chest = new THREE.Group(); pelvis.add(chest);
-  const jacket = tag(lathe([[0, -.03], [.178, -.02], [.185, .04], [.168, .17], [.172, .28], [.19, .38], [.2, .45], [.185, .5], [.125, .545], [.06, .56], [0, .56]], jm, .66), 'jacket'); chest.add(jacket);
-  for (const s of [-1, 1]) { const cap = tag(new THREE.Mesh(new THREE.SphereGeometry(.068, 12, 8), jm), 'jacket'); cap.scale.set(1, .85, .9); cap.position.set(s * .19, .47, 0); cap.castShadow = true; chest.add(cap); }
-  const zip = new THREE.Mesh(new THREE.BoxGeometry(.012, .42, .01), dark); zip.position.set(0, .27, .118); chest.add(zip);
-  const collar = tag(lathe([[.06, .51], [.078, .55], [.072, .6], [.056, .605]], jm, 1, 14), 'jacket'); chest.add(collar);
-  if (R() < .35) { const hood = tag(new THREE.Mesh(new THREE.TorusGeometry(.085, .035, 8, 16, Math.PI * 1.2), jm), 'jacket'); hood.rotation.set(Math.PI / 2 + .3, 0, Math.PI * .9); hood.position.set(0, .53, -.06); chest.add(hood); }
-  if (R() < .3) { const bp = new THREE.Mesh(new THREE.BoxGeometry(.24, .3, .1), M(['#1a1a1a', '#2f5f9e', '#6b4a30'][(R() * 3) | 0], .7)); bp.position.set(0, .3, -.16); bp.castShadow = true; chest.add(bp); }
-  // neck + head: skin face, helmet shell, goggle band + lens
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.042, .048, .08, 10), M('#1a1a1a', .8)); neck.position.y = .62; chest.add(neck);
-  const head = new THREE.Group(); head.position.y = .72; chest.add(head);
-  const face = new THREE.Mesh(new THREE.SphereGeometry(.088, 16, 12), skin); face.scale.set(.86, 1.08, .95); face.position.set(0, -.01, .01); head.add(face);
-  const hel = new THREE.Mesh(new THREE.SphereGeometry(.112, 18, 12, 0, Math.PI * 2, 0, Math.PI * .56), helmet); hel.scale.set(.95, 1, 1.08); hel.position.y = .012; hel.castShadow = true; head.add(hel);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(.103, .103, .045, 20, 1, true), dark); band.position.y = .02; head.add(band);
-  const gog = new THREE.Mesh(new THREE.CylinderGeometry(.106, .104, .05, 20, 1, true, -1.05, 2.1), lens); gog.position.y = .02; head.add(gog);
-  // arms: tapered sleeves, elbow joint, gloves with a thumb
-  const arms = [];
-  for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(s * .2, .47, 0); chest.add(sh);
-    sh.add(tag(limb(.056, .047, .27, jm), 'jacket')); const el = new THREE.Group(); el.position.y = -.28; sh.add(el);
-    el.add(tag(limb(.048, .043, .24, jm), 'jacket'));
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .04, 10), dark); cuff.position.y = -.25; el.add(cuff);
-    const glove = new THREE.Mesh(new THREE.BoxGeometry(.075, .1, .05), dark); glove.position.y = -.31; glove.castShadow = true; el.add(glove);
-    const thumb = new THREE.Mesh(new THREE.BoxGeometry(.025, .05, .03), dark); thumb.position.set(-s * .045, -.29, .015); el.add(thumb);
-    arms.push({ sh, el, s });
-  }
-  // legs: baggy ski pants, knee, boot cuff, chunky boot
-  const legs = [];
-  for (const s of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(s * .088, -.05, 0); pelvis.add(hip);
-    hip.add(tag(limb(.09, .076, .37, pm), 'pants')); const kn = new THREE.Group(); kn.position.y = -.39; hip.add(kn);
-    kn.add(tag(limb(.076, .08, .31, pm), 'pants'));
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(.12, .15, .29), dark); boot.position.set(0, -.4, .035); boot.castShadow = true; kn.add(boot);
-    const toe = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .12, 10, 1, false, 0, Math.PI), dark); toe.rotation.z = Math.PI / 2; toe.position.set(0, -.44, .18); kn.add(toe);
-    legs.push({ hip, kn, s });
-  }
+const HAIR = ['#2a1b12', '#17120f', '#5b3a22', '#a37a45', '#c9a468', '#7a3318', '#8d8a86'], WOOL = ['#c23b2e', '#21476b', '#e0a528', '#1f1f24', '#e9e3d6', '#2c6b57', '#8a4a7d', '#d9d9dc'];
+const pickC = (R, a) => a[(R() * a.length) | 0];
+// A person made of clothes: pelvis > chest > head and arms, hips > knees. The joints are what the poses and the riding move.
+// o.hat: 'helmet' (riding), 'wool' (standing or sitting around), or nothing for a mix of both
+function figure(R, board, o = {}) {
+  const [jc, pc] = PALETTE[(R() * PALETTE.length) | 0], skinC = SKIN[(R() * SKIN.length) | 0], w = R() < .45, puffy = R() < .4, q = puffy ? 'B' : 'A', jm = cloth(jc, puffy ? .5 : .72), pm = cloth(pc, .82), skin = cloth(skinC, .62), dark = cloth(pickC(R, ['#17171b', '#24262c', '#2e2420']), .7), bootM = cloth(pickC(R, ['#1b1b1f', '#e9e9ea', '#2b2f38', '#b3271f']), .42), hc = pickC(R, HAIR);
+  const slim = (w ? .87 : .95) + R() * .12, tall = (w ? .93 : .97) + R() * .08, fig = new THREE.Group(), pelvis = new THREE.Group(); pelvis.position.y = .87; fig.add(pelvis); fig.scale.set(slim, tall, slim);
+  pelvis.add(piece('m.seat', pm, 'pants'));
+  const chest = new THREE.Group(); pelvis.add(chest); chest.add(piece('m.jacket' + q, jm, 'jacket'), piece('m.trim' + q, TRIM));
+  if (R() < .45) chest.add(piece('m.hood', jm, 'jacket')); else if (R() < .45) chest.add(piece('m.pack', cloth(pickC(R, ['#1d1f24', '#2f5f9e', '#5b4632', '#a3352a', '#3f5a3a']), .75)));
+  const head = new THREE.Group(); head.position.y = .72; chest.add(head); head.add(piece(w ? 'm.faceF' : 'm.faceM', skin)); if (w) head.scale.setScalar(.96);
+  if (R() < .55) head.add(piece('m.gaiter', cloth(R() < .4 ? jc : pickC(R, WOOL), .95)));
+  const wool = o.hat === 'wool' ? R() < .72 : false;
+  if (w && R() < .8) { const h = part('m.hairL', { rough: .7, fur: [.05, 170, 1.1] }); tintHair(h, hc); head.add(h); } 
+  if (wool) { const bc = pickC(R, WOOL); head.add(piece('m.beanie', cloth(bc, .98))); if (!w) { const h = part('m.hairS', { rough: .8, fur: [.05, 200, .9] }); tintHair(h, hc); head.add(h); } if (R() < .5) head.add(part('m.pom', { rough: 1, fur: [.03, 230, .1] })); }
+  else head.add(piece('m.helmet', cloth(R() < .3 ? jc : pickC(R, ['#f2f2f2', '#17171a', '#2a2d33', '#d9d2c2', '#2a6ad6', '#c4511f']), .34)), piece('m.vents', TRIM));
+  const eyes = () => { for (const s of [-1, 1]) { const e = new THREE.Mesh(EYE, EYEM); e.position.set(s * .031, .0145, .0685); head.add(e); } };
+  if (!wool) { const g = new THREE.Group(), lens = new THREE.MeshStandardMaterial({ color: pickC(R, ['#ff8a1e', '#2d7cff', '#7c4dff', '#ffc53a', '#3fd0b0', '#22252b']), roughness: .09, metalness: .55, envMapIntensity: 1.6 }); lens.emissive.copy(lens.color).multiplyScalar(.12); g.add(piece('m.goggles', dark), piece('m.lens', lens)); head.add(g); if (o.hat === 'wool' && R() < .75) { g.rotation.x = -.62; g.position.set(0, .038, -.004); eyes(); } }
+  else if (R() < .4) { const sg = new THREE.MeshStandardMaterial({ color: '#0d0d10', roughness: .1, metalness: .4 }); for (const s of [-1, 1]) { const l = new THREE.Mesh(LENS, sg); l.position.set(s * .031, .013, .083); l.rotation.y = s * .22; head.add(l); const t = new THREE.Mesh(TEMPLE, sg); t.position.set(s * .068, .018, .035); t.rotation.y = s * .12; head.add(t); } }
+  else eyes();
+  const arms = []; for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(s * .19, .465, 0); chest.add(sh); sh.add(piece('m.up' + q, jm, 'jacket')); const el = new THREE.Group(); el.position.y = -.28; sh.add(el); el.add(piece('m.fo' + q, jm, 'jacket')); const gl = piece('m.glove', dark); gl.scale.x = -s; el.add(gl); arms.push({ sh, el, s }); }
+  for (const a of arms) if (a.s > 0) a.el.children[1].material = a.el.children[1].material;
+  const legs = []; for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * .088, -.05, 0); pelvis.add(hip); hip.add(piece('m.thigh', pm, 'pants')); const kn = new THREE.Group(); kn.position.y = -.39; hip.add(kn); kn.add(piece('m.shin', pm, 'pants')); const b = piece('m.boot', bootM); b.scale.x = s; kn.add(b); legs.push({ hip, kn, s }); }
+  fig.traverse(m => { if (m.isMesh && m.scale.x < 0) { m.material = m.material.clone(); m.material.side = THREE.DoubleSide; } });
   // equipment
-  const gear = new THREE.Group(); fig.add(gear);
+  const gear = new THREE.Group(); fig.add(gear); const a = pickC(R, ['#ffffff', '#1d1d1f', '#e43b2c', '#2a6ad6', '#f6d64a', '#1fa38a']), b = pickC(R, ['#1d1d1f', '#f4f4f4', '#ff7a2f', '#123a6b', '#d9376e']);
   if (board) {
-    const bm = M(['#ffffff', '#1d1d1d', '#e43b2c', '#2a6ad6', '#f6d64a'][(R() * 5) | 0], .4);
-    const bg = new THREE.CapsuleGeometry(.13, 1.25, 4, 12); bg.rotateZ(Math.PI / 2); bg.scale(1, .12, 1.65); const bd = new THREE.Mesh(bg, bm); bd.position.y = .02; bd.rotation.y = Math.PI / 2; bd.castShadow = true; gear.add(bd);
+    const g = plank(1.55, .3, .25, .3, .1, .1, (u, v) => Math.abs(u - .5) < .1 ? b : (u * 3 + v * .35) % 1 < .16 ? b : a), bd = new THREE.Mesh(g, cloth('#ffffff', .35)); bd.castShadow = true; bd.position.y = .006; gear.add(bd);
+    for (const z of [-.25, .25]) { const d = new THREE.Mesh(BIND, DARK); d.position.set(0, .035, z); gear.add(d); const h = new THREE.Mesh(HIGH, DARK); h.position.set(-.115, .1, z); gear.add(h); }
   } else {
-    const sm = M(['#e43b2c', '#111', '#2a6ad6', '#f6d64a', '#fff'][(R() * 5) | 0], .4);
-    for (const s of [-1, 1]) { const ski = new THREE.Mesh(new THREE.BoxGeometry(.085, .025, 1.7), sm); ski.position.set(s * .12, .02, .05); ski.castShadow = true; gear.add(ski);
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(.085, .025, .14), sm); tip.position.set(s * .12, .05, .93); tip.rotation.x = -.5; gear.add(tip); }
-    for (const a of arms) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 1.15, 5), M('#c9ccd2', .4, .6)); pole.position.y = -.5; pole.rotation.x = .35; a.el.add(pole); a.pole = pole; }
+    const g = plank(1.72, .118, .078, .105, .025, .14, (u, v) => u > .82 ? b : Math.abs(v) > .72 ? b : u > .3 && u < .42 ? '#2a2b2f' : a), sm = cloth('#ffffff', .35);
+    for (const s of [-1, 1]) { const ski = new THREE.Mesh(g, sm); ski.position.set(s * .12, .006, .05); ski.castShadow = true; gear.add(ski); { const d = new THREE.Mesh(TOE, DARK); d.position.set(s * .12, .024, .06); gear.add(d); } }
+    for (const m of arms) { const pole = new THREE.Group(); const t = new THREE.Mesh(SHAFT, POLE); t.castShadow = true; const gr = new THREE.Mesh(GRIP, DARK); gr.position.y = .5; const bk = new THREE.Mesh(BASKET, DARK); bk.position.y = -.5; pole.add(t, gr, bk); pole.position.set(0, -.8, .19); pole.rotation.x = .35 - .72; pole.position.set(0, -.5, 0); pole.rotation.x = .35; m.el.add(pole); m.pole = pole; }
   }
-  return { fig, pelvis, chest, head, arms, legs, board };
+  watch(fig); return { fig, pelvis, chest, head, arms, legs, board, hands: true };
 }
+const EYE = new THREE.SphereGeometry(.0128, 12, 9), EYEM = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#e2dbd3'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#4a3322'; g.beginPath(); g.ellipse(16, 16, 5.6, 7.6, 0, 0, 7); g.fill(); g.fillStyle = '#0c0806'; g.beginPath(); g.ellipse(16, 16, 2.7, 3.6, 0, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.offset.x = .0; return new THREE.MeshStandardMaterial({ map: t, roughness: .12 }); })();
+const LENS = new THREE.SphereGeometry(.024, 14, 10); LENS.scale(1, .78, .28); const TEMPLE = new THREE.BoxGeometry(.004, .008, .09), DARK = M('#1a1b1f', .55), POLE = M('#c9ccd2', .35, .6), SHAFT = new THREE.CylinderGeometry(.0085, .006, 1.12, 7), GRIP = new THREE.CapsuleGeometry(.016, .1, 3, 8), BASKET = new THREE.CylinderGeometry(.045, .03, .012, 12), BIND = new THREE.BoxGeometry(.24, .03, .13), HIGH = new THREE.BoxGeometry(.014, .13, .1), TOE = new THREE.BoxGeometry(.066, .022, .4), TRIM = cloth('#131316', .5), HM = {};
+function tintHair(h, c) { for (const m of [h, h.children[0]]) { const k = m.material.uuid + c; if (!HM[k]) { HM[k] = m.material.clone(); HM[k].onBeforeCompile = m.material.onBeforeCompile; HM[k].customProgramCacheKey = m.material.customProgramCacheKey; HM[k].color.set(c); } m.material = HM[k]; } }
 export { figure, rnd };
 // recolour a figure's jacket (used for the ski patrol and the injured skier)
-export function dress(f, jacket, pants) { const jm = M(jacket, .6), pm = pants ? M(pants, .75) : null; f.fig.traverse(o => { if (!o.isMesh) return; if (o.userData.part === 'jacket') o.material = jm; else if (pm && o.userData.part === 'pants') o.material = pm; }); }
+export function dress(f, jacket, pants) { const jm = cloth(jacket, .66), pm = pants ? cloth(pants, .8) : null; f.fig.traverse(o => { if (!o.isMesh) return; if (o.userData.part === 'jacket') o.material = jm; else if (pm && o.userData.part === 'pants') o.material = pm; }); }
 
 // ---------- après-ski crowd: little groups standing and chatting at the bottom ----------
 export function makeCrowd(T, scene, spots) {
@@ -81,7 +56,7 @@ export function makeCrowd(T, scene, spots) {
     for (let k = 0; k < 15 && T.sample(T.groom, gx, gz) > 20; k++) gx += 3;   // never stand on a piste
     const gy = T.heightAt(gx, gz), speaker0 = (R() * n) | 0;
     for (let i = 0; i < n; i++) {
-      const board = R() < .5, f = figure(R, board); const gear = f.fig.children[1]; f.fig.remove(gear);
+      const board = R() < .5, f = figure(R, board, { hat: 'wool' }); const gear = f.fig.children[1]; f.fig.remove(gear);
       f.arms.forEach(a => a.pole && a.el.remove(a.pole));
       if (i === 0 && T.pushOff) [gx, gz] = T.pushOff(gx, gz, 5.5);   // no group on the magic carpet
       const a = i / n * Math.PI * 2 + R() * .4, r = .85 + R() * .25, x = gx + Math.cos(a) * r, z = gz + Math.sin(a) * r;
@@ -92,8 +67,9 @@ export function makeCrowd(T, scene, spots) {
       // gear planted in the snow beside them
       const gm = M(['#e43b2c', '#1d1d1d', '#2a6ad6', '#f6d64a', '#ffffff'][(R() * 5) | 0], .4), side = R() < .5 ? -1 : 1;
       const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(.75), tan = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(.35 * side);
-      if (board) { const bg = new THREE.CapsuleGeometry(.13, 1.15, 4, 12); bg.scale(1.65, 1, .12); const bd = new THREE.Mesh(bg, gm); bd.position.set(x + out.x + tan.x, f.fig.position.y + .72, z + out.z + tan.z); bd.rotation.set(-.12, a, 0); bd.castShadow = true; scene.add(bd); }
-      else for (const k of [-.06, .06]) { const sk = new THREE.Mesh(new THREE.BoxGeometry(.085, 1.7, .025), gm); sk.position.set(x + out.x + tan.x + k, f.fig.position.y + .8, z + out.z + tan.z); sk.rotation.set(0, a, k * 1.5); sk.castShadow = true; scene.add(sk); }
+      const gc = '#' + gm.color.getHexString();
+      if (board) { const bd = new THREE.Mesh(plank(1.5, .3, .25, .3, .1, .1, (u, v) => (u * 2.5 + v * .4) % 1 < .2 ? '#1b1b1f' : gc), cloth('#ffffff', .35)); bd.position.set(x + out.x + tan.x, f.fig.position.y + .6, z + out.z + tan.z); bd.rotation.set(-Math.PI / 2 - .1, 0, 0); bd.rotation.order = 'YXZ'; bd.rotation.y = a; bd.castShadow = true; scene.add(bd); }
+      else for (const k of [-.055, .055]) { const sk = new THREE.Mesh(plank(1.7, .118, .078, .105, .025, .14, (u, v) => u > .82 || Math.abs(v) > .72 ? '#1b1b1f' : gc), cloth('#ffffff', .35)); sk.position.set(x + out.x + tan.x + Math.cos(a) * k, f.fig.position.y + .72, z + out.z + tan.z - Math.sin(a) * k); sk.rotation.order = 'YXZ'; sk.rotation.set(-Math.PI / 2 - .06, a, 0); sk.castShadow = true; scene.add(sk); }
       // some hold a drink
       let cup = null; if (R() < .45) { cup = new THREE.Group(); const c = new THREE.Mesh(new THREE.CylinderGeometry(.04, .034, .1, 12), cupM), top = new THREE.Mesh(new THREE.CylinderGeometry(.036, .036, .005, 12), bevM); top.position.y = .048; cup.add(c, top); cup.position.set(0, -.34, .03); f.arms[1].el.add(cup); }
       people.push({ f, cup, ph: R() * 6.28, sp: .7 + R() * .6, talk: i === speaker0, grp: people.length - i, i, n, yaw0: f.fig.rotation.y });
@@ -127,7 +103,7 @@ export function makeDiners(T, scene, seats, frac = .62) {
   const plateM = M('#f4f2ec', .4), foodM = [M('#c8742c', .7), M('#e2c15a', .7), M('#8a3b2a', .6), M('#5f8f3a', .7)], mugM = M('#d9472b', .5), beerM = M('#c98a12', .2), bottleM = M('#3e6b2a', .2);
   for (const s of seats) {
     if (R() > frac) continue;
-    const f = figure(R, false); const gear = f.fig.children[1]; f.fig.remove(gear); f.arms.forEach(a => a.pole && a.el.remove(a.pole));
+    const f = figure(R, false, { hat: 'wool' }); const gear = f.fig.children[1]; f.fig.remove(gear); f.arms.forEach(a => a.pole && a.el.remove(a.pole));
     f.fig.position.set(s.p.x, s.p.y - .47, s.p.z); f.fig.rotation.y = s.yaw; scene.add(f.fig);
     // sitting pose: thighs forward on the bench, shins down
     f.pelvis.position.y = .53; f.pelvis.rotation.set(0, 0, 0); f.chest.rotation.set(.12, 0, 0);

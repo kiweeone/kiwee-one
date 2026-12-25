@@ -1,7 +1,8 @@
 // The reindeer in the yard of Tsarska Bistritsa. Come close and he tells the story of the place, in English or Bulgarian.
 // Facts checked against: Samokov History Museum (chronology), BNR, Wikipedia (EN/BG), vestnikstroitel.bg, photomoments.bg, hotelela.com (Simeon II on the mule lift).
 import * as THREE from 'three';
-import { voxels } from './extras.js';
+import { part, gloss, plank } from './cast.js';
+import { figure, dress, rnd } from './npc.js';
 
 const V3 = THREE.Vector3, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const TALE = [
@@ -27,46 +28,24 @@ export const TALE = [
 for (const c of TALE) c.bg = c.bg.map(s => s.replace(/(\d) (г\.)/g, '$1\u00a0$2'));
 const UI = { en: { next: 'Go on', end: 'Thank you, reindeer!', src: 'Sources: Samokov History Museum, BNR, Wikipedia' }, bg: { next: 'Разказвай', end: 'Благодаря ти, елене!', src: 'Източници: Исторически музей Самоков, БНР, Уикипедия' } };
 
-const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
-const E = (cx, cy, cz, rx, ry, rz) => (x, y, z) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1;
-const seg = (a, b, r) => (x, y, z) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, t = clamp(((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / L, 0, 1); return (x - a[0] - d[0] * t) ** 2 + (y - a[1] - d[1] * t) ** 2 + (z - a[2] - d[2] * t) ** 2 <= r * r; };
 function deerModel() {
-  const g = new THREE.Group(), vs = .06, furs = ['#8a6a4c', '#7e6045', '#947355', '#866549'], fur = (x, y, z) => furs[(hash(x, y, z) * 4) | 0], pale = (x, y, z) => hash(x, y, z) > .5 ? '#ece4d6' : '#dfd4c2';
-  const body = new THREE.Group(); body.position.y = 1.08; g.add(body);
-  const torso = E(0, 0, -.05, .29, .3, .66), chest = E(0, .03, .42, .27, .32, .3);
-  body.add(voxels((x, y, z) => torso(x, y, z) || chest(x, y, z), [-.36, .36, -.36, .42, -.78, .78], vs, (x, y, z) => y < -.18 || z < -.58 ? pale(x, y, z) : fur(x, y, z)));
-  body.add(voxels(E(0, .12, -.74, .06, .11, .06), [-.12, .12, 0, .3, -.84, -.62], vs, pale));
-  const neck = new THREE.Group(); neck.position.set(0, .16, .54); body.add(neck);                         // white mane down the front
-  neck.add(voxels((x, y, z) => seg([0, -.1, -.02], [0, .5, .26], .16 + Math.max(0, .1 - y * .16))(x, y, z), [-.3, .3, -.3, .6, -.3, .54], vs, (x, y, z) => z > .02 + y * .42 ? pale(x, y, z) : fur(x, y, z)));
-  const head = new THREE.Group(); head.position.set(0, .56, .32); neck.add(head);
-  const skull = E(0, .02, 0, .15, .16, .19), muz = seg([0, -.02, .1], [0, -.09, .36], .09);
-  head.add(voxels((x, y, z) => skull(x, y, z) || muz(x, y, z), [-.2, .2, -.22, .22, -.22, .5], vs, (x, y, z) => z > .38 ? '#2a211b' : z > .24 ? pale(x, y, z) : y > -.02 && y < .08 && Math.abs(x) > .1 && z > .03 && z < .12 ? '#14100d' : fur(x, y, z)));
-  const jaw = new THREE.Group(); jaw.position.set(0, -.1, .08); jaw.add(voxels(seg([0, -.02, .02], [0, -.05, .22], .05), [-.1, .1, -.12, .06, -.06, .3], vs, pale)); head.add(jaw);
-  const ears = []; for (const s of [-1, 1]) { const e = new THREE.Group(); e.position.set(s * .13, .1, -.06); e.add(voxels(seg([0, 0, 0], [s * .2, .06, -.04], .05), [-.3, .3, -.08, .16, -.14, .1], vs, (x, y, z) => Math.abs(x) > .06 && z > -.03 ? '#e6cdb6' : fur(x, y, z))); head.add(e); ears.push(e); }
-  // antlers: a long beam that sweeps back and then forward, with tines, a palm at the top and a brow tine over the nose
-  const horn = (x, y, z) => hash(x, y, z) > .4 ? '#d8c19c' : '#c7ad84', V = .045;
-  for (const s of [-1, 1]) { const P = [[.07, .14, -.05], [.2, .34, -.2], [.36, .62, -.3], [.44, .9, -.2], [.4, 1.12, 0], [.32, 1.26, .16]].map(p => [p[0] * s, p[1], p[2]]), f = []; for (let i = 1; i < P.length; i++) f.push(seg(P[i - 1], P[i], .036));
-    for (const [a, b] of [[P[0], [s * .06, .26, .24]], [[s * .06, .26, .24], [s * .03, .36, .32]], [P[1], [s * .3, .42, .06]], [[s * .3, .42, .06], [s * .3, .56, .14]], [P[2], [s * .5, .66, -.46]], [P[3], [s * .58, 1.04, -.28]], [P[3], [s * .56, 1.06, -.06]], [P[4], [s * .52, 1.28, .02]], [P[4], [s * .36, 1.36, -.02]]]) f.push(seg(a, b, .03));
-    head.add(voxels((x, y, z) => f.some(q => q(x, y, z)), s > 0 ? [0, .66, .1, 1.44, -.52, .4] : [-.66, 0, .1, 1.44, -.52, .4], V, horn)); }
-  const legs = []; for (const [x, z] of [[-.17, .42], [.17, .42], [-.17, -.46], [.17, -.46]]) { const p = new THREE.Group(); p.position.set(x, 1, z); g.add(p);
-    p.add(voxels((a, b, c) => b <= .06 && b > -1 && a * a + c * c <= (b > -.4 ? .115 + b * .1 : .062) ** 2 || (b <= -.9 && b > -1.0 && Math.abs(a) < .075 && c > -.08 && c < .11), [-.18, .18, -1, .06, -.18, .18], vs, (a, b, c) => b < -.88 ? '#241c17' : b < -.5 ? '#5f4835' : fur(a + x, b, c + z))); legs.push(p); }
+  const g = new THREE.Group(), F = [.034, 105, .75], at = (p, n, x, y, z, o = { rough: .95, fur: F }) => { const q = new THREE.Group(); q.position.set(x, y, z); if (n) q.add(part(n, o)); p.add(q); return q; };
+  const body = at(g, 'deer.body', 0, 1.08, 0), neck = at(body, 'deer.neck', 0, .16, .54, { rough: .95, fur: [.075, 85, 1] }), head = at(neck, 'deer.head', 0, .56, .32, { rough: .85, fur: [.026, 170, .4] }), jaw = at(head, 'deer.jaw', 0, -.1, .08, { rough: .9, fur: [.018, 170, .3] }), ears = [];
+  for (const s of [-1, 1]) { ears.push(at(head, s < 0 ? 'deer.earL' : 'deer.earR', s * .085, .085, -.06, { rough: .95, fur: [.022, 170, .3] })); head.add(part(s < 0 ? 'deer.hornL' : 'deer.hornR', { rough: .75 })); head.add(gloss(.026, s * .1, .046, .1)); }
+  const legs = []; for (const [x, z] of [[-.15, .42], [.15, .42], [-.15, -.5], [.15, -.5]]) legs.push(at(g, z > 0 ? 'deer.legF' : 'deer.legH', x, 1, z, { rough: .95, fur: [.03, 110, .7] }));
   // Maya's old scarf, teal and cream
-  const wool = (a) => ['#0f6d6c', '#efe7d2'][((a * 9) | 0) & 1], sc = new THREE.Group(); sc.position.set(0, .16, .1); neck.add(sc); sc.rotation.x = .42;
-  sc.add(voxels((x, y, z) => { const r = Math.hypot(x, z * .95); return r > .19 && r < .285 && Math.abs(y) < .085; }, [-.3, .3, -.1, .1, -.3, .3], vs, (x, y, z) => wool((Math.atan2(z, x) + Math.PI) * 1.2)));
-  const tail = new THREE.Group(); tail.position.set(.12, -.04, .27); tail.add(voxels((x, y, z) => Math.abs(x) < .075 && Math.abs(z) < .035 && y < 0 && y > -.5, [-.1, .1, -.5, 0, -.04, .04], .05, (x, y, z) => wool(-y))); sc.add(tail);
+  const sc = at(neck, 'deer.scarf', 0, .16, .09, { rough: 1 }); sc.rotation.x = .42; const tail = at(sc, 'deer.tail', .12, -.04, .27, { rough: 1 });
   g.userData = { body, neck, head, jaw, ears, legs, tail }; return g;
 }
 // 1930: a mule, a rope and three skiers in wool caps
 function muleLift() {
-  const g = new THREE.Group(), vs = .08, furs = ['#6b5546', '#5f4b3d', '#75604f'], fur = (x, y, z) => furs[(hash(x, y, z) * 3) | 0], M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .85 }), box = (p, w, h, d, x, y, z, c) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
-  const mule = new THREE.Group(); g.add(mule); const torso = E(0, 1.12, 0, .3, .3, .66);
-  mule.add(voxels((x, y, z) => torso(x, y, z) || seg([0, 1.25, .5], [0, 1.72, .86], .15)(x, y, z) || seg([0, 1.74, .86], [0, 1.52, 1.2], .12)(x, y, z) || seg([-.09, 1.84, .8], [-.13, 2.14, .74], .05)(x, y, z) || seg([.09, 1.84, .8], [.13, 2.14, .74], .05)(x, y, z) || seg([0, 1.2, -.62], [0, .7, -.78], .05)(x, y, z), [-.36, .36, .6, 2.2, -.9, 1.36], vs, (x, y, z) => z > 1.12 ? '#cdbba6' : (y > 1.72 && z < .82 && Math.abs(x) < .06) || (z < -.66 && y < .9) ? '#2c211a' : z > .1 && z < .28 && y > .9 ? '#8c2f24' : fur(x, y, z)));
-  const legs = []; for (const [x, z] of [[-.17, .42], [.17, .42], [-.17, -.44], [.17, -.44]]) { const p = new THREE.Group(); p.position.set(x, .98, z); box(p, .13, .98, .14, 0, -.49, 0, '#5a4739'); box(p, .15, .12, .18, 0, -.92, .01, '#211913'); mule.add(p); legs.push(p); }
+  const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .85 }), box = (p, w, h, d, x, y, z, c) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+  const mule = new THREE.Group(); g.add(mule); mule.add(part('mule.body', { rough: .95, fur: [.022, 120, .6] })); for (const s of [-1, 1]) mule.add(gloss(.024, s * .098, 1.74, .93));
+  const legs = []; for (const [x, z] of [[-.15, .42], [.15, .42], [-.15, -.48], [.15, -.48]]) { const p = new THREE.Group(); p.position.set(x, .98, z); p.add(part('mule.leg', { rough: .95, fur: [.02, 120, .6] })); mule.add(p); legs.push(p); }
   const rope = box(g, .035, .035, 7.6, 0, 1.02, -4.2, '#c9a86a'), men = [];
-  [['#7b2d26', '#e8dfc8'], ['#2f4a63', '#c23b2e'], ['#4c5b36', '#d9a441']].forEach(([coat, cap], i) => { const m = new THREE.Group(); m.position.set(i % 2 ? -.34 : .34, 0, -3 - i * 2.05); const c = new THREE.Group(); m.add(c);
-    for (const s of [-1, 1]) { box(m, .09, .04, 2.1, s * .13, .03, .1, '#a9743c'); box(m, .09, .1, .1, s * .13, .08, 1.14, '#a9743c').rotation.x = -.7; box(c, .15, .75, .18, s * .13, .45, 0, '#3a3530'); box(c, .12, .12, .3, s * .13, .11, .03, '#2a1f17'); }
-    box(c, .46, .62, .28, 0, 1.12, .02, coat); box(c, .24, .26, .24, 0, 1.58, .04, '#e2b591'); box(c, .28, .14, .28, 0, 1.74, .03, cap); box(c, .1, .1, .1, 0, 1.86, .03, cap); box(c, .3, .1, .27, 0, 1.44, .04, cap);
-    for (const s of [-1, 1]) { const a = box(c, .12, .13, .62, s * .22 * (i % 2 ? -1 : 1) * -1 * .6 + (i % 2 ? .1 : -.1), 1.14, .34, coat); a.rotation.x = .12; } c.rotation.x = -.12; g.add(m); men.push(c); });
+  // three skiers in wool caps, long wooden skis
+  [['#7b2d26', '#3a3530', 11], ['#2f4a63', '#4a4036', 23], ['#4c5b36', '#2c2a2e', 37]].forEach(([coat, trousers, seed], i) => { const m = new THREE.Group(); m.position.set(i % 2 ? -.34 : .34, 0, -3 - i * 2.05); const f = figure(rnd(seed), false, { hat: 'wool', old: true }); dress(f, coat, trousers); f.fig.remove(f.fig.children[1]); f.arms.forEach(a => a.el.remove(a.pole)); m.add(f.fig); const wood = plank(2.2, .1, .085, .09, .0, .2, () => '#a9743c'), wm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }); for (const s of [-1, 1]) { const k = new THREE.Mesh(wood, wm); k.position.set(s * .1, .01, .15); k.castShadow = true; m.add(k); }
+    f.pelvis.position.y = .84; f.pelvis.rotation.x = -.16; f.chest.rotation.x = .1; f.legs.forEach(l => { l.hip.rotation.x = -.18; l.kn.rotation.x = .34; }); const near = i % 2 ? 0 : 0; f.arms.forEach((a, k) => { const rope = (a.s > 0) === !!(i % 2); a.sh.rotation.set(rope ? -1.05 : -.95, 0, rope ? 0 : -a.s * -.35); a.el.rotation.x = rope ? -.45 : -.6; }); g.add(m); men.push(f.fig); });
   g.userData = { mule, legs, rope, men }; return g;
 }
 

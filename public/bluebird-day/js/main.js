@@ -14,6 +14,8 @@ import { makePeakPin, makeSpotPin, makePatrol, makeBear, makeHeart, makeSquirrel
 import { makeRider } from './rider.js';
 import { makeLoot } from './loot.js';
 import { makeTale } from './tale.js';
+import { makeYeti } from './yeti.js';
+import { updatePeople } from './cast.js';
 import { RIDERS, label, textsFor } from './riders.js';
 import { makeMusala } from './musala.js';
 import { addCrazy, clearCrazy, crazySign } from './crazy.js';
@@ -226,7 +228,7 @@ function resetRun(which) { adminRun = false; carpetRide = null; cocoaHint = fals
   route = which; const s = startPos(which); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride';
   rider.setGear(true); rider.mug.visible = false;
   for (const f of furniture.flakes) { f.got = false; f.s.visible = true; }
-  loot.clear(); tale.reset(); flakes = 0; topSpeed = 0; bigAir = 0; wipes = 0; runT = 0; started = false; lastRun = -1; trickPts = 0; bestTrick = ''; guide.idx = -1;
+  loot.clear(); tale.reset(); yeti.reset(); flakes = 0; topSpeed = 0; bigAir = 0; wipes = 0; runT = 0; started = false; lastRun = -1; trickPts = 0; bestTrick = ''; guide.idx = -1;
   trees.update(s.p.x, s.p.z, true); camSnap = true; bear.reset(); heart.reset(); squirrels.reset(); seenMu.clear(); park.reset(); combo.n = 0; combo.pts = 0; $('combo').classList.remove('on'); bestCombo = null; roofT = 0; if (view.on) exitView(true);
 }
 function showTrick(t, sub) { const el = $('trick'); el.innerHTML = `${t}<small>${sub}</small>`; el.classList.add('on'); clearTimeout(showTrick.h); showTrick.h = setTimeout(() => el.classList.remove('on'), 1700); }
@@ -682,15 +684,23 @@ addEventListener('pagehide', () => flushKm(true)); document.addEventListener('vi
 
 // ---------- the reindeer in the palace yard tells the story of the place ----------
 const tale = makeTale({ T, world, scene, mobile: MOBILE, trees, lifts });
+const yeti = makeYeti({ T, scene, rider }), talker = () => tale.st.on ? tale : yeti.st.on ? yeti : null;
+function startYeti() { const S = rider.S; if (view.on) exitView(true); learn.stop(); comboEnd(false); EXPO = R.toneMappingExposure; yeti.start(S); acc = 0; for (const k in keys) keys[k] = 0; yetiTalk('ask'); }
+function yetiTalk(k) { for (let i = 0; i < 6; i++) setTimeout(() => yeti.st.on && blip(62 + Math.random() * 34, .15, 'triangle', .16), i * 170 + Math.random() * 60); if (k === 'more') setTimeout(chime, 500); }
+yeti.onStep = yetiTalk;
+let EXPO = R.toneMappingExposure; yeti.onEnd = (joined, silent) => { const S = rider.S; R.toneMappingExposure = EXPO; pipeSeen = true; S.still = false; S.mode = 'ride'; cam.clearViewOffset(); $('fade').style.opacity = '0'; for (const k in keys) keys[k] = 0; S.charge = 0; input.pop = false; if (silent) return;
+  const [x, z] = T.pipe.point(10, 0), q = T.pipe.at(x, z, {}); rider.setStart(T, new THREE.Vector3(x, 0, z), Math.atan2(q.tx, q.tz)); S.mode = 'ride'; S.vel.set(q.tx, 0, q.tz).multiplyScalar(15); camSnap = true; acc = 0; if (mode !== 'ride') return;
+  toast(joined ? '😮‍💨 Easy now… drop back in slowly' : '🫴 Thrown back by a yeti!', 2600); if (joined) chime(); else thump(.4); secrets.find('yeti'); };
 function startTale() { const S = rider.S; if (view.on) exitView(true); if (S.wipe > 0) return; learn.stop(); $('taleBtn').style.display = 'none'; tale.start(S); acc = 0; for (const k in keys) keys[k] = 0; taleTalk(); }
 function taleTalk() { for (let i = 0; i < 7; i++) setTimeout(() => tale.st.on && blip(150 + Math.random() * 70, .09, 'triangle', .07), i * 130 + Math.random() * 40); }
-tale.onStep = taleTalk; taleOff = () => { if (tale.st.on) tale.end(false); $('taleBtn').style.display = 'none'; };
+tale.onStep = taleTalk; taleOff = () => { if (tale.st.on) tale.end(false); yeti.reset(); $('taleBtn').style.display = 'none'; };
 tale.onEnd = done => { const S = rider.S; S.mode = 'ride'; S.still = false; cam.clearViewOffset(); $('fade').style.opacity = '0'; S.h = tale.exitH(S.pos); S.vel.set(Math.sin(S.h), 0, Math.cos(S.h)).multiplyScalar(2); for (const k in keys) keys[k] = 0; S.charge = 0; input.pop = false; camSnap = true; trees.update(S.pos.x, S.pos.z, true); if (done && mode === 'ride') { chime(); secrets.find('deer'); } };
-$('taN').onclick = () => tale.go(1); $('taB').onclick = () => tale.go(-1); $('taX').onclick = () => tale.end(false); document.querySelectorAll('#taL button').forEach(b => b.onclick = () => tale.setLang(b.dataset.l));
+const shut = () => { if (yeti.st.on) yeti.close(); else tale.end(false); };
+$('taN').onclick = () => (talker() || tale).go(1); $('taB').onclick = () => (talker() || tale).go(-1); $('taX').onclick = shut; document.querySelectorAll('#taL button').forEach(b => b.onclick = () => (talker() || tale).setLang(b.dataset.l));
 $('taleBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode === 'ride' && !paused) startTale(); });
-addEventListener('keydown', e => { if (!tale.st.on) { if (e.code === 'KeyE' && mode === 'ride' && !nearLift && $('taleBtn').style.display === 'block') { e.stopImmediatePropagation(); startTale(); } return; }
-  e.stopImmediatePropagation(); if (e.target.closest && e.target.closest('#tale button') && (e.code === 'Space' || e.code === 'Enter')) return; if (['Space', 'Enter', 'ArrowRight', 'KeyE', 'KeyD'].includes(e.code)) { e.preventDefault(); if (!e.repeat) tale.go(1); } else if (['ArrowLeft', 'KeyA'].includes(e.code)) tale.go(-1); else if (e.code === 'Escape') tale.end(false); }, true);
-function updateTale(dt) { const S = rider.S; rider.sync(dt, T); rider.pose(dt, input); tale.update(dt, T0, S); const f = tale.camera(dt, cam, S, $('tale').getBoundingClientRect()); $('fade').style.opacity = String(f); sun.position.copy(cam.position).addScaledVector(sunDir, 200); sun.target.position.copy(cam.position).addScaledVector(cam.getWorldDirection(new THREE.Vector3()).setY(0), 12); }
+addEventListener('keydown', e => { if (!talker()) { if (e.code === 'KeyE' && mode === 'ride' && !nearLift && $('taleBtn').style.display === 'block') { e.stopImmediatePropagation(); startTale(); } return; }
+  e.stopImmediatePropagation(); if (e.target.closest && e.target.closest('#tale button') && (e.code === 'Space' || e.code === 'Enter')) return; if (['Space', 'Enter', 'ArrowRight', 'KeyE', 'KeyD'].includes(e.code)) { e.preventDefault(); if (!e.repeat) talker().go(1); } else if (['ArrowLeft', 'KeyA'].includes(e.code)) talker().go(-1); else if (e.code === 'Escape') shut(); }, true);
+function updateTale(dt) { const S = rider.S, tk = talker(); if (tk === yeti) yeti.sip(dt, T0, S); rider.sync(dt, T); if (tk === yeti) yeti.level(); rider.pose(dt, input); if (tk === yeti) { yeti.after(); R.toneMappingExposure = EXPO * 1.5; } tk.update(dt, T0, S); const f = tk.camera(dt, cam, S, $('tale').getBoundingClientRect()); $('fade').style.opacity = String(f); sun.position.copy(cam.position).addScaledVector(sunDir, 200); sun.target.position.copy(cam.position).addScaledVector(cam.getWorldDirection(new THREE.Vector3()).setY(0), 12); }
 function giveHoney() { showTrick('🍯 Honey!', 'a gift from the bear'); toast('🐻 The bear gave you a jar of honey!', 3200); chime(); setTimeout(chime, 180); trickPts += 300; honey++; secrets.find('honey'); }
 let honey = 0;
 
@@ -708,9 +718,9 @@ const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
 const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
 function frame() {
   const dt = Math.min(.05, clock.getDelta()); T0 += dt;
-  lifts.update(dt, cam.position); for (const s of huts.spin) s.rotation.y += dt * 7;
+  updatePeople(cam); lifts.update(dt, cam.position); for (const s of huts.spin) s.rotation.y += dt * 7;
   if (mode === 'ride' && (window.__pause || paused || photoOpen)) { rider.pose(dt, input); }
-  else if (mode === 'ride' && tale.st.on) updateTale(dt);
+  else if (mode === 'ride' && talker()) updateTale(dt);
   else if (mode === 'ride' && view.on) { updateView(dt); squirrels.update(dt, T0, rider.S, null); if (bear.update(dt, T0, rider.S, false) === 'honey') giveHoney(); updViewBtn(); trees.update(rider.S.pos.x, rider.S.pos.z); drawMini(); sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos); }
   else if (mode === 'ride') {
     readInput(dt); input.steer *= rider.S.wipe > 0 ? 0 : 1;
@@ -788,7 +798,7 @@ function frame() {
     for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); { const sp0 = Math.hypot(S.vel.x, S.vel.z); S.vel.addScaledVector(v, Math.max(0, Math.min(10 / 3.6, 95 / 3.6 - sp0)));   /* yellow: +10 km/h, up to 95 */ S.boost = Math.max(S.boost, f.trail ? 1.6 : 2.4); if (!f.trail) showTrick('+10 km/h', 'yellow flake'); } $('spd').parentElement.classList.remove('boost'); void $('spd').offsetWidth; $('spd').parentElement.classList.add('boost'); } }
     // the gorge: a warning before the edge, a welcome in the pipe
     if (gorgeT > 0) gorgeT -= dt; else if (gorge.heads(S)) { gorgeT = 9; toast('⚠️ Big drop ahead · half pipe below', 2200); blip(440, .12, 'square', .06); setTimeout(() => blip(440, .12, 'square', .06), 190); }
-    { const q = tale.update(dt, T0, S), b = $('taleBtn'), sh = q === 'again' ? 'block' : 'none'; if (b.style.display !== sh) b.style.display = sh; if (q === 'start') startTale(); }
+    { const q = tale.update(dt, T0, S), b = $('taleBtn'), sh = q === 'again' ? 'block' : 'none'; if (b.style.display !== sh) b.style.display = sh; if (q === 'start') startTale(); if (yeti.update(dt, T0, S) === 'start') startYeti(); }
     if (!palaceSeen && Math.abs(S.pos.x - 1210) < 62 && Math.abs(S.pos.z + 3492) < 105) { palaceSeen = true; toast('🏰 You found Tsarska Bistritsa, the royal hunting palace', 4200); chime(); }
     if (!kingSeen && S.pos.x > 2600 && Math.hypot(S.pos.x - huts.sit.cottage.x, S.pos.z - huts.sit.cottage.z) < 48) { kingSeen = true; secrets.find('king'); toast("👑 Sitnyakovo, the King's Cottage · built for Tsar Ferdinand in 1904", 4200); chime(); }
     if (!S.air && S.pos.x > 1238 && S.pos.x < 1480 && S.pos.z < -3240) { const w = T.river.water(S.pos.x, S.pos.z); if (w > S.pos.y - .4) {   // the Bistritsa never freezes: it slows her down and splashes
@@ -893,7 +903,7 @@ function frame() {
 }
 function respawnNear() {
   // back onto the nearest piste centre, facing downhill
-  const S = rider.S; let best = null, bd = 1e9; const pp = T.pipe.near(S.pos.x, S.pos.z);
+  const S = rider.S; let best = null, bd = 1e9; const pp = T.pipe.near(S.pos.x, S.pos.z); if (yeti.inPit(S.pos)) { rider.setStart(T, S.pos.clone(), S.h); camSnap = true; return; }   // crashed into the yeti's hole: he takes it from there
   if (pp) { const d = S.vel.x * pp.tx + S.vel.z * pp.tz < 0 ? -1 : 1, q = T.pipe.at(...T.pipe.point(clamp(pp.s, 6, T.pipe.L - 12), 0)), [x, z] = T.pipe.point(q.s, 0); rider.setStart(T, new THREE.Vector3(x, 0, z), Math.atan2(q.tx * d, q.tz * d)); S.vel.set(q.tx * d, 0, q.tz * d).multiplyScalar(7); camSnap = true; return; }   // back on the floor of the half pipe, rolling
   for (const r of runs) for (let i = 0; i < r.pts.length - 1; i++) { const p = r.pts[i], d = (p[0] - S.pos.x) ** 2 + (p[2] - S.pos.z) ** 2; if (d < bd) { bd = d; best = [r, i]; } }
   const [r, i] = best, a = r.pts[i], b = r.pts[i + 1];
@@ -933,5 +943,5 @@ function spawnAt(x, z, h) {
   rider.setStart(T, p, h); rider.S.mode = 'ride'; trees.update(x, z, true); camSnap = true; for (const k in keys) keys[k] = 0;
 }
 let admin = null; adminOn().catch(() => false).then(ok => { admin = makeAdmin({ secrets, key: ok, T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); });
-window.__ok = true; window.__game = { npcs, loot, tale, startTale, setWho, get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
+window.__up = updatePeople; window.__ok = true; window.__game = { bear, squirrels, npcs, loot, tale, yeti, startYeti, startTale, setWho, get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

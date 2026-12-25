@@ -4,6 +4,7 @@ export function makeSecrets({ T, world, park, HBD, onFind, onUnlock }) {
     ['fonfon', '✈️', 'Fonfon big air', 'Left of the mid station there is a bump. Fly, and land on the blue path', 803, -2050],
     ['crazy', '💀', 'Crazy Downhill', 'The wild line from the Yastrebets hut straight down to the Musala pathway, without a wipeout', 48, 109],
     ['pipe', '🌊', 'The half pipe', 'Look at the bottom of the gorge', ...T.pipe.point(T.pipe.L * .5, 0)],
+    ['yeti', '🧌', 'Someone in the hole', 'Beside the drop-in there is a place nobody can ride out of', 570, -1071],
     ['palace', '🏰', 'Tsarska Bistritsa', 'A path leaves Yastrebets 1 into the forest, on the right', 1205, -3470],
     ['deer', '🦌', 'The storyteller', 'Someone in the palace yard knows every story. Hear him out', 1209, -3486],
     ['king', '👑', "The King's Cottage", 'The long green way round from the top of Sitnyakovo passes a royal door', 2703, -1842],

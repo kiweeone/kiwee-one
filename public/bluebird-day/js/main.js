@@ -15,7 +15,8 @@ import { addCrazy, clearCrazy, crazySign } from './crazy.js';
 import { makeSecrets } from './secrets.js';
 import { makePark } from './park.js';
 import { addSolids } from './solids.js';
-import { makeNPCs, makeCrowd, makeDiners } from './npc.js';
+import { makeCrowd, makeDiners } from './npc.js';
+import { makeNPCs } from './npcai.js';
 
 const BASE = document.querySelector('meta[name="game-base"]')?.content || './';
 const $ = id => document.getElementById(id);
@@ -67,6 +68,9 @@ const mus = makeMusala(T, world, scene);
     for (const p of dense) for (const w of T.solidHash.get(Math.floor(p[0] / 64) + ',' + Math.floor(p[2] / 64)) || []) {
     if (w.top || w.off) continue; if (Math.hypot(p[0] - w.cx, p[2] - w.cz) > Math.hypot(w.hu, w.hv) + rad) continue; if (w.clear) w.clear(p[0], p[2], rad); else if (T.wallAt(p[0], p[2], T.heightAt(p[0], p[2]) + .05) === w) w.off = true; } } }   // every building: rideable roof, solid walls
 const park = makePark(T, world, scene);
+// lift stations stay open: nothing grows where people queue, and a clear way from the piste to the Markudjik 0 J-bar
+{ const ends = []; for (const [k, l] of Object.entries(world.lifts)) if (k !== 'gondola') for (const p of [l.path[0], l.path[l.path.length - 1]]) ends.push([p[0], p[2], k === 'markudjik_0' ? 33 : 17]); const b = world.lifts.markudjik_0.path, c = world.lifts.markudjik_carpet.path[0], seg = (t, x0, z0, x1, z1, r) => { const dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz))); return Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < r; };
+  trees.remove(t => ends.some(e => Math.hypot(t.x - e[0], t.z - e[1]) < e[2]) || seg(t, b[0][0], b[0][2], c[0], c[2], 24) || seg(t, b[0][0], b[0][2], b[0][0] + 45, b[0][2] - 20, 20) || b.some((p, i) => i && seg(t, b[i - 1][0], b[i - 1][2], p[0], p[2], 4.5))); }
 trees.remove(t => (t.x - 505) ** 2 + (t.z + 3452) ** 2 < 27 * 27);   // no spruces in front of the Finish Line terrace, only its beeches
 trees.remove(t => { if (t.z > -3380) return false; for (const [x, z, r] of T.village || []) if ((x - t.x) ** 2 + (z - t.z) ** 2 < r * r) return true; return false; });
 { const c = huts.cafe.position, B = world.nodes.finish_gondola_base, ox = Math.sin(huts.cafe.rotation.y), oz = Math.cos(huts.cafe.rotation.y), px = c.x + ox * 13, pz = c.z + oz * 13, dx = px - B[0], dz = pz - B[2], l2 = dx * dx + dz * dz;   // open view from the base square to the cocoa hut
@@ -87,7 +91,8 @@ if (T.carpetDist) trees.remove(t => T.carpetDist(t.x, t.z)[0] < 4.5);   // clear
 const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
 progress(.6, 'Maya is putting her boots on…');
 const rider = await makeRider(BASE, scene);
-const npcs = makeNPCs(T, world, scene, MOBILE ? 16 : 30);
+const npcs = makeNPCs(T, world, scene, MOBILE ? 18 : 32, { puff: (...a) => puff(...a) });
+let bumpT = 0; const bumped = () => { const S = rider.S; S.vel.x *= .72; S.vel.z *= .72; if (performance.now() - bumpT > 4000) { bumpT = performance.now(); toast('Oops! Mind the others', 1600); } };
 const pin = makePeakPin(world, scene);
 // après-ski crowd around the café and the gondola base, kept clear of Maya's cocoa spot
 const crowd = (() => { const cf = huts.cafe.position, o = new THREE.Vector3(Math.sin(huts.cafe.rotation.y), 0, Math.cos(huts.cafe.rotation.y)), l = new THREE.Vector3(-o.z, 0, o.x), fb = world.nodes.finish_gondola_base;
@@ -680,7 +685,7 @@ function frame() {
       else if (e.rail !== undefined) {   // slid a box, the container or the pipe
         const nm = (e.spin >= 180 ? e.spin + ' ' : '') + (e.side ? 'Boardslide' : '50-50') + ' · ' + e.name, pts = Math.round((120 + e.rail * 320 + (e.side ? 120 : 0) + (e.spin / 180) * 120) * (e.clean ? 1 : .6));
         secrets.find('slide'); trickPts += pts; comboAdd(pts); if (!bestTrick) bestTrick = { n: 0, s: nm }; showTrick(nm, `${e.rail.toFixed(1)} s slide · +${pts}${e.clean ? '' : ' · stalled'}`); blip(e.clean ? 784 : 440, .16, 'triangle', .13); }
-      else if (e === 'wipe') { wipes++; thump(.6); comboEnd(true); roofT = 0; toast(wallHit ? 'Ouch! Straight into the wall…' : 'Wipeout! Shake it off…', 1400); wallHit = false; setTimeout(() => respawnNear(), 1500); }
+      else if (e === 'wipe') { wipes++; npcs.react('wipe', S.pos); thump(.6); comboEnd(true); roofT = 0; toast(wallHit ? 'Ouch! Straight into the wall…' : 'Wipeout! Shake it off…', 1400); wallHit = false; setTimeout(() => respawnNear(), 1500); }
       else if (e.land) {
         thump(Math.min(.6, .2 + e.hard * .05)); if (e.land > bigAir) bigAir = e.land; emit(S.pos, new THREE.Vector3(0, 1.5, 0), 40, 3); if (S.pow > .5) puff(S.pos, new THREE.Vector3(S.vel.x * .2, 1.6, S.vel.z * .2), 60, 3.2, 1.6);
         const GN = { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' }, GP = { indy: 150, nose: 180, tail: 180, method: 250 };
@@ -689,7 +694,7 @@ function frame() {
         const pts = Math.round(((e.spin / 180) * 120 + (e.grab ? GP[e.grab] : 0) + e.land * 80 + (e.up || 0) * 45 + (e.flips || 0) * (e.fdir > 0 ? 400 : 450) * (e.flips > 1 ? 1.25 : 1)) * (e.clean ? 1 : .5));
         const tv = e.spin + (e.flips || 0) * 400; if (e.clean && e.flips && e.fdir > 0) secrets.find('flip'); if (e.clean && e.spin >= 720) secrets.find('spin');
         trickPts += pts; comboAdd(pts); if (tv > (bestTrick.n || 0) || (!bestTrick && e.grab)) bestTrick = { n: tv, s: name };
-        showTrick(name, `${e.up > .4 ? e.up.toFixed(1) + ' m above the lip' : e.land.toFixed(1) + ' s air'} · +${pts}${e.clean ? '' : ' · sketchy'}`);
+        if (e.clean) npcs.react('trick', S.pos); showTrick(name, `${e.up > .4 ? e.up.toFixed(1) + ' m above the lip' : e.land.toFixed(1) + ' s air'} · +${pts}${e.clean ? '' : ' · sketchy'}`);
         blip(e.clean ? 880 : 440, .18, 'triangle', .14); if (e.clean && (e.spin >= 360 || e.flips)) setTimeout(() => blip(1320, .25, 'triangle', .12), 90);
       }
     }
@@ -810,7 +815,7 @@ function frame() {
   { const S = rider.S, ride = mode === 'ride' && !carpetRide; streaks.update(cam.position, S.vel, ride && !view.on); if (!neckBone) rider.root.traverse(o => { if (!neckBone && o.isBone && /neck/i.test(o.name)) neckBone = o; });
     const show = rider.root.visible && !!neckBone && mode !== 'cocoa'; if (show) { rider.root.updateMatrixWorld(true); neckBone.getWorldPosition(nkP); bdP.copy(nkP).setY(nkP.y - .35); nkP.y += .03; const hy = rider.root.matrixWorld.elements; nkP.x += hy[8] * -.1 + hy[0] * .02; nkP.z += hy[10] * -.1 + hy[2] * .02; } scarf.update(dt, nkP, S.vel, bdP, show);
     calmT = ride && !S.air && !combo.n && Math.hypot(S.vel.x, S.vel.z) > 5 && !paused ? calmT + dt : 0; document.body.classList.toggle('calm', calmT > 3.5); } T.update(cam); tracks.ambient(cam.position); pin && pin.update(T0, cam.position); for (const p of pins) p.update(T0, mode === 'ride' ? cam.position : { x: 1e6, z: 1e6 });
-  if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400); moreCrowd.update(dt, T0, true); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
+  if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos, { cam, vel: rider.S.vel, air: rider.S.air, ride: mode === 'ride' && rider.S.wipe <= 0, hit: bumped }); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400, rider.S.pos); moreCrowd.update(dt, T0, true, rider.S.pos); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt); updPuff(dt);
   cam.layers[mode === 'title' ? 'disable' : 'enable'](1); for (const f of furniture.flakes) if (!f.got) { f.s.layers.set(1); f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
   if (!window.__noRender) R.render(scene, cam);
@@ -857,5 +862,5 @@ function spawnAt(x, z, h) {
   rider.setStart(T, p, h); rider.S.mode = 'ride'; trees.update(x, z, true); camSnap = true; for (const k in keys) keys[k] = 0;
 }
 let admin = null; adminOn().catch(() => false).then(ok => { admin = makeAdmin({ secrets, key: ok, T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); });
-window.__ok = true; window.__game = { get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
+window.__ok = true; window.__game = { npcs, get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

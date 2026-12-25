@@ -69,62 +69,6 @@ function figure(R, board) {
   }
   return { fig, pelvis, chest, head, arms, legs, board };
 }
-function poseFig(f, lean, flex, t) {
-  const { pelvis, chest, head, arms, legs, board } = f;
-  if (board) {
-    pelvis.rotation.set(0, Math.PI / 2 - .5, 0); pelvis.position.y = .84 - flex * .13;
-    chest.rotation.set(.18, -.35, lean * .2);
-    head.rotation.set(0, -.9, 0);
-    legs.forEach(({ hip, kn, s }) => { hip.rotation.set(-.35 - flex * .5, 0, s * .32); kn.rotation.set(.75 + flex * .8, 0, 0); hip.position.z = 0; });
-    arms.forEach(({ sh, el, s }) => { sh.rotation.set(-.4, 0, s * (.5 + flex * .2)); el.rotation.set(-.4, 0, 0); });
-  } else {
-    pelvis.rotation.set(0, 0, 0); pelvis.position.y = .83 - flex * .15;
-    chest.rotation.set(.32 + flex * .15, 0, lean * .25); head.rotation.set(-.25, 0, 0);
-    legs.forEach(({ hip, kn, s }) => { hip.rotation.set(-.55 - flex * .4, 0, s * .03); kn.rotation.set(.85 + flex * .7, 0, 0); });
-    arms.forEach(({ sh, el, s, pole }) => { sh.rotation.set(-.55 + Math.sin(t * 2 + s) * .08, 0, s * .22); el.rotation.set(-.75, 0, 0); });
-  }
-}
-
-export function makeNPCs(T, world, scene, count = 14) {
-  const R = rnd(77), byId = Object.fromEntries(world.runs.map(r => [r.id, r]));
-  const ROUTES = [
-    ['haramia', 'yastrebets_1', 'yastrebets_1_direct'],
-    ['haramia', 'popangelov', 'popangelov_lower', 'popangelov_path', 'yastrebets_1_lower'],
-    ['haramia', 'yastrebets_3', 'yastrebets_3_lower', 'yastrebets_1_lower'],
-    ['popangelov', 'popangelov_lower', 'popangelov_path'], ['yastrebets_3', 'yastrebets_3_lower'], ['markudjik_3'], ['markudjik_2b'], ['markudjik_1'], ['suhar'], ['fonfon', 'yastrebets_1', 'yastrebets_1_direct'], ['markudjik_2a'], ['link_646083', 'musala_pathway', 'musala_pathway_to_gondola_base'], ['suhar_1'], ['yastrebets_1_lower'], ['haramia', 'fonfon'],
-  ].map(ids => { const pts = []; for (const id of ids) { const r = byId[id]; if (!r) continue; for (const p of r.pts) pts.push({ x: p[0], z: p[2], w: p[3] }); } const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)); return { pts, s, L: s[s.length - 1] }; }).filter(r => r.L > 200);
-  const npcs = [];
-  for (let i = 0; i < count; i++) {
-    const f = figure(R, R() < .45); scene.add(f.fig);
-    const route = ROUTES[i % ROUTES.length];
-    npcs.push({ f, route, d: R() * route.L, v: 7 + R() * 5, ph: R() * 6.28, freq: .35 + R() * .3, amp: .25 + R() * .35, prev: new THREE.Vector3(), lean: 0, yaw: 0 });
-  }
-  const at = (r, d) => { let i = 1; while (i < r.s.length - 1 && r.s[i] < d) i++; const a = r.pts[i - 1], b = r.pts[i], t = (d - r.s[i - 1]) / ((r.s[i] - r.s[i - 1]) || 1); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, w: a.w + (b.w - a.w) * t, dx: b.x - a.x, dz: b.z - a.z }; };
-  const tmp = new THREE.Vector3();
-  function update(dt, t, player) {
-    for (const n of npcs) {
-      const r = n.route; n.d += n.v * dt;
-      if (n.d > r.L) { n.d = 0; n.v = 7 + Math.random() * 5; }
-      const c = at(r, n.d), L = Math.hypot(c.dx, c.dz) || 1, nx = -c.dz / L, nz = c.dx / L;
-      const o = Math.sin(t * n.freq * 2 + n.ph) * c.w * n.amp;
-      let x = c.x + nx * o, z = c.z + nz * o; if (T.pushOff) [x, z] = T.pushOff(x, z, 4);
-      // give the player some room
-      const px = player.x - x, pz = player.z - z, pd = Math.hypot(px, pz); if (pd < 6) { x -= px / pd * (6 - pd); z -= pz / pd * (6 - pd); }
-      const y = T.heightAt(x, z); tmp.set(x, y, z);
-      const vx = tmp.x - n.prev.x, vz = tmp.z - n.prev.z;
-      if (vx * vx + vz * vz > 1e-6) { const yaw = Math.atan2(vx, vz); let d = yaw - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 6); }
-      const latA = Math.cos(t * n.freq * 2 + n.ph) * n.freq * 2 * c.w * n.amp * n.freq * 2;
-      n.lean += (-latA * .05 - n.lean) * Math.min(1, dt * 4);
-      n.prev.copy(tmp);
-      n.f.fig.position.copy(tmp); n.f.fig.rotation.set(0, n.yaw, 0); n.f.fig.rotateZ(n.lean);
-      poseFig(n.f, n.lean * 3, .4 + Math.abs(n.lean) * 2, t);
-      // speed: a bit faster on steep parts
-      const ahead = at(r, Math.min(r.L, n.d + 10)), drop = y - T.heightAt(ahead.x, ahead.z); n.v += (6 + drop * .9 - n.v) * dt * .3; n.v = Math.max(4, Math.min(18, n.v));
-    }
-  }
-  return { npcs, update };
-}
-
 export { figure, rnd };
 // recolour a figure's jacket (used for the ski patrol and the injured skier)
 export function dress(f, jacket, pants) { const jm = M(jacket, .6), pm = pants ? M(pants, .75) : null; f.fig.traverse(o => { if (!o.isMesh) return; if (o.userData.part === 'jacket') o.material = jm; else if (pm && o.userData.part === 'pants') o.material = pm; }); }
@@ -156,14 +100,18 @@ export function makeCrowd(T, scene, spots) {
     }
   }
   let swapT = 0;
-  function update(dt, t, near) {
+  function update(dt, t, near, me) {
     if (!near) return;
     swapT -= dt; if (swapT < 0) { swapT = 2.5 + Math.random() * 3; for (let g = 0; g < people.length;) { const n = people[g].n, s = (Math.random() * n) | 0; for (let i = 0; i < n; i++) people[g + i].talk = i === s; g += n; } }
     for (const p of people) {
       const { f } = p, w = t * p.sp + p.ph;
       f.pelvis.rotation.z = Math.sin(w * .6) * .03; f.chest.rotation.y = Math.sin(w * .4) * .12;
-      f.head.rotation.set(p.talk ? Math.sin(w * 3) * .06 - .05 : -.08, Math.sin(w * .5) * .35, 0);
+      let look = Math.sin(w * .5) * .35; const md = me ? Math.hypot(me.x - f.fig.position.x, me.z - f.fig.position.z) : 99;   // Maya arrives: heads turn, some wave
+      if (md < 16) { const r = Math.atan2(me.x - f.fig.position.x, me.z - f.fig.position.z) - f.fig.rotation.y, q = Math.atan2(Math.sin(r), Math.cos(r)); if (Math.abs(q) < 2) look = Math.max(-1.2, Math.min(1.2, q)); if (!p.seen) { p.seen = true; p.wv = p.ph > 3.4 ? 2.4 : 0; } } else if (md > 45) p.seen = false;
+      p.hy = (p.hy || 0) + (look - (p.hy || 0)) * Math.min(1, dt * 5); p.wv = Math.max(0, (p.wv || 0) - dt);
+      f.head.rotation.set(p.talk ? Math.sin(w * 3) * .06 - .05 : -.08, p.hy, 0);
       f.arms.forEach(({ sh, el, s }, k) => {
+        if (p.wv > 0 && k === 0) { sh.rotation.set(0, 0, s * 2.6); el.rotation.set(0, 0, s * Math.sin(t * 9) * .5); return; }
         if (p.cup && k === 1) { sh.rotation.set(-.35, 0, s * .12); el.rotation.set(-1.25 - (Math.sin(w * .5) > .93 ? .5 : 0), 0, 0); return; }
         if (p.talk) { sh.rotation.set(-.5 - Math.sin(w * 2.2 + k) * .2, 0, s * (.2 + Math.sin(w * 1.7 + k) * .1)); el.rotation.set(-1.1 - Math.sin(w * 3.1 + k) * .35, 0, 0); }
         else { sh.rotation.set(-.08, 0, s * .1); el.rotation.set(-.25, 0, 0); }

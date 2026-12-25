@@ -11,6 +11,7 @@ import { adminOn, makeAdmin } from './admin.js';
 import { makePeakPin, makeSpotPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
 import { makeRider } from './rider.js';
 import { makeLoot } from './loot.js';
+import { makeTale } from './tale.js';
 import { RIDERS, label, textsFor } from './riders.js';
 import { makeMusala } from './musala.js';
 import { addCrazy, clearCrazy, crazySign } from './crazy.js';
@@ -216,7 +217,7 @@ function resetRun(which) { adminRun = false; carpetRide = null; cocoaHint = fals
   route = which; const s = startPos(which); rider.setStart(T, s.p, s.h); rider.S.mode = 'ride';
   rider.setGear(true); rider.mug.visible = false;
   for (const f of furniture.flakes) { f.got = false; f.s.visible = true; }
-  loot.clear(); flakes = 0; topSpeed = 0; bigAir = 0; wipes = 0; runT = 0; started = false; lastRun = -1; trickPts = 0; bestTrick = ''; guide.idx = -1;
+  loot.clear(); tale.reset(); flakes = 0; topSpeed = 0; bigAir = 0; wipes = 0; runT = 0; started = false; lastRun = -1; trickPts = 0; bestTrick = ''; guide.idx = -1;
   trees.update(s.p.x, s.p.z, true); camSnap = true; bear.reset(); heart.reset(); squirrels.reset(); seenMu.clear(); park.reset(); combo.n = 0; combo.pts = 0; $('combo').classList.remove('on'); bestCombo = null; roofT = 0; if (view.on) exitView(true);
 }
 function showTrick(t, sub) { const el = $('trick'); el.innerHTML = `${t}<small>${sub}</small>`; el.classList.add('on'); clearTimeout(showTrick.h); showTrick.h = setTimeout(() => el.classList.remove('on'), 1700); }
@@ -325,8 +326,9 @@ function updateCam(dt) {
 }
 
 // ---------- modes ----------
+let taleOff = () => {};
 function setMode(m) { trees.see.on.value = 0;
-  mode = m; document.body.dataset.mode = m; rider.root2.visible = false; if (m !== 'ride') loot.clear();
+  mode = m; document.body.dataset.mode = m; rider.root2.visible = false; if (m !== 'ride') { loot.clear(); taleOff(); }
   $('hud').style.display = m === 'ride' ? '' : 'none'; $('pads').style.display = m === 'ride' && MOBILE ? '' : 'none';
   if (m !== 'ride') { nearLift = null; $('liftBtn').style.display = 'none'; hikeShown = false; $('hikeBtn').style.display = 'none'; if (view.on) exitView(true); view.near = null; $('viewBtn').style.display = 'none'; }
   if (m === 'title') { rider.root.visible = true; rider.setGear(true); rider.mug.visible = false; rider.S.mode = 'wave'; const w = waveSpot(); rider.setStart(T, w.p, w.h); }
@@ -651,6 +653,17 @@ rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null) kmTotal = +t;
 setInterval(() => { flushKm(); rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null && !kmSending) { kmTotal = +t; showKm(); } }); }, 30000);
 addEventListener('pagehide', () => flushKm(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) flushKm(true); });
 
+// ---------- the reindeer in the palace yard tells the story of the place ----------
+const tale = makeTale({ T, world, scene, mobile: MOBILE, trees, lifts });
+function startTale() { const S = rider.S; if (view.on) exitView(true); if (S.wipe > 0) return; learn.stop(); $('taleBtn').style.display = 'none'; tale.start(S); acc = 0; for (const k in keys) keys[k] = 0; taleTalk(); }
+function taleTalk() { for (let i = 0; i < 7; i++) setTimeout(() => tale.st.on && blip(150 + Math.random() * 70, .09, 'triangle', .07), i * 130 + Math.random() * 40); }
+tale.onStep = taleTalk; taleOff = () => { if (tale.st.on) tale.end(false); $('taleBtn').style.display = 'none'; };
+tale.onEnd = done => { const S = rider.S; S.mode = 'ride'; S.still = false; cam.clearViewOffset(); $('fade').style.opacity = '0'; S.h = tale.exitH(S.pos); S.vel.set(Math.sin(S.h), 0, Math.cos(S.h)).multiplyScalar(2); for (const k in keys) keys[k] = 0; S.charge = 0; input.pop = false; camSnap = true; trees.update(S.pos.x, S.pos.z, true); if (done && mode === 'ride') { chime(); secrets.find('deer'); } };
+$('taN').onclick = () => tale.go(1); $('taB').onclick = () => tale.go(-1); $('taX').onclick = () => tale.end(false); document.querySelectorAll('#taL button').forEach(b => b.onclick = () => tale.setLang(b.dataset.l));
+$('taleBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode === 'ride' && !paused) startTale(); });
+addEventListener('keydown', e => { if (!tale.st.on) { if (e.code === 'KeyE' && mode === 'ride' && !nearLift && $('taleBtn').style.display === 'block') { e.stopImmediatePropagation(); startTale(); } return; }
+  e.stopImmediatePropagation(); if (e.target.closest && e.target.closest('#tale button') && (e.code === 'Space' || e.code === 'Enter')) return; if (['Space', 'Enter', 'ArrowRight', 'KeyE', 'KeyD'].includes(e.code)) { e.preventDefault(); if (!e.repeat) tale.go(1); } else if (['ArrowLeft', 'KeyA'].includes(e.code)) tale.go(-1); else if (e.code === 'Escape') tale.end(false); }, true);
+function updateTale(dt) { const S = rider.S; rider.sync(dt, T); rider.pose(dt, input); tale.update(dt, T0, S); const f = tale.camera(dt, cam, S, $('tale').getBoundingClientRect()); $('fade').style.opacity = String(f); sun.position.copy(cam.position).addScaledVector(sunDir, 200); sun.target.position.copy(cam.position).addScaledVector(cam.getWorldDirection(new THREE.Vector3()).setY(0), 12); }
 function giveHoney() { showTrick('🍯 Honey!', 'a gift from the bear'); toast('🐻 The bear gave you a jar of honey!', 3200); chime(); setTimeout(chime, 180); trickPts += 300; honey++; secrets.find('honey'); }
 let honey = 0;
 
@@ -670,6 +683,7 @@ function frame() {
   const dt = Math.min(.05, clock.getDelta()); T0 += dt;
   lifts.update(dt, cam.position); for (const s of huts.spin) s.rotation.y += dt * 7;
   if (mode === 'ride' && (window.__pause || paused || photoOpen)) { rider.pose(dt, input); }
+  else if (mode === 'ride' && tale.st.on) updateTale(dt);
   else if (mode === 'ride' && view.on) { updateView(dt); squirrels.update(dt, T0, rider.S, null); if (bear.update(dt, T0, rider.S, false) === 'honey') giveHoney(); updViewBtn(); trees.update(rider.S.pos.x, rider.S.pos.z); drawMini(); sun.position.copy(rider.S.pos).addScaledVector(sunDir, 200); sun.target.position.copy(rider.S.pos); }
   else if (mode === 'ride') {
     readInput(dt); input.steer *= rider.S.wipe > 0 ? 0 : 1;
@@ -744,6 +758,7 @@ function frame() {
     for (const f of furniture.flakes) if (!f.got) { const dx = f.x - S.pos.x, dz = f.z - S.pos.z; if (dx * dx + dz * dz < 5.5 && Math.abs(f.s.position.y - S.pos.y - 1) < 2.5) { f.got = true; f.s.visible = false; flakes++; chime(); const v = S.vel.lengthSq() > .5 ? S.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)); { const sp0 = Math.hypot(S.vel.x, S.vel.z); S.vel.addScaledVector(v, Math.max(0, Math.min(10 / 3.6, 95 / 3.6 - sp0)));   /* yellow: +10 km/h, up to 95 */ S.boost = Math.max(S.boost, f.trail ? 1.6 : 2.4); if (!f.trail) showTrick('+10 km/h', 'yellow flake'); } $('spd').parentElement.classList.remove('boost'); void $('spd').offsetWidth; $('spd').parentElement.classList.add('boost'); } }
     // the gorge: a warning before the edge, a welcome in the pipe
     if (gorgeT > 0) gorgeT -= dt; else if (gorge.heads(S)) { gorgeT = 9; toast('⚠️ Big drop ahead · half pipe below', 2200); blip(440, .12, 'square', .06); setTimeout(() => blip(440, .12, 'square', .06), 190); }
+    { const q = tale.update(dt, T0, S), b = $('taleBtn'), sh = q === 'again' ? 'block' : 'none'; if (b.style.display !== sh) b.style.display = sh; if (q === 'start') startTale(); }
     if (!palaceSeen && Math.abs(S.pos.x - 1210) < 62 && Math.abs(S.pos.z + 3492) < 105) { palaceSeen = true; toast('🏰 You found Tsarska Bistritsa, the royal hunting palace', 4200); chime(); }
     if (!S.air && S.pos.x > 1238 && S.pos.z < -3240) { const w = T.river.water(S.pos.x, S.pos.z); if (w > S.pos.y - .4) {   // the Bistritsa never freezes: it slows her down and splashes
       const v = Math.hypot(S.vel.x, S.vel.z), k = v > 3 ? Math.exp(-1.5 * dt) : 1; S.vel.x *= k; S.vel.z *= k; if (v > 1) puff(S.pos.clone(), new THREE.Vector3(S.vel.x * .3, 2.2, S.vel.z * .3), 3, 1.6, .7); secrets.find('splash'); if (!splashed) { splashed = true; toast('💦 Splash! The Bistritsa never freezes', 2600); } } }
@@ -884,5 +899,5 @@ function spawnAt(x, z, h) {
   rider.setStart(T, p, h); rider.S.mode = 'ride'; trees.update(x, z, true); camSnap = true; for (const k in keys) keys[k] = 0;
 }
 let admin = null; adminOn().catch(() => false).then(ok => { admin = makeAdmin({ secrets, key: ok, T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); });
-window.__ok = true; window.__game = { npcs, loot, setWho, get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
+window.__ok = true; window.__game = { npcs, loot, tale, startTale, setWho, get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

@@ -151,7 +151,7 @@ function taper(r1, r2, len, mat) {
   const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), mat); m.castShadow = true; return m;
 }
 // voxel bear: every part is a cloud of little cubes sampled from simple shapes – chunky, pixel-art look
-function voxels(inside, [x0, x1, y0, y1, z0, z1], vs, color) {
+export function voxels(inside, [x0, x1, y0, y1, z0, z1], vs, color) {
   const pts = [];
   for (let x = x0; x <= x1; x += vs) for (let y = y0; y <= y1; y += vs) for (let z = z0; z <= z1; z += vs) if (inside(x, y, z)) pts.push([x, y, z]);
   const m = new THREE.InstancedMesh(new THREE.BoxGeometry(vs, vs, vs), new THREE.MeshStandardMaterial({ roughness: .9 }), pts.length), mt = new THREE.Matrix4(), c = new THREE.Color();

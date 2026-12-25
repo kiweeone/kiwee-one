@@ -91,7 +91,7 @@ if (T.carpetDist) trees.remove(t => T.carpetDist(t.x, t.z)[0] < 4.5);   // clear
 const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
 progress(.6, 'Maya is putting her boots on…');
 const rider = await makeRider(BASE, scene);
-const npcs = makeNPCs(T, world, scene, MOBILE ? 18 : 32, { puff: (...a) => puff(...a) });
+const npcs = makeNPCs(T, world, scene, MOBILE ? 13 : 24, { puff: (...a) => puff(...a) });
 let bumpT = 0; const bumped = () => { const S = rider.S; S.vel.x *= .72; S.vel.z *= .72; if (performance.now() - bumpT > 4000) { bumpT = performance.now(); toast('Oops! Mind the others', 1600); } };
 const pin = makePeakPin(world, scene);
 // après-ski crowd around the café and the gondola base, kept clear of Maya's cocoa spot

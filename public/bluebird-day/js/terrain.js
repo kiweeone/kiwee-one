@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { K } from './scale.js';
 import { pipeShape } from './pipe.js';
 import { shapeRiver } from './bistritsa.js';
@@ -157,16 +158,19 @@ roughnessFactor=mix(.82,.6,groom);`)
     const m = new THREE.Mesh(undefined, mat); m.receiveShadow = true; m.matrixAutoUpdate = false;
     chunks.push({ ci, cj, cx: G.x0 + (cj + .5) * CH, cz: G.z0 + (ci + .5) * CH, geo: [], lv: -1, m }); group.add(m);
   }
+  const supers = new Map();   // far away, sixteen snow tiles are drawn as one
   function update(cam) {
     uniforms.uCam.value.copy(cam.position);
     for (const c of chunks) {
       const d = Math.hypot(c.cx - cam.position.x, c.cz - cam.position.z) - CH * .7;
       const lv = d < 200 ? 0 : d < 700 ? 1 : d < 1700 ? 2 : 3;
-      if (lv !== c.lv) { c.geo[lv] ||= buildChunk(c.ci, c.cj, LV[lv]); c.m.geometry = c.geo[lv]; c.lv = lv; }
+      if (lv !== c.lv) { c.geo[lv] ||= buildChunk(c.ci, c.cj, LV[lv]); c.m.geometry = c.geo[lv]; c.lv = lv; c.sup.dirty = true; }
     }
+    for (const s of supers.values()) if (s.dirty) { s.dirty = false; const far = s.list.every(c => c.lv === 3); if (far !== s.m.visible) { s.m.visible = far; for (const c of s.list) c.m.visible = !far; } }
   }
   // prebuild coarse levels so the first frame has something everywhere
-  for (const c of chunks) { c.geo[3] = buildChunk(c.ci, c.cj, 32); c.m.geometry = c.geo[3]; c.lv = 3; }
+  for (const c of chunks) { c.geo[3] = buildChunk(c.ci, c.cj, 32); c.m.geometry = c.geo[3]; c.lv = 3; const k = (c.ci >> 2) + ',' + (c.cj >> 2); c.sup = supers.get(k) || supers.set(k, { list: [], m: null, dirty: true }).get(k); c.sup.list.push(c); }
+  for (const s of supers.values()) { const g = mergeGeometries(s.list.map(c => c.geo[3])); g.computeBoundingSphere(); s.m = new THREE.Mesh(g, mat); s.m.receiveShadow = true; s.m.matrixAutoUpdate = false; s.m.visible = false; group.add(s.m); }
 
   // ---------- backdrop: wider mountains incl. Musala ----------
   // high-res Musala massif (separate patch); the coarse backdrop sinks under it

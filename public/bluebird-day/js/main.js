@@ -1,5 +1,7 @@
 import { COCOA2 } from './sitnyakovo.js';
-import { meltHouses } from './still.js';
+import { meltHouses, sliceRows } from './still.js';
+import { setEye } from './cull.js';
+import { graphics, makePace } from './pace.js';
 import { makeLights, makeStreaks } from './extrasnow.js';
 import { scaleWorld } from './scale.js';
 import { makeTracks, makePowder } from './snow.js';
@@ -15,7 +17,7 @@ import { makeRider } from './rider.js';
 import { makeLoot } from './loot.js';
 import { makeTale } from './tale.js';
 import { makeYeti } from './yeti.js';
-import { updatePeople } from './cast.js';
+import { updatePeople, detail as people } from './cast.js';
 import { RIDERS, label, textsFor } from './riders.js';
 import { makeMusala } from './musala.js';
 import { addCrazy, clearCrazy, crazySign } from './crazy.js';
@@ -33,13 +35,13 @@ const progress = (p, t) => { $('lbar').style.width = (p * 100).toFixed(0) + '%';
 
 // ---------- renderer / scene ----------
 let LITE = false; try { LITE = sessionStorage.getItem('bbd-lite') === '1'; } catch (_) {}   // set after the phone ran out of graphics memory once
-const R = new THREE.WebGLRenderer({ antialias: !MOBILE || devicePixelRatio < 2.5, powerPreference: 'high-performance' });
+const GPU = graphics(), R = new THREE.WebGLRenderer({ antialias: !GPU.soft && ( !MOBILE || devicePixelRatio < 2.5), powerPreference: 'high-performance' });
 R.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1.1 : MOBILE ? 1.6 : 2));
 // a phone short of graphics memory drops the 3D picture and leaves a flat blue page: start again with less detail instead
 R.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (document.hidden) return; const again = LITE; try { sessionStorage.setItem('bbd-lite', '1'); } catch (_) {}
   if (!again) location.reload(); else { const b = $('err'); b.textContent = 'Your phone ran out of graphics memory. Close a few other tabs, then tap here to try again.'; b.style.display = 'block'; b.onclick = () => location.reload(); } });
 R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = .98;
-R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.shadowMap.enabled = true; R.shadowMap.type = GPU.small || GPU.soft ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 $('stage').appendChild(R.domElement);
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(62, 1, .15, 30000);
@@ -93,6 +95,7 @@ trees.remove(t => { const p = T.pipe.near(t.x, t.z); return p && Math.abs(p.t) <
   trees.remove(t => { for (const p of h.get((t.x / C | 0) + ',' + (t.z / C | 0)) || []) { const w = p[3] + 2; if ((p[0] - t.x) ** 2 + (p[2] - t.z) ** 2 < w * w) return true; } return false; }); }
 for (const l of Object.values(lifts.lifts)) if (l.chair) { const A = l.pts[0], L = Math.hypot(l.pts[l.pts.length - 1].x - A.x, l.pts[l.pts.length - 1].z - A.z); trees.remove(t => { const x = t.x - A.x, z = t.z - A.z, u = x * l.dir.x + z * l.dir.z, v = x * l.side.x + z * l.side.z; return u > -12 && u < L + 12 && v < 10.5 && v > -6.5; }); }   // room for the chairs and for the camera beside them
 if (T.carpetDist) trees.remove(t => T.carpetDist(t.x, t.z)[0] < 4.5);   // clear the forest off the magic carpet
+for (const f of furniture.flakes) { f.s.updateMatrixWorld(true); f.s.matrixAutoUpdate = false; }   // they hang still
 { // one colour per line: no yellow flakes on a kicker's ride-in or inside the park lane
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
   const zones = park.kickers.map(k => [k.x - k.ux * 50, k.z - k.uz * 50, k.x + k.ux * 25, k.z + k.uz * 25, 9]);
@@ -124,7 +127,7 @@ const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE
 const pTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .13, map: pTex, transparent: true, depthWrite: false, opacity: .9 })); pts.frustumCulled = false; scene.add(pts);
 let pi = 0;
-const melted = window.__melted = meltHouses(scene);   // fewer draw calls
+const melted = window.__melted = meltHouses(scene); sliceRows(scene);   // fewer draw calls
 // powder: bigger, slower clouds that hang in the air (the Musala freeride)
 const powder = makePowder(scene, MOBILE ? 420 : 900, sun, hemi, sunDir), tracks = makeTracks(T, scene, world, MOBILE); const lights = makeLights(T, world, scene), streaks = makeStreaks(scene, MOBILE ? 50 : 90);
 const puff = (p, v, n, spread, life, size) => powder.puff(p, v, MOBILE ? Math.ceil(n * .6) : n, spread, life, size), updPuff = dt => powder.update(dt, R.domElement.height);
@@ -532,7 +535,7 @@ function updateLift(dt) {
 function waveSpot() {      // a spot near the start with a clear line to Musala behind her (no huts, station or snowcat in the shot)
   if (waveCache) return waveCache;
   const s = startPos('yastrebets'), pk = world.peaks.find(p => p.name === 'Musala');
-  const boxes = [...Object.values(huts), ...T.buildings.map(b => b.g), ...lifts.lifts.gondola.terms].filter(o => o && o.isObject3D).map(o => new THREE.Box3().setFromObject(o).expandByScalar(2));
+  const boxes = [...Object.values(huts), ...T.buildings.map(b => b.g), ...lifts.lifts.gondola.terms].filter(o => o && o.isObject3D).map(o => (o.userData.box ? o.userData.box.clone() : new THREE.Box3().setFromObject(o)).expandByScalar(2));
   const blocked = (a, b) => { const r = new THREE.Ray(a, b.clone().sub(a).normalize()), L = a.distanceTo(b), hit = new THREE.Vector3(); return boxes.some(bx => bx.containsPoint(a) || (r.intersectBox(bx, hit) && a.distanceTo(hit) < L)); };
   let best = null, bs = 1e9;
   for (let dx = -110; dx <= 110; dx += 6) for (let dz = -60; dz <= 160; dz += 6) {
@@ -714,6 +717,7 @@ document.querySelectorAll('#dList button').forEach(b => b.onclick = () => { setD
 setDrink(drink);
 
 // ---------- main loop ----------
+const pace = window.__pace = makePace({ R, sun, gpu: GPU, max: Math.min(devicePixelRatio || 1, LITE ? 1.1 : MOBILE ? 1.6 : 2), shadow: LITE ? 512 : MOBILE ? 1024 : 2048, fit, near: k => { trees.lessen(k); people.k = [1, .75, .6][k]; } }); let hintT = 0;
 const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
 const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
 function frame() {
@@ -897,6 +901,7 @@ function frame() {
   if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos, { cam, vel: rider.S.vel, air: rider.S.air, ride: mode === 'ride' && rider.S.wipe <= 0, hit: bumped }); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400, rider.S.pos); moreCrowd.update(dt, T0, true, rider.S.pos); crowd2.update(dt, T0, cam.position.distanceTo(huts.sit.cafe2.position) < 400, rider.S.pos); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt); updPuff(dt);
   cam.layers[mode === 'title' ? 'disable' : 'enable'](1); for (const f of furniture.flakes) if (!f.got) { f.s.layers.set(1); f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
+  setEye(cam); trees.look(cam); pace.tick(performance.now(), shown > 3 && !paused && !photoOpen && (mode === 'ride' || mode === 'title')); if ((hintT += dt) > .5) { hintT = 0; pace.hint(shown > 3 && (mode === 'title' || paused), tale && document.documentElement.lang === 'bg'); }
   if (!window.__noRender) R.render(scene, cam);
   reveal();
   requestAnimationFrame(frame);
@@ -943,5 +948,5 @@ function spawnAt(x, z, h) {
   rider.setStart(T, p, h); rider.S.mode = 'ride'; trees.update(x, z, true); camSnap = true; for (const k in keys) keys[k] = 0;
 }
 let admin = null; adminOn().catch(() => false).then(ok => { admin = makeAdmin({ secrets, key: ok, T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); });
-window.__up = updatePeople; window.__ok = true; window.__game = { bear, squirrels, npcs, loot, tale, yeti, startYeti, startTale, setWho, get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
+window.__up = updatePeople; window.__eye = setEye; window.__ok = true; window.__game = { bear, squirrels, npcs, loot, tale, yeti, startYeti, startTale, setWho, get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

@@ -21,7 +21,7 @@ const skins = {}; const V = new THREE.Vector3();
 export function part(name, { rough = .85, fur = null, shadow = true } = {}) {
   const key = rough + (fur ? 'f' : ''), mat = skins[key] || (skins[key] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, color: fur ? '#c9c4bd' : '#ffffff' })), g = geo(name), m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true;
   if (fur) { const q = new THREE.InstancedBufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(g.index); q.setAttribute('sh', new THREE.InstancedBufferAttribute(sh, 1)); q.instanceCount = NL; q.boundingSphere = g.boundingSphere; const f = new THREE.Mesh(q, furMat(...fur)); f.receiveShadow = true; m.add(f);
-    m.onBeforeRender = (r, s, cam) => { V.setFromMatrixPosition(m.matrixWorld); const d = V.distanceTo(cam.position) * (cam.fov || 50) / 50; q.instanceCount = d < 9 ? NL : d < 24 ? Math.ceil(NL * .6) : d < 60 ? 5 : 3; }; }
+    m.onBeforeRender = (r, s, cam) => { V.setFromMatrixPosition(m.matrixWorld); const d = V.distanceTo(cam.position) * (cam.fov || 50) / 50; q.instanceCount = d < 9 * detail.k ? NL : d < 24 ? Math.ceil(NL * .6) : d < 60 ? 5 : 3; }; }
   return m;
 }
 export const gloss = (r, x, y, z, c = '#0b0908') => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshStandardMaterial({ color: c, roughness: .08 })); m.position.set(x, y, z); return m; };
@@ -30,8 +30,32 @@ export const gloss = (r, x, y, z, c = '#0b0908') => { const m = new THREE.Mesh(n
 export const cloth = (c, r = .8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, vertexColors: true });
 const wear = [];
 export function piece(name, mat, tag) { const m = new THREE.Mesh(geo(name + '~'), mat); m.castShadow = true; m.receiveShadow = true; m.userData.pc = name; if (tag) m.userData.part = tag; return m; }
-export function watch(fig) { const l = []; fig.traverse(o => { if (o.isMesh && o.userData.pc) l.push(o); }); wear.push({ fig, l, near: false }); }
-let wi = 0; export function updatePeople(cam) { const p = cam.position, tall = (cam.fov || 50) / 50; for (let k = Math.min(12, wear.length); k--;) { const w = wear[wi++ % wear.length]; V.setFromMatrixPosition(w.fig.matrixWorld); const d = V.distanceTo(p) * tall, R = LITE ? 9 : 16, n = w.near ? d < R * 1.2 : d < R; if (n !== w.near) { w.near = n; for (const o of w.l) o.geometry = geo(o.userData.pc + (n ? '' : '~')); } } }
+const UMW = THREE.Object3D.prototype.updateMatrixWorld;
+export function watch(fig) { const w = { fig, l: null, near: false, flat: null }; wear.push(w);
+  fig.updateMatrixWorld = function (force) { if (!w.isFlat) return UMW.call(this, force); if (this.matrixAutoUpdate) this.updateMatrix(); if (this.parent) this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); else this.matrixWorld.copy(this.matrix); w.flat.matrixWorld.copy(this.matrixWorld); }; }   // one piece: no need to work out twenty-five joints
+// Far away a person is drawn as one single piece instead of twenty-five. It is refreshed a few times a second, so they keep moving.
+const FLATM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), I0 = new THREE.Matrix4(), M0 = new THREE.Matrix4(), WH = { r: 1, g: 1, b: 1 };
+function bake(w) {
+  const fig = w.fig, L = []; let nv = 0, ni = 0; UMW.call(fig, true); if (w.flat) for (const c of w.hid) c.visible = true;
+  (function go(o) { for (const c of o.children) { if (!c.visible || c === w.flat) continue; if (c.isMesh && !c.geometry.isInstancedBufferGeometry && !Array.isArray(c.material) && !c.material.transparent && !c.material.map) { const g = c.geometry, a = g.attributes.position; if (g.drawRange.count > 0) { L.push(c); nv += a.count; ni += g.index ? g.index.count : a.count; } } go(c); } })(fig);
+  let f = w.flat; if (!f) { f = w.flat = new THREE.Mesh(new THREE.BufferGeometry(), FLATM); f.castShadow = f.receiveShadow = true; f.matrixAutoUpdate = false; fig.add(f); }
+  if (w.nv !== nv || w.ni !== ni) { w.nv = nv; w.ni = ni; f.geometry.dispose(); const g = f.geometry = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nv * 4), 4, true).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nv * 3), 3)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(ni), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.9); w.fresh = true; }
+  const G = f.geometry.attributes, P = G.position.array, N = G.normal.array, C = G.color.array, X = f.geometry.index.array; I0.copy(fig.matrixWorld).invert(); let v = 0, x = 0;
+  for (const m of L) { const e = M0.multiplyMatrices(I0, m.matrixWorld).elements, g = m.geometry, p = g.attributes.position.array, na = g.attributes.normal, nr = na.array, ns = na.itemSize, nk = na.normalized ? 1 : 127, n = g.attributes.position.count, sx = 1 / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), sy = 1 / (e[4] * e[4] + e[5] * e[5] + e[6] * e[6]), sz = 1 / (e[8] * e[8] + e[9] * e[9] + e[10] * e[10]), sc = Math.sqrt(sx) || 1;
+    for (let i = 0; i < n; i++) { const a = p[i * 3], b = p[i * 3 + 1], c = p[i * 3 + 2], o = (v + i) * 3; P[o] = e[0] * a + e[4] * b + e[8] * c + e[12]; P[o + 1] = e[1] * a + e[5] * b + e[9] * c + e[13]; P[o + 2] = e[2] * a + e[6] * b + e[10] * c + e[14];
+      const k = nk / sc, A = nr[i * ns] * sx * k, B = nr[i * ns + 1] * sy * k, D = nr[i * ns + 2] * sz * k, q = (v + i) * 4; N[q] = Math.max(-127, Math.min(127, e[0] * A + e[4] * B + e[8] * D)); N[q + 1] = Math.max(-127, Math.min(127, e[1] * A + e[5] * B + e[9] * D)); N[q + 2] = Math.max(-127, Math.min(127, e[2] * A + e[6] * B + e[10] * D)); }
+    if (w.fresh || w.recol) { const c = m.material.color || WH, ca = m.material.vertexColors && g.attributes.color ? g.attributes.color.array : null; for (let i = 0; i < n; i++) { const o = (v + i) * 3; C[o] = c.r * (ca ? ca[i * 3] : 1); C[o + 1] = c.g * (ca ? ca[i * 3 + 1] : 1); C[o + 2] = c.b * (ca ? ca[i * 3 + 2] : 1); }
+      const ix = g.index ? g.index.array : null, cn = ix ? ix.length : n, neg = M0.determinant() < 0; for (let i = 0; i < cn; i += 3) { const a = ix ? ix[i] : i, b = ix ? ix[i + 1] : i + 1, c = ix ? ix[i + 2] : i + 2; X[x++] = v + a; X[x++] = v + (neg ? c : b); X[x++] = v + (neg ? b : c); } }
+    v += n; }
+  G.position.needsUpdate = G.normal.needsUpdate = true; if (w.fresh || w.recol) { G.color.needsUpdate = true; f.geometry.index.needsUpdate = true; } w.fresh = w.recol = false;
+  w.hid = fig.children.filter(c => c !== f && c.visible); for (const c of w.hid) c.visible = false; f.visible = true;
+}
+const unbake = w => { for (const c of w.hid) c.visible = true; w.flat.visible = false; w.isFlat = false; };
+export const detail = { k: 1 };
+let wi = 0, wb = 0; export function updatePeople(cam) { const p = cam.position, tall = (cam.fov || 50) / 50, FL = (LITE ? 17 : 27) * detail.k; let made = 0;
+  for (let k = Math.min(16, wear.length); k--;) { const w = wear[wi++ % wear.length]; if (!w.l) { w.l = []; w.fig.traverse(o => { if (o.isMesh && o.userData.pc) w.l.push(o); }); } V.setFromMatrixPosition(w.fig.matrixWorld); const d = w.d = V.distanceTo(p) * tall, R = (LITE ? 9 : 16) * detail.k, n = w.near ? d < R * 1.2 : d < R; if (n !== w.near) { w.near = n; for (const o of w.l) o.geometry = geo(o.userData.pc + (n ? '' : '~')); }
+    const f = !n && d < 700 && (w.isFlat ? d > FL * .88 : d > FL); if (f && !w.isFlat && made < 6) { made++; w.isFlat = true; w.recol = true; bake(w); } else if (!f && w.isFlat && d < 700) unbake(w); }
+  for (let k = wear.length, b = 0; k-- && b < 3;) { const w = wear[wb++ % wear.length]; if (w.isFlat && w.d < 90 && w.fig.visible) { bake(w); b++; } } }
 // skis and boards: side cut, rounded ends, tips that turn up. col(u, v) paints the top
 export function plank(len, tip, waist, tail, up0, up1, col, th = .014) {
   const N = 30, P = [], C = [], I = [], c = new THREE.Color(); for (let i = 0; i <= N; i++) { const u = i / N, k = u * 2 - 1, e = 1 - Math.max(0, Math.abs(k) - .86) / .14, round = Math.sqrt(Math.max(.0004, 1 - (1 - e) ** 2)), w = (waist + ((k > 0 ? tip : tail) - waist) * Math.min(1, (Math.abs(k) / .8) ** 2)) * round / 2, y = (k > .74 ? up1 * ((k - .74) / .26) ** 2 : 0) + (k < -.78 ? up0 * ((-.78 - k) / .22) ** 2 : 0), z = k * len / 2;

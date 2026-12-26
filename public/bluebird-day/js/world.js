@@ -44,12 +44,14 @@ const MT = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: .85 
 function spruceGeo(detail, seed = 1) {   // whorls of drooping boughs, each carrying its own load of snow; seed changes the build
   const R = rnd(seed * 97 + 11), parts = [], slim = [1, .78, 1.12][seed % 3], trunk = new THREE.CylinderGeometry(.05, .3, 11, 5); trunk.translate(0, 5.5, 0); parts.push(colorGeo(trunk, '#4a3426').toNonIndexed());
   const H = 12.6, W = new THREE.Color('#f2f6fc'), G1 = new THREE.Color('#24503a'), G2 = new THREE.Color('#3a6a4c'), D = new THREE.Color('#12291f');
+  if (detail === 'tiny') { const o = []; for (const [r, h, y, c] of [[1.95, 6.2, 1.2, '#4d7462'], [1.25, 6.4, 6, '#6d9080']]) { const g = new THREE.ConeGeometry(r, h, 5, 1, true); g.translate(0, y + h / 2, 0); o.push(tint(colorGeo(g, c), .3).toNonIndexed()); } return mergeGeometries(o); }
   if (!detail) { for (let i = 0; i < 4; i++) { const t = i / 3, r = 2.5 * slim * (1 - t * .8), h = 4.6 * (1 - t * .3), y = 1.2 + t * 8.2, c = new THREE.ConeGeometry(r, h, 6, 1, true); c.rotateY(i * .7); c.translate(0, y + h / 2, 0); parts.push(tint(colorGeo(c, i % 2 ? '#2a5640' : '#234a37'), .22).toNonIndexed()); } return mergeGeometries(parts); }
-  const core = new THREE.ConeGeometry(1.15 * slim, H - 1.6, 7, 1, true); core.translate(0, 1.5 + (H - 1.6) / 2, 0); parts.push(colorGeo(core, D).toNonIndexed());
-  const pos = [], col = [], tri = (...v) => { for (const [p, c] of v) { pos.push(...p); col.push(c.r, c.g, c.b); } }, N = 10;
-  for (let l = 0; l < N; l++) { const t = l / (N - 1), y = 1.7 + t * (H - 2.6), r0 = 2.75 * slim * (1 - t) ** .82 + .22, B = l > 7 ? 5 : 7, a0 = R() * 6.28;
-    for (let b = 0; b < B; b++) { const a = a0 + (b + (R() - .5) * .5) / B * 6.283, r = r0 * (.8 + R() * .38), dr = r * (.34 + R() * .16), w = r * .46 + .12, ca = Math.cos(a), sa = Math.sin(a), P = (d, o, h) => [ca * d - sa * o, y + h, sa * d + ca * o];
+  const core = new THREE.ConeGeometry(1.15 * slim, H - 1.6, 7, 1, true); core.translate(0, 1.5 + (H - 1.6) / 2, 0); parts.push(colorGeo(core, detail === 'mid' ? '#2c4a3b' : D).toNonIndexed());
+  const pos = [], col = [], tri = (...v) => { for (const [p, c] of v) { pos.push(...p); col.push(c.r, c.g, c.b); } }, lt = detail === 'mid', N = lt ? 6 : 10;
+  for (let l = 0; l < N; l++) { const t = l / (N - 1), y = 1.7 + t * (H - 2.6), r0 = 2.75 * slim * (1 - t) ** .82 + .22, B = lt ? (l > 3 ? 4 : 5) : l > 7 ? 5 : 7, a0 = R() * 6.28;
+    for (let b = 0; b < B; b++) { const a = a0 + (b + (R() - .5) * .5) / B * 6.283, r = r0 * (.8 + R() * .38), dr = r * (.34 + R() * .16), w = r * (lt ? .72 : .46) + .12, ca = Math.cos(a), sa = Math.sin(a), P = (d, o, h) => [ca * d - sa * o, y + h, sa * d + ca * o];
       const load = R() < .82 ? .72 + R() * .28 : .2, top = G1.clone().lerp(W, load), edge = G2.clone().lerp(W, load * .35 * R()), tip = G2.clone().lerp(W, load * .6), root = P(.1, 0, .42), m = P(r * .56, 0, .34 - dr * .42), L = P(r * .6, -w, -dr * .75 - .1), Q = P(r * .6, w, -dr * .75 - .1), T = P(r, 0, -dr);
+      if (lt) { const e = edge.clone().lerp(top, .62), f = G1.clone().lerp(top, .5); tri([root, f], [L, e], [T, e]); tri([T, e], [Q, e], [root, f]); continue; }
       tri([root, G1], [L, edge], [m, top]); tri([L, edge], [T, tip], [m, top]); tri([T, tip], [Q, edge], [m, top]); tri([Q, edge], [root, G1], [m, top]); } }
   const tipG = new THREE.ConeGeometry(.2, 1.3, 5); tipG.translate(0, H - .1, 0); parts.push(colorGeo(tipG, '#dfe9ee').toNonIndexed());
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); parts.push(g);
@@ -80,32 +82,38 @@ export function makeTrees(T, scene, mobile = false, world = { WS: 1 }) {
   if (uSee > .5) { vec3 a = cameraPosition, d = uMe - a; float L = length(d), t = clamp(dot(vTw - a, d) / (L * L), 0., 1. + 5. / L), r = length(vTw - a - d * t);
     float keep = smoothstep(1.1, 3.4, r), nz = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));   // a soft hole, wide enough to see her and the next trunks
     if (vColor.r > vColor.g * 1.12) keep = max(keep, .62); else keep = max(keep, .07 * step(1.6, r)); if (keep < nz) discard; }`); };
-  const near = [1, 2, 3].map(k => new THREE.InstancedMesh(spruceGeo(true, k), matN, 2600)), far = new THREE.InstancedMesh(spruceGeo(false), mat, FARCAP), dw = new THREE.InstancedMesh(pineGeo(), mat, 7000);
-  for (const m of [...near, far, dw]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
-  for (const m of near) m.castShadow = m.receiveShadow = true; dw.castShadow = true;
-  // spatial hash for collisions + fast rebuilds
-  const cell = 64, hash = new Map();
-  for (const t of list) { const k = ((t.x / cell) | 0) + ',' + ((t.z / cell) | 0); (hash.get(k) || hash.set(k, []).get(k)).push(t); }
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
-  let lx = 1e9, lz = 1e9;
+  // four bands: full trees around the rider, light ones behind them, plain cones, and tiny cones on the far slopes.
+  // The outer bands are cut into slices like a cake, and only the slices in front of the camera are drawn.
+  const matM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide }), FULL = mobile ? 55 : 85, CONE = mobile ? 330 : 480, DWN = mobile ? 70 : 110, SL = 12;
+  const near = [1, 2, 3].map(k => new THREE.InstancedMesh(spruceGeo(true, k), matN, 1400)), dwn = new THREE.InstancedMesh(pineGeo(), mat, 1600);
+  for (const m of [...near, dwn]) { m.frustumCulled = false; m.count = 0; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); } for (const m of near) m.receiveShadow = true;
+  const band = (geo, mt, cap) => Array.from({ length: SL }, () => { const m = new THREE.InstancedMesh(geo, mt, cap); m.frustumCulled = false; m.count = 0; scene.add(m); return m; });
+  const mid = band(spruceGeo('mid', 1), matM, 300), cone = band(spruceGeo(false), mat, 900), tiny = band(spruceGeo('tiny'), mat, 1500), dwf = band(pineGeo(), mat, 700), bands = [mid, cone, tiny, dwf];
+  const room = (m, n) => { if (m.instanceMatrix.count >= n) return; const old = m.instanceMatrix.array, a = new Float32Array(Math.ceil(n * 1.5) * 16); a.set(old); m.dispose(); m.instanceMatrix = new THREE.InstancedBufferAttribute(a, 16); };
+  const cell = 64, hash = new Map(), CK = (i, j) => i * 100000 + j;
+  for (const t of list) { const k = CK(Math.floor(t.x / cell), Math.floor(t.z / cell)); (hash.get(k) || hash.set(k, []).get(k)).push(t); }
+  const put = (a, o, t, y) => { const c = Math.cos(t.r), s = Math.sin(t.r), k = t.s; a[o] = c * k; a[o + 1] = 0; a[o + 2] = -s * k; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = k * y; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = s * k; a[o + 9] = 0; a[o + 10] = c * k; a[o + 11] = 0; a[o + 12] = t.x; a[o + 13] = t.y - .3; a[o + 14] = t.z; a[o + 15] = 1; };
+  let lx = 1e9, lz = 1e9, less = 0;
   function update(px, pz, force) {
-    if (!force && Math.hypot(px - lx, pz - lz) < 25) return; lx = px; lz = pz;
-    const a = [0, 0, 0]; let b = 0, c = 0;
-    for (const t of list) {
-      const d2 = (t.x - px) ** 2 + (t.z - pz) ** 2;
-      if (d2 > FAR * FAR) continue;
-      q.setFromAxisAngle(up, t.r); v.set(t.x, t.y - .3, t.z);
-      if (t.dwarf) { if (d2 < DWR * DWR && c < 7000) { sc.set(t.s, t.s, t.s); dw.setMatrixAt(c++, m4.compose(v, q, sc)); } continue; }
-      sc.set(t.s, t.s * (1 + (t.r % 1) * .2), t.s);
-      if (d2 < NEAR * NEAR) { const k = (t.r * 733 | 0) % 3; if (a[k] < 2600) near[k].setMatrixAt(a[k]++, m4.compose(v, q, sc)); }
-      else if (b < FARCAP && (d2 < THIN * THIN || (t.r * 997 | 0) % KEEP === 0)) far.setMatrixAt(b++, m4.compose(v, q, sc));   // thin out the far belt so whole areas never drop off the cap
-    }
-    near.forEach((m, k) => m.count = a[k]); far.count = b; dw.count = c;
-    for (const m of [...near, far, dw]) m.instanceMatrix.needsUpdate = true;
+    if (!force && Math.hypot(px - lx, pz - lz) < (less ? 18 : 25)) return; lx = px; lz = pz; const full2 = (less ? [0, .6, .45][less] * FULL : FULL) ** 2, near2 = (less ? [0, .75, .6][less] * NEAR : NEAR) ** 2, cone2 = (less ? [0, .8, .6][less] * CONE : CONE) ** 2, thin2 = THIN * THIN, far2 = FAR * FAR, dwr2 = DWR * DWR, dwn2 = DWN * DWN;
+    const a = [0, 0, 0], n = bands.map(() => new Int32Array(SL)); let dn = 0; const R0 = Math.ceil(FAR / cell), ci = Math.floor(px / cell), cj = Math.floor(pz / cell);
+    for (let i = -R0; i <= R0; i++) for (let j = -R0; j <= R0; j++) { if ((Math.max(0, Math.abs(i) - 1) ** 2 + Math.max(0, Math.abs(j) - 1) ** 2) * cell * cell > far2) continue; const L = hash.get(CK(ci + i, cj + j)); if (!L) continue;
+      for (const t of L) { const dx = t.x - px, dz = t.z - pz, d2 = dx * dx + dz * dz; if (d2 > far2) continue;
+        if (t.dwarf) { if (d2 < dwn2 && dn < 1600) { put(dwn.instanceMatrix.array, 16 * dn++, t, 1); continue; } if (d2 > dwr2) continue; }
+        else if (d2 < full2) { const k = (t.r * 733 | 0) % 3; if (a[k] < 1400) { put(near[k].instanceMatrix.array, 16 * a[k]++, t, 1 + (t.r % 1) * .2); continue; } }
+        else if (d2 > thin2 && (t.r * 997 | 0) % KEEP) continue;   // thin out the far belt
+        const b = t.dwarf ? 3 : d2 < near2 ? 0 : d2 < cone2 ? 1 : 2, s = Math.floor((Math.atan2(dz, dx) / (Math.PI * 2) + .5) * SL) % SL, m = bands[b][s], q = n[b][s]++; if (q >= m.instanceMatrix.count) room(m, q + 1); put(m.instanceMatrix.array, 16 * q, t, t.dwarf ? 1 : 1 + (t.r % 1) * .2); } }
+    const send = (m, c) => { m.count = c; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true; };
+    near.forEach((m, k) => send(m, a[k])); send(dwn, dn); bands.forEach((B, b) => B.forEach((m, s) => send(m, n[b][s])));
   }
-  function nearby(x, z) { const out = [], ci = (x / cell) | 0, cj = (z / cell) | 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hash.get((ci + a) + ',' + (cj + b)); if (l) out.push(...l); } return out; }
-  function remove(fn) { for (let i = list.length - 1; i >= 0; i--) if (fn(list[i])) list.splice(i, 1); hash.clear(); for (const t of list) { const k = ((t.x / cell) | 0) + ',' + ((t.z / cell) | 0); (hash.get(k) || hash.set(k, []).get(k)).push(t); } lx = 1e9; }
-  return { list, update, nearby, remove, see };
+  // which slices can the camera see? The inner bands get a wider margin, because the camera is not exactly in the middle of the cake
+  const fw = new THREE.Vector3(), MG = [.75, .4, .22, .55];
+  function look(cam) { cam.getWorldDirection(fw); const flat = Math.hypot(fw.x, fw.z), a = Math.atan2(fw.z, fw.x), off = Math.hypot(cam.position.x - lx, cam.position.z - lz), v = cam.fov * Math.PI / 360, h = Math.atan(Math.tan(v) * Math.max(cam.aspect, .5)), all = off > 60 || Math.abs(fw.y) > .62; const tilt = all ? 9 : h / Math.max(.45, flat) + Math.PI / SL;
+    for (let s = 0; s < SL; s++) { let d = Math.abs(((s + .5) / SL - .5) * Math.PI * 2 - a); d = Math.min(d, Math.PI * 2 - d); bands.forEach((B, b) => { B[s].visible = B[s].count > 0 && d < tilt + MG[b]; }); } }
+  const lessen = k => { if (k === less) return; less = k; const x = lx, z = lz; if (lx < 1e8) update(x, z, true); };
+  function nearby(x, z) { const out = [], ci = Math.floor(x / cell), cj = Math.floor(z / cell); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hash.get(CK(ci + a, cj + b)); if (l) out.push(...l); } return out; }
+  function remove(fn) { for (let i = list.length - 1; i >= 0; i--) if (fn(list[i])) list.splice(i, 1); hash.clear(); for (const t of list) { const k = CK(Math.floor(t.x / cell), Math.floor(t.z / cell)); (hash.get(k) || hash.set(k, []).get(k)).push(t); } lx = 1e9; }
+  return { list, update, nearby, remove, see, look, lessen };
 }
 
 // ---------- lifts ----------
@@ -647,14 +655,14 @@ export function makeLifts(T, world, scene) {
   function update(dt, eye) {
     for (const s of spin) s.bw.rotation.y += dt * s.s;
     for (const l of Object.values(lifts)) {
-      if (!l.veh) continue; if (eye) { const a = l.pts[0], b = l.pts[l.pts.length - 1], dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((eye.x - a.x) * dx + (eye.z - a.z) * dz) / (dx * dx + dz * dz))), far = Math.hypot(eye.x - a.x - dx * u, eye.z - a.z - dz * u) > (l.drag ? 700 : 1900) && l.lock == null; l.veh.visible = !far; if (l.veh.hi) l.veh.hi.visible = !far; if (far) { l.t += dt * (l.drag ? 2.2 : 5); continue; } }   /* a lift on the other side of the mountain: too small to see */ const { n, spacing, drop, gondola, drag } = l.veh.userData, hi = l.veh.hi; let nh = 0; if (l.lock != null) l.t = l.lock; else l.t += dt * (gondola ? 4.5 : drag ? 2.2 : 5);   // while Maya rides, the whole chain moves with her chair (no overtaking)
+      if (!l.veh) continue; let c = 0, shade = false; if (eye) { const a = l.pts[0], b = l.pts[l.pts.length - 1], dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((eye.x - a.x) * dx + (eye.z - a.z) * dz) / (dx * dx + dz * dz))), far = Math.hypot(eye.x - a.x - dx * u, eye.z - a.z - dz * u) > (l.drag ? 700 : 1900) && l.lock == null; l.veh.visible = !far; if (l.veh.hi) l.veh.hi.visible = !far; if (far) { l.t += dt * (l.drag ? 2.2 : 5); continue; } }   /* a lift on the other side of the mountain: too small to see */ const { n, spacing, drop, gondola, drag } = l.veh.userData, hi = l.veh.hi; let nh = 0; if (l.lock != null) l.t = l.lock; else l.t += dt * (gondola ? 4.5 : drag ? 2.2 : 5);   // while Maya rides, the whole chain moves with her chair (no overtaking)
       for (let i = 0; i < n; i++) {
         const d = i * spacing + l.t; l.at(l.LOOP, d, p); l.at(l.LOOP, d + 1, p2);
         q.setFromAxisAngle(Y, Math.atan2(p2.x - p.x, p2.z - p.z) + (gondola ? Math.PI / 2 : 0));
         let hid = false; if (l.hideD != null) { const dd = (((d - l.hideD) % l.LOOP.L) + l.LOOP.L * 1.5) % l.LOOP.L - l.LOOP.L / 2; hid = Math.abs(dd) < spacing * .55; }
-        p.y -= drop; m4.compose(p, q, hid ? zero : one); if (hi && eye && !hid && nh < NEARC && p.distanceToSquared(eye) < NEARD) { hi.setMatrixAt(nh++, m4); m4.compose(p, q, zero); } l.veh.setMatrixAt(i, m4);
+        p.y -= drop; if (hid) continue; const d2 = eye ? p.distanceToSquared(eye) : 0; if (d2 > (gondola ? 2.6e6 : 8.1e5)) continue; m4.compose(p, q, one); if (hi && eye && nh < NEARC && d2 < NEARD) { hi.setMatrixAt(nh++, m4); continue; } if (d2 < 8100) shade = true; l.veh.setMatrixAt(c++, m4);   // only the ones that can be seen
       }
-      l.veh.instanceMatrix.needsUpdate = true; if (hi) { hi.count = nh; hi.instanceMatrix.needsUpdate = true; }
+      l.veh.count = c; l.veh.visible = c > 0; l.veh.castShadow = shade && !hi; l.veh.instanceMatrix.clearUpdateRanges(); l.veh.instanceMatrix.addUpdateRange(0, c * 16); l.veh.instanceMatrix.needsUpdate = true; if (hi) { hi.castShadow = nh > 0; hi.count = nh; hi.instanceMatrix.needsUpdate = true; }
     }
   }
   return { lifts, update };
@@ -688,7 +696,7 @@ function weatherMast(spin) {
   const box = new THREE.Mesh(new THREE.BoxGeometry(.5, .6, .3), MT({ color: '#f1f1f1' })); box.position.set(0, 2.2, .2); g.add(box);
   const solar = new THREE.Mesh(new THREE.BoxGeometry(.9, .04, .6), new THREE.MeshStandardMaterial({ color: '#1d2b4a', metalness: .5, roughness: .25 })); solar.position.set(0, 4.2, .3); solar.rotation.x = -.7; g.add(solar);
   const cam = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .45), MT({ color: '#ffffff' })); cam.position.set(0, 5.6, .25); g.add(cam);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); spin.push(cups); return g;
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); cups.userData.live = true; spin.push(cups); return g;
 }
 // Finish Line: long timber house with a low snowy roof, a band of windows, a raised deck with railing and umbrellas, banners and a snow gun
 function finishLineHut() {

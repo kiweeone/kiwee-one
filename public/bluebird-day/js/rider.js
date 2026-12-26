@@ -232,7 +232,12 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     const P = T.pipe && !S.onRoof ? T.pipe.inside(S.pos.x, S.pos.z) : null; S.inPipe = !!P;
     if (P && !S.air && !S.pm && speed > 1 && !(speed < 3 && Math.abs(P.t) < 3 && (input.push || input.tuck))) { pipeStep(dt, T, input, P); return; }
     const RP = T.pipe && !S.air && !S.onRoof ? T.pipe.onRamp(S.pos.x, S.pos.z) : null; S.ramp = !!RP;
-    if (RP && (S.rampOn || speed > .6 && Math.abs(RP.t) < 5)) { S.rampOn = true; rampStep(dt, T, input); return; } S.rampOn = S.rampOn2 = false;
+    if (S.hole && (S.hole.t -= dt) <= 0) S.hole = null;
+    // still on the snow of the drop-in after deciding to leave it: hop again until she is over the edge
+    if (S.hole && S.hole.r && !S.hole.done && RP && RP.t > -1 && S.pos.z > -1100) { S.vel.x = 7; S.vel.y = 4.8; S.vel.z *= .4; S.pos.y += .15; S.air = true; S.airT = 0; S.hole.t = Math.max(S.hole.t, 2); }
+    // straight over the cliff right of the gate: a clean drop into the hole
+    if (T.pipe && !S.air && !S.hole && !RP && S.vel.z < -2.5 && S.pos.z < T.pipe.gate.z - 6 && S.pos.z > T.pipe.gate.z - 22) { const t = T.pipe.rampT(S.pos.x, S.pos.z); if (t !== null && t > 6.8 && t < 24 && S.pos.y > T.pipe.floor(0) + 22) { S.hole = { t: 4.5, r: true, st: Math.sign(input.steer) }; S.vel.y += 2.4; S.pos.y += .1; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pa = null; S.events.push('pop'); } }
+    if (RP && !S.hole && (S.rampOn || speed > .6 && Math.abs(RP.t) < 5)) { S.rampOn = true; rampStep(dt, T, input); return; } S.rampOn = S.rampOn2 = false;
     if (!S.air) {
       // edge angle follows steering; lower max edge at low speed
       const maxE = .35 + .6 * ss(2, 12, speed);
@@ -296,10 +301,12 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
       S.airT += dt; if (S.pm) S.pm = null;
       S.ftuck = (S.ftuck || 0) + ((S.flipDir ? 1 : 0) - (S.ftuck || 0)) * Math.min(1, dt * 12);   // flipping: tucked up tight, which keeps the speed
       S.vel.y -= G * .75 * dt; if (S.pa) { S.pa.t += dt; S.h += S.pa.turn * dt / S.pa.T; S.pa.top = Math.max(S.pa.top, S.pos.y); } else S.vel.multiplyScalar(1 - .0035 * (1 - .8 * S.ftuck) * S.vel.length() * dt);   // floaty game air: more hang time for grabs
-      if (T.pipe && !S.pa && S.vel.z < 0) { const t = T.pipe.rampT(S.pos.x, S.pos.z); if (t !== null && Math.abs(t) < 14 && S.pos.z < T.pipe.gate.z + 2) { const vx = clamp((T.pipe.lane(S.pos.z - 8) - S.pos.x) * 1.1, -6, 6); S.vel.x += (vx - S.vel.x) * Math.min(1, dt * 2.6); if (S.vel.z < -15) S.vel.z += (-15 - S.vel.z) * Math.min(1, dt * 1.7); if (S.vel.y < -24) S.vel.y = -24; } }   // jumped off the drop-in: drift back over the ramp
+      if (T.pipe && !S.pa && !S.hole && S.pos.z < T.pipe.gate.z - 1 && S.pos.z > -1080) { const t = T.pipe.rampT(S.pos.x, S.pos.z); if (t !== null && t > 6.8 && t < 26 && S.pos.y > T.pipe.floor(0) + 6) S.hole = { t: 4, r: true, st: Math.sign(input.steer) }; }   // jumped in right of the gate
+      if (S.hole && S.hole.r && !S.pa) { const k = Math.min(1, dt * 2.6); S.vel.x += (clamp((568 - S.pos.x) * 1.3, -6, 7) - S.vel.x) * k; S.vel.z += (clamp((-1071 - S.pos.z) * 1.1, -9, 1.5) - S.vel.z) * k; if (S.vel.y < -24) S.vel.y = -24; }
+      if (T.pipe && !S.pa && !S.hole && S.vel.z < 0) { const t = T.pipe.rampT(S.pos.x, S.pos.z); if (t !== null && Math.abs(t) < 14 && S.pos.z < T.pipe.gate.z + 2) { const vx = clamp((T.pipe.lane(S.pos.z - 8) - S.pos.x) * 1.1, -6, 6); S.vel.x += (vx - S.vel.x) * Math.min(1, dt * 2.6); if (S.vel.z < -15) S.vel.z += (-15 - S.vel.z) * Math.min(1, dt * 1.7); if (S.vel.y < -24) S.vel.y = -24; } }   // jumped off the drop-in: drift back over the ramp
       input.pop = false;
       S.edge *= Math.max(0, 1 - dt * 2);
-      if (S.pa && S.pa.st && (Math.sign(input.steer) !== S.pa.st || S.airT > .28)) S.pa.st = 0; const spinW = S.pa && S.pa.st ? 0 : input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins
+      if (S.pa && S.pa.st && (Math.sign(input.steer) !== S.pa.st || S.airT > .28)) S.pa.st = 0; if (S.hole && S.hole.st && (Math.sign(input.steer) !== S.hole.st || S.airT > 1.6)) S.hole.st = 0; const spinW = S.pa && S.pa.st || S.hole && S.hole.st ? 0 : input.steer * 7.2; S.h += spinW * dt; S.spinAcc += spinW * dt;   // spins
       // flips: hold ↓/↑ (FLIP pad) to rotate, let go and the flip finishes itself before the landing
       const hg0 = Math.max(0, S.pos.y - T.heightAt(S.pos.x, S.pos.z)), tl0 = (S.vel.y + Math.sqrt(Math.max(0, S.vel.y * S.vel.y + 2 * G * .75 * hg0))) / (G * .75);
       if (input.flip && S.airT > .06 && S.wipe <= 0 && (tl0 > (S.pa && !S.flipDir ? .85 : .4) || (!S.flipDir && !S.pa))) { if (!S.flipDir) S.flipDir = input.flip; S.flipHold = true; } else S.flipHold = false;   // close to the snow she stops adding rotation and finishes the flip
@@ -315,7 +322,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
       if (S.pos.y <= h2) {
         S.pos.y = h2; S.air = false; nAt(S.pos.x, S.pos.z, n); S.onRoof = h2 > T.heightAt(S.pos.x, S.pos.z) + .3;
         const vn = S.vel.dot(n); S.vel.addScaledVector(n, -vn); if (T.pipe && S.vel.z < 0 && S.vel.length() < 16 && T.pipe.onRamp(S.pos.x, S.pos.z)) S.vel.setLength(16);   // landed on the drop-in: straight on into the pipe
-        const vd = pipeDir(T, S.vel) || S.vel.clone().setY(0).normalize(), f2 = new V3(Math.sin(S.h), 0, Math.cos(S.h)), off = Math.abs(vd.x * f2.z - vd.z * f2.x);  // sin of board/velocity angle
+        const vd = pipeDir(T, S.vel) || S.vel.clone().setY(0).normalize(), f2 = new V3(Math.sin(S.h), 0, Math.cos(S.h)), soft = S.hole && S.hole.r && S.pos.x > 559, off = soft ? 0 : Math.abs(vd.x * f2.z - vd.z * f2.x);  // sin of board/velocity angle
         const turns = Math.round(Math.abs(S.spinAcc) / Math.PI), spin = turns * 180;
         const TAU = Math.PI * 2, flips = S.flipDir ? Math.round(S.flip / TAU) : 0, flipOff = S.flipDir ? Math.abs(S.flip - flips * TAU) : 0;
         const clean = off < .5 && flipOff < .5, sketchy = !clean && off < .82 && flipOff < 1.35;   // a flip landed up to ~75° off is sketchy (speed loss), not a crash
@@ -327,6 +334,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
           const vh = Math.atan2(vd.x, vd.z); let d = vh - S.h; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > Math.PI / 2) d = d - Math.sign(d) * Math.PI; S.h += d * (clean ? 1 : .6);
           if (S.airT > .35 || spin >= 180 || S.grabT > .2 || flips) S.events.push({ land: S.airT, hard: -vn, spin, dir: Math.sign(S.spinAcc), grab: S.grabT > .2 ? (S.grabType || 'indy') : null, clean, flips, fdir, up: S.pa ? S.pa.top - S.pa.lip : 0 });
         }
+        if (soft) { S.hole.done = true; S.vel.multiplyScalar(.35); S.hole.t = Math.min(S.hole.t, .5); }   // deep snow down there
         S.grab = 0; S.grabT = 0; S.spinAcc = 0; S.pa = null; S.pl = 0;
       }
     }
@@ -388,11 +396,14 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     if (w < 7 && w > -1) w += (input.push || input.tuck ? 3 : .6) * dt;
     w -= Math.sign(w) * Math.min(Math.abs(w), (.012 * G + .0008 * w * w + S.brake * 7) * dt);
     const side = Math.sign(w), M = 3.3; let want = -input.steer * side * Math.min(5, Math.abs(w) * .45); if (Math.abs(t) > M) want = -Math.sign(t) * Math.min(6, (Math.abs(t) - M) * 4) + (want * t < 0 ? want : 0); else if (want * t > 0) want *= clamp((M - Math.abs(t)) / 1.1, 0, 1);
+    // a tap only moves her sideways; keep steering at the edge and she goes over it, down to the yeti
+    const out = -input.steer * side; S.overT = Math.abs(input.steer) > .5 && out * t > 0 && Math.abs(t) > M - 1.2 ? (S.overT || 0) + dt : 0;
+    if (S.overT > .14 && z < Q.gate.z - 3 && T.heightAt(Q.lane(z) + Math.sign(t) * 8.5, z) < T.heightAt(S.pos.x, z) + .5) { S.overT = 0; S.rampOn = S.rampOn2 = false; S.hole = { t: 3.5, r: t > 0, st: Math.sign(input.steer) }; S.vel.x = Math.sign(t) * 7; if (Math.abs(sl) < .9) { S.vel.y = 4.8; S.vel.z *= .3; } else S.vel.y += 4.2; S.pos.y += .15; S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pa = null; S.events.push('pop'); return; }
     S.rampV += (want - S.rampV) * Math.min(1, dt * 7); S.rampOn2 = true; S.rampW = w; t += S.rampV * dt;
     const z1 = z - w / len * dt; S.vel.set(lx * w / len + S.rampV, sl * w / len, -w / len); S.pos.set(Q.lane(z1) + t, 0, z1); S.pos.y = T.heightAt(S.pos.x, z1);
     const f2 = Math.atan2(S.vel.x, S.vel.z); let a = f2 - S.h; a = Math.atan2(Math.sin(a), Math.cos(a)); S.switch = Math.abs(a) > Math.PI / 2; if (S.switch) a -= Math.sign(a) * Math.PI; S.h += a * Math.min(1, dt * 7);
     S.edge += (clamp(input.steer * .4, -.5, .5) * (S.switch ? -1 : 1) - S.edge) * Math.min(1, dt * 7); S.skate = 0; S.crouchP = 0; S.grab = Math.max(0, S.grab - dt * 6); if (S.ftuck) S.ftuck = Math.max(0, S.ftuck - dt * 5);
-    if (input.pop) { nAt2(T, n); S.vel.addScaledVector(n, 3.6 + S.charge * 2.3); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pa = null; S.pos.y += .05; input.pop = false; S.charge = 0; S.events.push('pop'); }
+    if (input.pop) { nAt2(T, n); if (Math.abs(S.rampV) > 2.5 && S.rampV * t > 0 && Math.abs(t) > 1.5) S.hole = { t: 3.5, r: t > 0, st: Math.sign(input.steer) }; S.vel.addScaledVector(n, 3.6 + S.charge * 2.3); S.air = true; S.airT = 0; S.spinAcc = 0; S.flip = 0; S.flipDir = 0; S.pa = null; S.pos.y += .05; input.pop = false; S.charge = 0; S.events.push('pop'); }
   }
   const nAt2 = (T, o) => T.normalAt(S.pos.x, S.pos.z, o);
   // ---------------- half pipe ----------------

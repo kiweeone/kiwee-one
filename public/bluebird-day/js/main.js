@@ -717,7 +717,7 @@ document.querySelectorAll('#dList button').forEach(b => b.onclick = () => { setD
 setDrink(drink);
 
 // ---------- main loop ----------
-const pace = window.__pace = makePace({ R, sun, gpu: GPU, max: Math.min(devicePixelRatio || 1, LITE ? 1.1 : MOBILE ? 1.6 : 2), shadow: LITE ? 512 : MOBILE ? 1024 : 2048, fit, near: k => { trees.lessen(k); people.k = [1, .75, .6][k]; } }); let hintT = 0;
+const pace = window.__pace = makePace({ R, sun, gpu: GPU, max: Math.min(devicePixelRatio || 1, LITE ? 1.1 : MOBILE ? 1.6 : 2), shadow: LITE ? 512 : MOBILE ? 1024 : 2048, fit, near: k => { trees.lessen(k); people.k = [1, .75, .6][k]; } }); let hintT = 0, fpsN = 0, fpsT = 0;
 const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
 const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
 function frame() {
@@ -901,6 +901,7 @@ function frame() {
   if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos, { cam, vel: rider.S.vel, air: rider.S.air, ride: mode === 'ride' && rider.S.wipe <= 0, hit: bumped }); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400, rider.S.pos); moreCrowd.update(dt, T0, true, rider.S.pos); crowd2.update(dt, T0, cam.position.distanceTo(huts.sit.cafe2.position) < 400, rider.S.pos); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt); updPuff(dt);
   cam.layers[mode === 'title' ? 'disable' : 'enable'](1); for (const f of furniture.flakes) if (!f.got) { f.s.layers.set(1); f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
+  { const t = performance.now(); fpsN++; if (t - fpsT > 600) { if (fpsT && t - fpsT < 2500) $('hudFps').textContent = Math.round(fpsN * 1000 / (t - fpsT)); fpsN = 0; fpsT = t; } }
   setEye(cam); trees.look(cam); pace.tick(performance.now(), shown > 3 && !paused && !photoOpen && (mode === 'ride' || mode === 'title')); if ((hintT += dt) > .5) { hintT = 0; pace.hint(shown > 3 && (mode === 'title' || paused), tale && document.documentElement.lang === 'bg'); }
   if (!window.__noRender) R.render(scene, cam);
   reveal();

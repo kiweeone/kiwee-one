@@ -39,14 +39,14 @@ function figure(R, board, o = {}) {
     for (const s of [-1, 1]) { const ski = new THREE.Mesh(g, sm); ski.position.set(s * .12, .006, .05); ski.castShadow = true; gear.add(ski); { const d = new THREE.Mesh(TOE, DARK); d.position.set(s * .12, .024, .06); gear.add(d); } }
     for (const m of arms) { const pole = new THREE.Group(); const t = new THREE.Mesh(SHAFT, POLE); t.castShadow = true; const gr = new THREE.Mesh(GRIP, DARK); gr.position.y = .5; const bk = new THREE.Mesh(BASKET, DARK); bk.position.y = -.5; pole.add(t, gr, bk); pole.position.set(0, -.8, .19); pole.rotation.x = .35 - .72; pole.position.set(0, -.5, 0); pole.rotation.x = .35; m.el.add(pole); m.pole = pole; }
   }
-  watch(fig); return { fig, pelvis, chest, head, arms, legs, board, hands: true };
+  watch(fig); return { fig, pelvis, chest, head, arms, legs, gear, board, hands: true, cols: { jacket: jc, pants: pc } };
 }
 const EYE = new THREE.SphereGeometry(.0128, 12, 9), EYEM = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#e2dbd3'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#4a3322'; g.beginPath(); g.ellipse(16, 16, 5.6, 7.6, 0, 0, 7); g.fill(); g.fillStyle = '#0c0806'; g.beginPath(); g.ellipse(16, 16, 2.7, 3.6, 0, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.offset.x = .0; return new THREE.MeshStandardMaterial({ map: t, roughness: .12 }); })();
 const LENS = new THREE.SphereGeometry(.024, 14, 10); LENS.scale(1, .78, .28); const TEMPLE = new THREE.BoxGeometry(.004, .008, .09), DARK = M('#1a1b1f', .55), POLE = M('#c9ccd2', .35, .6), SHAFT = new THREE.CylinderGeometry(.0085, .006, 1.12, 7), GRIP = new THREE.CapsuleGeometry(.016, .1, 3, 8), BASKET = new THREE.CylinderGeometry(.045, .03, .012, 12), BIND = new THREE.BoxGeometry(.24, .03, .13), HIGH = new THREE.BoxGeometry(.014, .13, .1), TOE = new THREE.BoxGeometry(.066, .022, .4), TRIM = cloth('#131316', .5), HM = {};
 function tintHair(h, c) { for (const m of [h, h.children[0]]) { const k = m.material.uuid + c; if (!HM[k]) { HM[k] = m.material.clone(); HM[k].onBeforeCompile = m.material.onBeforeCompile; HM[k].customProgramCacheKey = m.material.customProgramCacheKey; HM[k].color.set(c); } m.material = HM[k]; } }
 export { figure, rnd };
 // recolour a figure's jacket (used for the ski patrol and the injured skier)
-export function dress(f, jacket, pants) { const jm = cloth(jacket, .66), pm = pants ? cloth(pants, .8) : null; f.fig.traverse(o => { if (!o.isMesh) return; if (o.userData.part === 'jacket') o.material = jm; else if (pm && o.userData.part === 'pants') o.material = pm; }); }
+export function dress(f, jacket, pants) { f.cols = { jacket, pants: pants || f.cols.pants }; const jm = cloth(jacket, .66), pm = pants ? cloth(pants, .8) : null; f.fig.traverse(o => { if (!o.isMesh) return; if (o.userData.part === 'jacket') o.material = jm; else if (pm && o.userData.part === 'pants') o.material = pm; }); }
 
 // ---------- après-ski crowd: little groups standing and chatting at the bottom ----------
 export function makeCrowd(T, scene, spots) {

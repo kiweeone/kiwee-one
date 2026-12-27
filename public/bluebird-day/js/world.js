@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flakeTex as crispFlake } from './park.js';
 import { cabinGeo, cabinFar, cabinMats } from './cabin.js';
+import { kit, tower, plates, steelMat } from './towers.js';
 
 const rnd = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 const colorGeo = (g, c) => { const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
@@ -355,11 +356,10 @@ function gondolaTop(T, p, yaw) {
   for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(5.2, .08, .12), steel); sp.rotation.y = i * Math.PI / 6; bw.add(sp); }
   // portal tower outside the bay: two lattice legs, cross beam with sheaves, concrete counterweight
   const PZ = 26, PY = toLocalY(0, PZ), top = 9.6 + PY;
-  for (const s of [-1, 1]) { for (const dz of [-1.1, 1.1]) { const leg = box(.22, top - PY + .4, .22, steel, s * 3.4, (top + PY) / 2, PZ + dz); leg.rotation.x = -dz * .06; }
-    for (let y = PY + 1; y < top; y += 1.3) { const d = box(.08, .08, 2.6, steel, s * 3.4, y, PZ); d.rotation.x = .5 * (Math.round(y) % 2 ? 1 : -1); } }
-  box(8, .45, .6, steel, 0, top + .2, PZ); box(8, .08, 1.6, steel, 0, top + 1.1, PZ);
-  for (const x of [-3.2, -2.6, -2, 2, 2.6, 3.2]) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, .1, 14), MT({ color: '#d8dde2', metalness: .6 })); sh.rotation.z = Math.PI / 2; sh.position.set(x, top + .55, PZ); g.add(sh); }
-  box(3.2, 2.4, 1.2, MT({ map: concTex(), roughness: .95 }), 0, PY + 3.5, PZ);
+  { const K = kit().at(new THREE.Matrix4().makeTranslation(0, PY, PZ)), h = top - PY + .5, V3 = (x, y, z) => new THREE.Vector3(x, y, z);   // cables at x = ±2.6
+    for (const e of [-1, 1]) { K.mast([V3(e * 1.75, -.6, 0), .3, 1.15], [V3(e * 1.2, h - 1.5, 0), .26, .5], .15, .08, 1.3); K.sheaves(e * 2.6, h - .02, -.12, e, 8, .26); K.bar(V3(e * 2.1, h - .6, .5), V3(e * 2, h + 1, .5), .08).bar(V3(e * 2.1, h - .6, -.5), V3(e * 2, h + 1, -.5), .08).bar(V3(e * 2, h + 1, -.9), V3(e * 2, h + 1, .9), .08); }
+    K.truss(-2.15, 2.15, h - .6, .9, 1.0, 8); for (const z of [-.7, .7]) { K.bar(V3(-2.1, h - .5, z), V3(2.1, h - .5, z), .4, '#8f979d', .05); for (const y of [.55, 1.05]) K.bar(V3(-2.1, h - .5 + y, z * 1.25), V3(2.1, h - .5 + y, z * 1.25), .045, '#8f979d'); for (const x of [-2.1, -.7, .7, 2.1]) K.bar(V3(x, h - .5, z * 1.25), V3(x, h + .55, z * 1.25), .045, '#8f979d'); }
+    K.wheel(.35, h + .15, 0, .62, .14, 18); K.block(0, 2.4, 0, 1.9, 3.4, 1.3, '#a39d95'); for (const x of [-.5, .5]) K.wheel(x, 4.55, 0, .45, .1, 14); g.add(K.mesh(steelMat())); }
   // the red Ambulanz snowcat parked on the plateau
   const cat = snowcat(); cat.position.set(FX * (W / 2 + 17), toLocalY(FX * (W / 2 + 17), -12), -12); cat.rotation.y = .55; g.add(cat);   // parked clear of the terrace
   // terrace tables: hand the bench seats to the crowd code so people can sit and eat (world space)
@@ -571,7 +571,11 @@ export function makeLifts(T, world, scene) {
         pts.splice(i + 1, 0, p); top.splice(i + 1, 0, new THREE.Vector3(p.x, Math.max(p.y + Math.min(tall, 7.5), lo + need + 1.2), p.z));
       }
     }
-    if (k !== 'markudjik_carpet') {
+    if (k === 'gondola') {   // steel lattice, in a few stretches of the line so only the ones in view are drawn
+      const mat = steelMat(), idx = pts.map((_, i) => i).filter(i => i > 0 && i < pts.length - 2 && !isMid(pts[i])), N = 6, nums = [];
+      for (let a = 0; a < idx.length; a += N) { const K = kit(); for (const i of idx.slice(a, a + N)) { const h = top[i].y - pts[i].y, m = new THREE.Matrix4().makeBasis(side.clone(), new THREE.Vector3(0, 1, 0), new THREE.Vector3().crossVectors(side, new THREE.Vector3(0, 1, 0))).setPosition(pts[i]), zd = new THREE.Vector3().setFromMatrixColumn(m, 2), d = top[i + 1].clone().sub(top[i - 1]), run = d.x * zd.x + d.z * zd.z; tower(K, m, h, R, d.y / run); nums.push({ m, z: 1.0, y: 3.2 }); } scene.add(K.mesh(mat)); }
+      scene.add(plates(nums));
+    } else if (k !== 'markudjik_carpet') {
       const [gM, gH] = towerGeo(tall), tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35 }), im = new THREE.InstancedMesh(gM, tm, pts.length), ih = new THREE.InstancedMesh(gH, tm, pts.length), up1 = new THREE.Vector3();
       let c = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), side);
       for (let i = 1; i < pts.length - 1; i++) if (!isMid(pts[i]) && !(k === 'gondola' && i === pts.length - 2)) { const sy = (top[i].y - pts[i].y) / tall; const f = drag ? .55 : 1; ih.setMatrixAt(c, m4.compose(up1.copy(pts[i]).setY(top[i].y - tall), q, new THREE.Vector3(f, 1, f))); im.setMatrixAt(c++, m4.compose(up1.copy(pts[i]).setY(pts[i].y - .8), q, new THREE.Vector3(f, sy + .8 / tall, f))); }

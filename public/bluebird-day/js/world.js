@@ -3,6 +3,7 @@ import { makeSitnyakovo } from './sitnyakovo.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flakeTex as crispFlake } from './park.js';
+import { cabinGeo, cabinFar, cabinMats } from './cabin.js';
 
 const rnd = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 const colorGeo = (g, c) => { const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
@@ -118,15 +119,6 @@ export function makeTrees(T, scene, mobile = false, world = { WS: 1 }) {
 
 // ---------- lifts ----------
 const M = (c, r = .6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-export function cabinGeo() {
-  const body = new THREE.BoxGeometry(1.7, 1.75, 1.45, 2, 2, 2); { const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 1 - .16 * (y / .875) ** 2; p.setXYZ(i, x * k, y, z * k); } body.computeVertexNormals(); }
-  const roof = new THREE.SphereGeometry(.9, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2); roof.scale(.95, .38, .8); roof.translate(0, .86, 0);
-  const win = new THREE.BoxGeometry(1.74, .62, 1.3); win.translate(0, .28, 0);
-  const winS = new THREE.BoxGeometry(1.4, .62, 1.49); winS.translate(0, .28, 0);
-  const arm = new THREE.CylinderGeometry(.05, .05, 2.4, 6); arm.translate(0, 2.1, 0);
-  const grip = new THREE.BoxGeometry(.5, .25, .25); grip.translate(0, 3.3, 0);
-  return mergeGeometries([colorGeo(body, '#ff7a1a'), colorGeo(roof, '#ff8a2a'), colorGeo(win, '#1d2a36'), colorGeo(winS, '#1d2a36'), colorGeo(arm, '#9aa0a8'), colorGeo(grip, '#6e737a')].map(g => g.index ? g.toNonIndexed() : g));
-}
 // 4-seat chair: padded seat and back with rounded edges, tube frame, armrests, raised safety bar with footrest
 const tube = (pts, r = .035) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), Math.max(8, pts.length * 6), r, 6, false);
 const pad = (w, h, d, r) => { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y);
@@ -615,8 +607,9 @@ export function makeLifts(T, world, scene) {
     let veh = null;
     if (vehicles || (drag && k !== 'markudjik_carpet')) {
       const spacing = k === 'gondola' ? 30 : drag ? 13 : 15, n = Math.floor(LOOP.L / spacing);
-      veh = new THREE.InstancedMesh(k === 'gondola' ? cabinGeo() : drag ? jbarGeo() : chairGeo(true, seats), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .2 }), n);
+      veh = new THREE.InstancedMesh(k === 'gondola' ? cabinFar() : drag ? jbarGeo() : chairGeo(true, seats), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .2 }), n);
       if (!drag && k !== 'gondola') { const hi = new THREE.InstancedMesh(chairGeo(false, seats), veh.material, NEARC); hi.castShadow = true; hi.frustumCulled = false; hi.count = 0; scene.add(hi); veh.hi = hi; }
+      if (k === 'gondola') { const g = cabinGeo(), hi = new THREE.InstancedMesh(g, cabinMats(), 8); hi.seed = new THREE.InstancedBufferAttribute(new Float32Array(8), 1); g.setAttribute('aSeed', hi.seed); hi.near = PHONE ? 2500 : 8100; hi.castShadow = true; hi.frustumCulled = false; hi.count = 0; scene.add(hi); veh.hi = hi; }
       veh.castShadow = true; veh.frustumCulled = false; scene.add(veh); veh.userData = { n, spacing, drop: k === 'gondola' ? 3.3 : drag ? 0 : 3.3, gondola: k === 'gondola', drag };
     }
     // loading spot: painted circle on the snow where you wait for the chair / J-bar
@@ -660,9 +653,9 @@ export function makeLifts(T, world, scene) {
         const d = i * spacing + l.t; l.at(l.LOOP, d, p); l.at(l.LOOP, d + 1, p2);
         q.setFromAxisAngle(Y, Math.atan2(p2.x - p.x, p2.z - p.z) + (gondola ? Math.PI / 2 : 0));
         let hid = false; if (l.hideD != null) { const dd = (((d - l.hideD) % l.LOOP.L) + l.LOOP.L * 1.5) % l.LOOP.L - l.LOOP.L / 2; hid = Math.abs(dd) < spacing * .55; }
-        p.y -= drop; if (hid) continue; const d2 = eye ? p.distanceToSquared(eye) : 0; if (d2 > (gondola ? 2.6e6 : 8.1e5)) continue; m4.compose(p, q, one); if (hi && eye && nh < NEARC && d2 < NEARD) { hi.setMatrixAt(nh++, m4); continue; } if (d2 < 8100) shade = true; l.veh.setMatrixAt(c++, m4);   // only the ones that can be seen
+        p.y -= drop; if (hid) continue; const d2 = eye ? p.distanceToSquared(eye) : 0; if (d2 > (gondola ? 2.6e6 : 8.1e5)) continue; m4.compose(p, q, one); if (hi && eye && nh < hi.instanceMatrix.count && d2 < (hi.near || NEARD)) { if (hi.seed) hi.seed.setX(nh, i); hi.setMatrixAt(nh++, m4); continue; } if (d2 < 8100) shade = true; l.veh.setMatrixAt(c++, m4);   // only the ones that can be seen
       }
-      l.veh.count = c; l.veh.visible = c > 0; l.veh.castShadow = shade && !hi; l.veh.instanceMatrix.clearUpdateRanges(); l.veh.instanceMatrix.addUpdateRange(0, c * 16); l.veh.instanceMatrix.needsUpdate = true; if (hi) { hi.castShadow = nh > 0; hi.count = nh; hi.instanceMatrix.needsUpdate = true; }
+      l.veh.count = c; l.veh.visible = c > 0; l.veh.castShadow = shade && !hi; l.veh.instanceMatrix.clearUpdateRanges(); l.veh.instanceMatrix.addUpdateRange(0, c * 16); l.veh.instanceMatrix.needsUpdate = true; if (hi) { hi.castShadow = nh > 0; hi.count = nh; hi.instanceMatrix.needsUpdate = true; if (hi.seed) hi.seed.needsUpdate = true; }
     }
   }
   return { lifts, update };

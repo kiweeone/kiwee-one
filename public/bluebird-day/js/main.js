@@ -9,7 +9,8 @@ import { installHaze, makeLook } from './look.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
-import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, cabinGeo, chairBody, barGeo, gripGeo, CHAIR } from './world.js';
+import { cabinGeo, cabinMats } from './cabin.js';
+import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, chairBody, barGeo, gripGeo, CHAIR } from './world.js';
 import { gorgeWarnings } from './pipe.js';
 import { adminOn, makeAdmin } from './admin.js';
 import { makePeakPin, makeSpotPin, makePatrol, makeBear, makeHeart, makeSquirrels } from './extras.js';
@@ -735,7 +736,7 @@ setDrink(drink);
 // ---------- main loop ----------
 const pace = window.__pace = makePace({ R, sun, gpu: GPU, max: Math.min(devicePixelRatio || 1, LITE ? 1.1 : MOBILE ? 1.6 : 2), shadow: LITE ? 512 : MOBILE ? 1024 : 2048, fit, near: k => { trees.lessen(k); people.k = [1, .75, .6][k]; } }); let hintT = 0, fpsN = 0, fpsT = 0;
 const clock = new THREE.Clock(); let acc = 0, T0 = 0, treeT = 0;
-const cabin = (() => { const g = new THREE.Mesh(cabinGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 })); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
+const cabin = (() => { const g = new THREE.Mesh(cabinGeo(HBD ? [['#b3261e', '#17191d']] : [['#b3261e', '#17191d'], ['#b98a57', '#c8202a']]), cabinMats()); g.castShadow = true; g.visible = false; scene.add(g); return g; })();
 function frame() {
   const dt = Math.min(.05, clock.getDelta()); T0 += dt;
   updatePeople(cam); lifts.update(dt, cam.position); for (const s of huts.spin) s.rotation.y += dt * 7;

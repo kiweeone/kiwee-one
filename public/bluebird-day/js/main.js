@@ -163,12 +163,27 @@ addEventListener('keyup', e => { keys[e.code] = 0; if (e.code === 'Space' && mod
 addEventListener('keydown', e => { if ((e.code === 'Escape' || e.code === 'KeyP') && mode === 'ride') togglePause(); if (e.code === 'KeyC' && mode === 'ride') toggleCam(); if ((e.code === 'KeyE' || e.code === 'Enter') && mode === 'ride' && nearLift && !paused && !view.on) rideLift(nearLift); if (mode === 'ride' && !paused && (e.code === 'KeyV' || (e.code === 'Space' && view.on))) { if (view.on) exitView(); else if (e.code === 'KeyV') tryView(); } });
 let tilt = null, tilt0 = null, drag = null;
 function onOrient(e) { if (e.gamma == null) return; const o = (screen.orientation?.angle ?? window.orientation ?? 0); let g = e.gamma, b = e.beta; const v = o === 90 ? b : o === -90 || o === 270 ? -b : g; tilt = v; if (tilt0 == null) tilt0 = v; }
-async function askTilt() { try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return; } addEventListener('deviceorientation', onOrient); } catch (_) {} }
+// phones: a finger on the snow steers (a small joystick wherever it lands). Tilting the phone is an option in the MENU
+let tiltOn = false; try { tiltOn = MOBILE && localStorage.getItem('bbd-tilt') === '1'; } catch (_) {}
+async function askTilt() { try { if (typeof DeviceOrientationEvent === 'undefined') return false; if (DeviceOrientationEvent.requestPermission && await DeviceOrientationEvent.requestPermission() !== 'granted') return false; tilt0 = null; addEventListener('deviceorientation', onOrient); return true; } catch (_) { return false; } }
+const steerLabel = () => { $('mSteer').querySelector('span').firstChild.textContent = tiltOn ? 'Steering: tilt' : 'Steering: finger'; $('mSteer').querySelector('small').textContent = tiltOn ? 'tilt the phone, or slide a finger · tap for finger only' : 'slide a finger left or right · tap to add tilt'; };
+async function setTilt(on) { tiltOn = on && await askTilt(); if (!tiltOn) { removeEventListener('deviceorientation', onOrient); tilt = tilt0 = null; } if (on && !tiltOn) toast('No access to the motion sensor on this device', 2600); try { localStorage.setItem('bbd-tilt', tiltOn ? '1' : '0'); } catch (_) {} steerLabel(); }
 const cv = R.domElement;
-cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; drag = { id: e.pointerId, x0: e.clientX, x: e.clientX, y0: e.clientY, y: e.clientY, t: performance.now() }; });
-cv.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) { drag.x = e.clientX; drag.y = e.clientY; } });
-const pup = e => { if (drag && e.pointerId === drag.id) { if (Math.abs(drag.x - drag.x0) < 10 && performance.now() - drag.t < 220 && mode === 'ride') input.pop = true; drag = null; } };
-cv.addEventListener('pointerup', pup); cv.addEventListener('pointercancel', pup);
+const REACH = 62, DEAD = 5, AIR = 24, AREACH = 84;   // px: full turn, still zone on the snow, still zone in the air, full spin
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || drag) return; drag = { id: e.pointerId, x0: e.clientX, x: e.clientX, y0: e.clientY, y: e.clientY, xa: e.clientX, air: rider.S.air, t: 0, spun: false }; });
+cv.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; drag.x = e.clientX; drag.y = e.clientY; const m = REACH + 8, d = drag.x - drag.x0; if (Math.abs(d) > m) drag.x0 = drag.x - Math.sign(d) * m;   // the middle comes along, so turning back starts at once
+  const n = AREACH + 6, f = drag.x - drag.xa; if (Math.abs(f) > n) drag.xa = drag.x - Math.sign(f) * n; });
+const pup = e => { if (drag && e.pointerId === drag.id) { drag = null; showStick(); } };
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(ev, pup);
+addEventListener('blur', () => { drag = null; showStick(); });
+const zone = (d, dead, full) => Math.sign(d) * Math.min(1, Math.max(0, (Math.abs(d) - dead) / (full - dead)));
+// taking off, the finger's place becomes the new middle: a turn that is still held does not become a spin, only a clear slide does
+function fingerSteer() { const air = rider.S.air;
+  if (air !== drag.air) { if (air) { drag.xa = drag.x; drag.spun = false; } else if (drag.spun) drag.x0 = drag.x; drag.air = air; }
+  const v = air ? zone(drag.x - drag.xa, AIR, AREACH) : zone(drag.x - drag.x0, DEAD, REACH); if (air && v) drag.spun = true; return -v; }
+const stick = $('stick'), knob = stick.firstElementChild; let stickOn = false;
+function showStick(v = 0) { const on = !!drag && mode === 'ride' && !paused && !view.on; if (on !== stickOn) { stickOn = on; stick.classList.toggle('on', on); } if (!on) return;
+  stick.style.transform = `translate(${(drag.x + v * REACH).toFixed(1)}px,${drag.y.toFixed(1)}px)`; knob.style.transform = `translate(${(-v * REACH).toFixed(1)}px,0)`; }
 const hold = (el, on) => { el.addEventListener('pointerdown', e => { e.preventDefault(); on(true); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => on(false)); };
 let bBrake = false, bJump = false, bJumpWas = false;
 hold($('bBrake'), v => bBrake = v); hold($('bJump'), v => bJump = v);
@@ -188,9 +203,9 @@ addEventListener('keydown', e => { if ((e.code === 'KeyW' || e.code === 'ArrowUp
 addEventListener('keydown', e => { if (e.code !== 'KeyM' || e.repeat) return; if (mode === 'hike') arriveSummit(); else if (mode === 'ride' && !paused && !photoOpen) { if (hikeShown) startHike(); else toast('⛰ Ride the Markudjik 3 J-bar to the top, then M to hike up Musala', 2400); } });
 function readInput(dt) {
   let s = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
-  if (drag) s += clamp(-(drag.x - drag.x0) / 80);
-  if (tilt != null && !drag) s += clamp(-(tilt - tilt0) / 22);
-  if (bSpin && rider.S.air) s = s < -.2 ? -1 : 1;   // SPIN pad: spin (tilt the other way to spin the other way)
+  if (drag) { const f = fingerSteer(); s += f; showStick(f); } else if (stickOn) showStick();
+  const lean = tiltOn && tilt != null && !drag ? -zone(tilt - tilt0, 2.5, 16) : 0; if (!rider.S.air) s += lean;   // tilting never spins
+  if (bSpin && rider.S.air) s = s < -.2 || lean < -.2 ? -1 : 1;   // SPIN pad: spin (slide right to spin the other way)
   input.steer = clamp(s);
   input.brake = !!(keys.ArrowDown || keys.KeyS || bBrake);
   input.tuck = !!(keys.ArrowUp || keys.KeyW);
@@ -345,7 +360,7 @@ function updateCam(dt) {
 let taleOff = () => {}, titleDy = 0;
 const step = n => { $('title').dataset.step = n; };   // title: 1 = who rides, 2 = which run
 function setMode(m) { trees.see.on.value = 0; if (m !== 'cocoa') cam.clearViewOffset();
-  mode = m; document.body.dataset.mode = m; rider.root2.visible = false; if (m !== 'ride') { loot.clear(); taleOff(); }
+  mode = m; showStick(); document.body.dataset.mode = m; rider.root2.visible = false; if (m !== 'ride') { loot.clear(); taleOff(); }
   $('hud').style.display = m === 'ride' ? '' : 'none'; $('pads').style.display = m === 'ride' && MOBILE ? '' : 'none';
   if (m !== 'ride') { nearLift = null; $('liftBtn').style.display = 'none'; hikeShown = false; $('hikeBtn').style.display = 'none'; if (view.on) exitView(true); view.near = null; $('viewBtn').style.display = 'none'; }
   if (m === 'title') { step(1); rider.root.visible = true; rider.setGear(true); rider.mug.visible = false; rider.S.mode = 'wave'; const w = waveSpot(); rider.setStart(T, w.p, w.h); }
@@ -376,12 +391,13 @@ $('go1').onclick = () => needName() && begin('yastrebets'); $('go2').onclick = (
 // new riders: the MENU button flashes at the start of a ride until they have read how to ride or how to do tricks
 const learn = { t: 0, done: false, stop() { clearTimeout(learn.t); $('pauseBtn').classList.remove('learn'); }, start() { learn.stop(); if (learn.done) return; learn.t = setTimeout(() => { $('pauseBtn').classList.add('learn'); learn.t = setTimeout(learn.stop, 12000); }, 1500); }, read() { learn.done = true; learn.stop(); try { localStorage.setItem('bbd-learned', '1'); } catch (_) {} } };
 try { learn.done = localStorage.getItem('bbd-learned') === '1'; } catch (_) {}
-function togglePause(force) { paused = force ?? !paused; learn.stop(); $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; $('tricks').style.display = 'none'; $('secretsM').style.display = 'none'; $('pause').classList.remove('reading', 'r-howto', 'r-tricks', 'r-secretsM'); if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
+function togglePause(force) { paused = force ?? !paused; if (!paused) tilt0 = null; learn.stop(); $('pause').classList.toggle('on', paused); $('howto').style.display = 'none'; $('tricks').style.display = 'none'; $('secretsM').style.display = 'none'; $('pause').classList.remove('reading', 'r-howto', 'r-tricks', 'r-secretsM'); if (AC) paused ? AC.suspend() : !muted && AC.resume(); }
 $('pauseBtn').onclick = () => togglePause(true); $('camBtn').onclick = () => toggleCam(); $('mResume').onclick = () => togglePause(false);
 function menuPanel(id) {   // one panel open at a time; while reading, the menu hides the rest and scrolls to the panel's button
   const h = $(id), open = h.style.display !== 'block', B = { howto: 'mHow', tricks: 'mTricks', secretsM: 'mSecrets' }; for (const o of Object.keys(B)) $(o).style.display = 'none';
   h.style.display = open ? 'block' : 'none'; $('pause').classList.toggle('reading', open); for (const o of Object.keys(B)) $('pause').classList.toggle('r-' + o, open && id === o);
   if (open) $(B[id]).scrollIntoView({ block: 'start' }); else $('pause').scrollTop = $('pause').scrollHeight; }
+$('mSteer').onclick = () => setTilt(!tiltOn); steerLabel();
 $('mHow').onclick = () => { learn.read(); menuPanel('howto'); };
 $('mTricks').onclick = () => { learn.read(); menuPanel('tricks'); };
 $('mSecrets').onclick = () => { $('secretsM').innerHTML = secrets.html(); menuPanel('secretsM'); };
@@ -392,7 +408,7 @@ $('mSound').onclick = () => { muted = !muted; $('mSound').firstChild.textContent
 function quitToTitle() { togglePause(false); $('cocoa').classList.remove('on'); $('gtxt').classList.remove('on'); cam.clearViewOffset(); lifts.lifts.gondola.lock = lifts.lifts.gondola.hideD = null; if (lr) { lr.l.hideD = null; lr.l.lock = null; myBar.visible = myChair.visible = false; } rider.root.visible = true; setMode('title'); $('title').classList.add('on'); if (AC) A.wg.gain.value = A.cg.gain.value = 0; }
 $('mQuit').onclick = quitToTitle; $('cQuit').onclick = quitToTitle;
 async function begin(which) {
-  startAudio(); if (MOBILE) await askTilt(); tilt0 = null;
+  startAudio(); if (tiltOn) await setTilt(true); tilt0 = null;
   $('title').classList.remove('on'); resetRun(which); setMode('ride'); if (muted && A.master) A.master.gain.value = 0;
   learn.start(); toast(which === 'sitnyakovo' ? 'Sitnyakovo → Martinovi Baraki → Hotel Rila' : which === 'markudjik' ? 'Markudjik bowl → Musala pathway' : 'Haramiya → Yastrebets runs', 2200);
   if (HBD && !heartFound && which !== 'sitnyakovo') { clearTimeout(begin.h); setTimeout(() => $('hint').classList.add('on'), 2600); begin.h = setTimeout(() => $('hint').classList.remove('on'), 10600); }
@@ -944,7 +960,7 @@ function sim(sec, ids, shotEvery = 0) {
   return { t: +t.toFixed(1), log, wl, wipes: rider.S.events.filter(e => e === 'wipe').length, end: [rider.S.pos.x, rider.S.pos.z].map(Math.round), finish: Math.round(Math.hypot(rider.S.pos.x - finish.x, rider.S.pos.z - finish.z)) };
 }
 function spawnAt(x, z, h) {
-  if (mode !== 'ride') quitToTitle(); togglePause(false); $('title').classList.remove('on'); if (!AC) startAudio(); tilt0 = null;
+  if (mode !== 'ride') quitToTitle(); togglePause(false); $('title').classList.remove('on'); if (!AC) startAudio(); if (tiltOn && tilt == null) setTilt(true); tilt0 = null;
   resetRun(z > 2300 ? 'markudjik' : 'yastrebets'); setMode('ride'); adminRun = true; const p = new THREE.Vector3(x, 0, z);
   rider.setStart(T, p, h); rider.S.mode = 'ride'; trees.update(x, z, true); camSnap = true; for (const k in keys) keys[k] = 0;
 }

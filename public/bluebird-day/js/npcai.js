@@ -93,7 +93,7 @@ export function makeNPCs(T, world, scene, count, { puff } = {}) {
     const leanT = S === 'ride' && !n.air ? cl((n.rate || 0) * n.v * .14, -.6, .6) : 0; n.lean += (leanT - n.lean) * Math.min(1, dt * 5);
     const fx = n.air ? .75 : S === 'ride' ? .28 + Math.abs(n.lean) * 1.1 + (n.kind === 'racer' ? .5 : 0) : .05; n.flex += (fx - n.flex) * Math.min(1, dt * 6); const x = n.flex, l = n.lean;
     fig.position.set(n.pos.x, n.y + (tumble ? .22 : 0), n.pos.z); fig.rotation.set(0, n.yaw + n.spun * (n.air ? 1 : 0), 0); if (!n.air) n.spun = 0; if (tumble) { fig.rotateZ(n.fs * Math.min(1.4, n.st * 5)); fig.rotateX(Math.sin(n.st * 7) * .5); } else fig.rotateZ(l);
-    n.gear.rotation.x = sit ? 0 : cl(Math.atan(n.slope || 0), -.4, .6) * (n.air ? .4 : 1); n.gear.position.set(0, sit ? .1 : 0, sit ? .72 : 0); n.gear.rotation.y = sit ? H : 0;
+    n.gear.rotation.x = sit ? 0 : cl(Math.atan(n.slope || 0), -.4, .6) * (n.air ? .4 : 1); n.gear.position.set(0, sit ? .1 : 0, sit ? .72 : 0); n.gear.rotation.y = sit ? (B ? -H : H) : 0;
     const set = (o, a, b, c) => { o.rotation.x += (a - o.rotation.x) * e; o.rotation.y += (b - o.rotation.y) * e; o.rotation.z += (c - o.rotation.z) * e; }, py = y => pelvis.position.y += (y - pelvis.position.y) * e;
     // head: at Maya when she is close, otherwise where the turn goes
     const rel = wrap(Math.atan2(P.x - n.pos.x, P.z - n.pos.z) - n.yaw), pd = Math.hypot(P.x - n.pos.x, P.z - n.pos.z), hy = pd < 18 && Math.abs(rel) < 1.9 ? cl(rel, -1.2, 1.2) : -l * 1.1 + Math.sin(t * .5 + n.ph) * (S === 'rest' ? .7 : .12), bt = B && !sit ? H - .5 : 0;

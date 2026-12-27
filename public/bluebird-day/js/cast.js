@@ -52,10 +52,10 @@ function bake(w) {
 }
 const unbake = w => { for (const c of w.hid) c.visible = true; w.flat.visible = false; w.isFlat = false; };
 export const detail = { k: 1 };
-let wi = 0, wb = 0; export function updatePeople(cam) { const p = cam.position, tall = (cam.fov || 50) / 50, FL = (LITE ? 17 : 27) * detail.k, BR = FL * .8; let made = 0;
+let wi = 0, wb = 0; export function updatePeople(cam) { const p = cam.position, tall = (cam.fov || 50) / 50, FL = (LITE ? 17 : 27) * detail.k, BR = (LITE ? 26 : 40) * detail.k; let made = 0;
   for (let k = Math.min(16, wear.length); k--;) { const w = wear[wi++ % wear.length]; if (!w.l) { w.l = []; w.fig.traverse(o => { if (o.isMesh && o.userData.pc) w.l.push(o); }); } V.setFromMatrixPosition(w.fig.matrixWorld); const d = w.d = V.distanceTo(p) * tall, R = (LITE ? 9 : 16) * detail.k, n = w.near ? d < R * 1.2 : d < R; if (n !== w.near) { w.near = n; for (const o of w.l) o.geometry = geo(o.userData.pc + (n ? '' : '~')); }
     const bd = w.fig.userData.body; if (bd && !w.isFlat) bd.show(bd.on ? d < BR * 1.15 : d < BR);
-    const f = !n && d < 700 && (w.isFlat ? d > FL * .88 : d > FL); if (f && !w.isFlat && made < 6) { made++; if (bd) bd.show(false); w.isFlat = true; w.recol = true; bake(w); } else if (!f && w.isFlat && d < 700) unbake(w); }
+    const f = !n && d < 700 && (w.isFlat ? d > (bd ? BR * 1.2 : FL * .88) : d > (bd ? BR * 1.3 : FL)); if (f && !w.isFlat && made < 6) { made++; if (bd) bd.show(false); w.isFlat = true; w.recol = true; bake(w); } else if (!f && w.isFlat && d < 700) unbake(w); }
   for (let k = wear.length, b = 0; k-- && b < 3;) { const w = wear[wb++ % wear.length]; if (w.isFlat && w.d < 90 && w.fig.visible) { bake(w); b++; } } }
 // skis and boards: side cut, rounded ends, tips that turn up. col(u, v) paints the top
 export function plank(len, tip, waist, tail, up0, up1, col, th = .014) {

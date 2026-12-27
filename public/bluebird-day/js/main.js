@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
 import { cabinGeo, cabinMats } from './cabin.js';
-import { learnBody, wearBody } from './bodies.js';
+import { learnBody, wearBody, cleanLegs } from './bodies.js';
 import { figure, rnd as npcRnd } from './npc.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, chairBody, barGeo, gripGeo, CHAIR } from './world.js';
 import { gorgeWarnings } from './pipe.js';
@@ -112,6 +112,7 @@ const rider = await makeRider(BASE, scene, { solo: !!window.HBD, small: MOBILE |
 const me = () => RIDERS[rider.who];
 const npcs = makeNPCs(T, world, scene, MOBILE ? 12 : 22, { puff: (...a) => puff(...a) });
 // trial, never on kiwee.one: the riders' bodies on two of the people, and four of them side by side at the start of the Yastrebets runs. ?people=new puts them on every adult
+if (MOBILE || LITE) for (const [w, m] of [['maya', rider.model], ['viktor', rider.VK && rider.VK.model]]) if (m) m.traverse(o => { if (o.isSkinnedMesh) cleanLegs(w, o.material); });   // red specks on the trousers
 const lineup = []; if (!/(^|\.)kiwee\.one$/.test(location.hostname)) {
   learnBody('maya', rider.model); if (rider.VK) learnBody('viktor', rider.VK.model); const all = new URLSearchParams(location.search).get('people') === 'new', B = f => wearBody(f, f.board || !rider.VK ? 'maya' : 'viktor', f.cols), ad = npcs.npcs.filter(n => n.kind !== 'kid');
   if (all) ad.forEach(n => B(n.f)); else for (const b of [false, true]) { const n = ad.find(n => n.board === b && !n.teach); if (n) B(n.f); }

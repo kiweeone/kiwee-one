@@ -51,9 +51,9 @@ export function cabinGeo(crew = null) {
   const glass = WIN.map(w => tint(patch(w, .001, 1, -.006, 36, 5), '#ffffff'));
   const g = mergeGeometries([mergeGeometries(P), mergeGeometries(glass)], true); return g;
 }
-export function cabinFar() {   // far away: the same outline, painted panes
-  const P = [tint(shell(28, [-.96, -.93, -.72, -.1, .15, .5, .78, .93, 1]), RED)]; for (const w of WIN) P.push(tint(patch(w, .001, 1.05, .03, 16, 3), '#1b242c'));
-  P.push(tint(tube(ARM, .06, 9, 5), '#c0c6cb'), tint(box(.5, .16, .2, 0, 3.27, 0), '#5a626a')); for (const s of [-1, 1]) P.push(tint(box(.04, .05, 1, s * 1, -.3, 0), '#eceff1'), tint(box(.04, .05, 1, s * .98, -.65, 0), '#eceff1'));
+export function cabinFar() {   // far away: the same outline, painted panes, as few triangles as it can be
+  const P = [tint(shell(16, [-.96, -.9, -.55, .15, .7, .93, 1]), RED)]; for (const w of WIN) P.push(tint(patch(w, .001, 1.05, .05, 8, 2), '#1b242c'));
+  P.push(tint(tube(ARM, .06, 5, 3), '#c0c6cb'), tint(box(.5, .16, .2, 0, 3.27, 0), '#5a626a')); for (const s of [-1, 1]) P.push(tint(box(.04, .06, 1, s * 1, -.32, 0), '#eceff1'));
   const g = mergeGeometries(P); g.deleteAttribute('aK'); return g;
 }
 export function cabinMats() {

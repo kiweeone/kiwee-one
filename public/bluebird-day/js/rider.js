@@ -57,7 +57,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     const l = add(g, new THREE.BoxGeometry(.045, .03, .002), Mt('#6b3e1a', .7), 0, 0, .0145); }
   for (const k in drinks) { drinks[k].visible = k === 'cocoa'; mug.add(drinks[k]); }
   mug.userData.set = k => { for (const d in drinks) drinks[d].visible = d === k; };
-  mug.scale.setScalar(1.35); mug.visible = false; scene.add(mug);
+  mug.scale.setScalar(1.35); mug.visible = false; mug.userData.changes = true; scene.add(mug);   // changes: its parts are switched on and off, so they must not be melted together
 
   const pack = new THREE.Mesh(new THREE.BoxGeometry(.17, .46, .3), new THREE.MeshStandardMaterial({ color: '#b8332a', roughness: .7 })); pack.position.set(-.21, 1.08, 0); pack.visible = false; pack.castShadow = true; tilt0.add(pack);
   const S = { grabType: 'indy', flip: 0, flipDir: 0, boost: 0, pos: new V3(), vel: new V3(), h: 0, edge: 0, crouch: 0, air: false, airT: 0, look: 0, charge: 0, wipe: 0, spin: 0, brake: 0, tuck: 0, grab: 0, grabT: 0, spinAcc: 0, switch: false, grounded: true, onPiste: true, mode: 'ride', sip: 0 };

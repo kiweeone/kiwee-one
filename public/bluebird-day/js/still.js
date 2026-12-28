@@ -9,7 +9,7 @@ const part = (geo, s, n) => { const g = new THREE.BufferGeometry(); for (const [
 export function meltHouses(scene) {
   let before = 0, after = 0;
   // everything that stands on its own counts as a house, except people; wheels and wind meters keep turning, so they stay a piece of their own
-  for (const c of scene.children) { if (!c.isGroup || c.userData.still || c.children.length > 400) continue; let n = 0, alive = false; c.traverse(o => { if (o.isMesh) n += Array.isArray(o.material) ? o.material.length : 1; if (o.userData.pc || o.isSkinnedMesh || o.isBone) alive = true; }); if (alive || n < 4) continue; c.userData.still = true; const w = c.userData.bw; if (w && w.isObject3D) w.userData.still = w.userData.wheel = true; c.traverse(o => { if (o.userData.live) o.userData.still = true; }); }
+  for (const c of scene.children) { if (!c.isGroup || c.userData.still || c.userData.changes || c.children.length > 400) continue; let n = 0, alive = false; c.traverse(o => { if (o.isMesh) n += Array.isArray(o.material) ? o.material.length : 1; if (o.userData.pc || o.isSkinnedMesh || o.isBone) alive = true; }); if (alive || n < 4) continue; c.userData.still = true; const w = c.userData.bw; if (w && w.isObject3D) w.userData.still = w.userData.wheel = true; c.traverse(o => { if (o.userData.live) o.userData.still = true; }); }
   const list = [], town = new Map(); scene.traverse(o => { if (o.userData.still) list.push(o); });
   for (const g of list) if (g.parent === scene) { g.updateMatrixWorld(true); g.userData.box = new THREE.Box3().setFromObject(g); }   // the views still need to know how big each house is
   const inv = new THREE.Matrix4(), rel = new THREE.Matrix4();

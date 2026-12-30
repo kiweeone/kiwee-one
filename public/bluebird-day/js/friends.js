@@ -5,7 +5,7 @@ import { joinRoom } from './net.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion, AL = 'abcdefghjkmnpqrstuvwxyz23456789', RATE = 100, GONE = 9000;
 export const newRoom = () => [...crypto.getRandomValues(new Uint8Array(10))].map(b => AL[b % AL.length]).join('');
 export const okRoom = r => /^[a-z0-9]{8,16}$/.test(r || '');
-const WHO = ['maya', 'viktor', 'nia', 'zhelyo'], MODES = ['ride', 'walk', 'sit', 'stand', 'drag', 'lift', 'cabin', 'cocoa', 'title', 'away'], ROUTES = ['yastrebets', 'markudjik', 'sitnyakovo', 'musala', 'park'], GRABS = ['indy', 'nose', 'tail', 'method'];
+const WHO = ['maya', 'viktor', 'nia', 'zhelyo'], MODES = ['ride', 'walk', 'sit', 'stand', 'drag', 'lift', 'cabin', 'cocoa', 'title', 'away', 'wave'], ROUTES = ['yastrebets', 'markudjik', 'sitnyakovo', 'musala', 'park'], GRABS = ['indy', 'nose', 'tail', 'method'];
 // numbers of the pose that change smoothly, and the yes / no ones
 const NUM = ['edge', 'airT', 'charge', 'tuck', 'ftuck', 'brake', 'grab', 'flip', 'spin', 'wipe', 'pl', 'pu', 'pt', 'lookAt', 'lean', 'crouch', 'walkPh'], BIT = ['air', 'switch', 'pk', 'onPiste', 'inPipe', 'onRoof'];
 const r2 = v => Math.round((+v || 0) * 100) / 100, r3 = v => Math.round((+v || 0) * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -20,12 +20,12 @@ export function makeFriends({ url, key, T, scene, cam, rider, input, where, name
     const w = where(), S = rider.S, rt = rider.root, tl = rider.tilt, still = w.paused;
     return { i: me, t: Math.round(performance.now()), n: name(), w: WHO.indexOf(rider.who), m: MODES.indexOf(w.mode), r: ROUTES.indexOf(w.route), z: still ? 1 : 0,
       p: w.p.toArray().map(r2), q: rt.quaternion.toArray().map(r3), k: [tl.rotation.x, tl.rotation.z, tl.position.y, tl.position.z].map(r3), v: still ? [0, 0, 0] : S.vel.toArray().map(r2), h: r2(wrap(S.h)), e: r2(still ? 0 : input.steer),
-      d: NUM.map(k => r2(S[k])), b: BIT.reduce((a, k, i) => a | (S[k] ? 1 << i : 0), 0) | (S.rail ? 64 : 0) | (S.pow > .5 ? 128 : 0), f: Math.sign(S.flipDir || 0), g: GRABS.indexOf(S.grabType), u: S.pm || '' };
+      d: NUM.map(k => r2(S[k])), b: BIT.reduce((a, k, i) => a | (S[k] ? 1 << i : 0), 0) | (S.rail ? 64 : 0) | (S.pow > .5 ? 128 : 0) | (S.still ? 256 : 0), f: Math.sign(S.flipDir || 0), g: GRABS.indexOf(S.grabType), u: S.pm || '', ...(w.off ? { o: [w.off.position.x, w.off.position.y, w.off.position.z, w.off.rotation.y].map(r2) } : {}) };
   }
   function tell(now) {
     if (!net || !net.up || full) return;
     if (!F) { if (now - lastHello > 4000) hello(); return; }   // nobody there yet: only say hello now and then
-    if (now - lastSend < RATE - 6) return; const m = pack(), k = m.m + m.p.join() + m.q.join() + m.k.join() + m.z + m.w + m.n + m.r;
+    if (now - lastSend < RATE - 6) return; const m = pack(), k = m.m + m.p.join() + m.q.join() + m.k.join() + m.z + m.w + m.n + m.r + (m.o || '');
     if (k === lastKey && now - lastSend < 1000) return;   // standing still: once a second is enough
     if (net.send('at', m)) { lastSend = now; lastKey = k; } }
 
@@ -40,7 +40,7 @@ export function makeFriends({ url, key, T, scene, cam, rider, input, where, name
     if (!F) { F = { id: m.i, name: '', who: '', q: [], off: null, jit: 40, lt: -1, late: 0, heard: now, st: null, live: false }; hello(m.i); lastKey = ''; meet(m); }
     F.heard = now; if (m.n !== undefined) { const n = okName(m.n); if (n !== F.name) { F.name = n; tag.dirty = true; on.change(); } }
     if (ev === 'hi') { if (WHO.includes(m.w)) F.who = m.w; if (m.to !== me && now - lastHello > 700) hello(m.i); return; }
-    if (ev !== 'at' || !Number.isFinite(m.t) || m.t <= F.lt && F.lt - m.t < 2000 || !num(m.p, 3) || !num(m.q, 4) || !num(m.k, 4) || !num(m.v, 3) || !num(m.d, NUM.length) || !MODES[m.m]) return;
+    if (ev !== 'at' || !Number.isFinite(m.t) || m.t <= F.lt && F.lt - m.t < 2000 || !num(m.p, 3) || !num(m.q, 4) || !num(m.k, 4) || !num(m.v, 3) || !num(m.d, NUM.length) || m.o !== undefined && !num(m.o, 4) || !MODES[m.m]) return;
     if (m.t <= F.lt) { F.q.length = 0; F.off = null; } F.lt = m.t;   /* their page was loaded again: a new clock */ F.who = WHO[m.w] || 'maya';
     // their clock against ours: the quickest message shows the true difference, the slower ones show how uneven the line is
     const o = now - m.t; F.late = F.off !== null && o - F.off > 900 ? F.late + 1 : 0; if (F.late > 5) { F.off = null; F.late = 0; F.q.length = 0; }   // their clock stood still while the phone slept
@@ -48,9 +48,11 @@ export function makeFriends({ url, key, T, scene, cam, rider, input, where, name
     F.q.push(m); if (F.q.length > 40) F.q.shift(); const was = F.st; F.st = { mode: MODES[m.m], route: ROUTES[m.r] || '', paused: !!m.z }; if (!was || was.mode !== F.st.mode || was.route !== F.st.route || was.paused !== F.st.paused) { tag.dirty = true; on.change(); }
   }
   let dressT = 0; const dress = () => { if (body || loading || performance.now() < dressT) return; dressT = performance.now() + 5000; loading = load(F && F.who || 'maya').then(b => { body = b; body.root.visible = false; body.root2.visible = false; body.mug.visible = false; body.S.gnd = (x, z) => T.heightAt(x, z); }).catch(e => { console.warn(e); loading = null; }); };   // the second rider is fetched when there is someone to wear it, and again if that failed
-  function meet(m) { F.name = okName(m.n); on.met(F); on.change(); dress();  }
+  function meet(m) { F.gear = null; F.name = okName(m.n); on.met(F); on.change(); dress();  }
   function lose(why) { const f = F; F = null; hide(); on.change(); if (f && why) on.gone(f, why); }
-  const hide = () => { if (body) body.root.visible = false; tag.visible = false; };
+  // off the board or the skis (looking at the view, sitting with the yeti): their gear stands in the snow where they left it
+  let left = null, leftKey = ''; const leave = o => { const k = o ? body.who + o.join() : ''; if (k === leftKey) return; leftKey = k; if (left) scene.remove(left); left = null; if (o) { left = body.planted(); left.position.set(o[0], o[1], o[2]); left.rotation.y = o[3]; scene.add(left); } };
+  const hide = () => { if (body) { body.root.visible = false; leave(null); } tag.visible = false; };
 
   // ---------- drawing the friend ----------
   const tag = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); s.center.set(.5, 0); s.renderOrder = 50; s.visible = false; scene.add(s);
@@ -71,10 +73,10 @@ export function makeFriends({ url, key, T, scene, cam, rider, input, where, name
     vel.set(A2(a.v, b.v, k, 0), A2(a.v, b.v, k, 1), A2(a.v, b.v, k, 2)); pos.set(A2(a.p, b.p, k, 0), A2(a.p, b.p, k, 1), A2(a.p, b.p, k, 2)); if (over && b.t > a.t) { const u = over * 1000 / (b.t - a.t); pos.x += (b.p[0] - a.p[0]) * u; pos.y += (b.p[1] - a.p[1]) * u; pos.z += (b.p[2] - a.p[2]) * u; if (!(b.b & 1)) pos.y = Math.max(pos.y, T.heightAt(pos.x, pos.z)); }
     F.pos = F.pos || new V3(); F.pos.copy(pos); F.vel = vel; F.h = S.h; F.mode = mode; dist = pos.distanceTo(cam.position); const me0 = rider.root.position, far = Math.hypot(pos.x - me0.x, pos.z - me0.z); F.far = far; F.live = mode !== 'title' && mode !== 'away';
     if (!F.live) return hide();
-    const shown = body && ['ride', 'walk', 'stand', 'drag', 'cocoa'].includes(mode) && dist < 900; look.copy(pos).sub(cam.position); const front = look.dot(cam.getWorldDirection(to)) > -4;
-    if (body) { body.root.visible = !!shown && front;
+    const shown = body && ['ride', 'walk', 'stand', 'drag', 'cocoa', 'wave'].includes(mode) && dist < 900; look.copy(pos).sub(cam.position); const front = look.dot(cam.getWorldDirection(to)) > -4;
+    if (body) { body.root.visible = !!shown && front; if (!shown) leave(null);
       if (shown && (front || dist < 30)) { const D = body.S; const w = WHO[S.w] || 'maya'; if (body.who !== w && F.dressing !== w) { const f = F; f.dressing = w; body.dress(w).then(() => { f.gear = null; f.dressing = ''; }, () => { setTimeout(() => { f.dressing = ''; }, 4000); }); }
-        D.mode = mode === 'cocoa' ? 'stand' : mode === 'drag' ? 'ride' : mode; if (F.gear !== (mode !== 'cocoa')) { F.gear = mode !== 'cocoa'; body.setGear(F.gear); }
+        D.mode = mode === 'cocoa' ? 'stand' : mode === 'drag' ? 'ride' : mode; leave(S.o || null); const on = !S.o && mode !== 'cocoa'; if (F.gear !== on) { F.gear = on; body.setGear(on); } D.still = !!(S.b & 256);
         D.pos.copy(pos); D.vel.copy(vel); D.h = S.h; NUM.forEach((n, i) => { D[n] = n === 'pu' || n === 'spin' || n === 'walkPh' || n === 'pt' ? (Math.abs(b.d[i] - a.d[i]) > .5 && n === 'pu' ? S.d[i] : A2(a.d, b.d, k, i)) : A2(a.d, b.d, k, i); }); BIT.forEach((n, i) => { D[n] = !!(S.b & 1 << i); });
         D.rail = S.b & 64 ? { side: 0 } : null; D.pow = S.b & 128 ? 1 : 0; D.flipDir = S.f; D.grabType = GRABS[S.g] || 'indy'; D.pm = ['un', 'go', 'in'].includes(S.u) ? S.u : null;
         body.root.position.copy(pos); body.root.quaternion.copy(q0.fromArray(a.q)).slerp(q1.fromArray(b.q), k).normalize();

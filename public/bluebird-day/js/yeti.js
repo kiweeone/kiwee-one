@@ -49,6 +49,7 @@ export function makeYeti({ T, scene, rider }) {
     st.t = 0; paint(); o.onStep && o.onStep(st.k); };
   o.close = () => { if (st.on && !st.out) st.out = .001; };
   o.end = silent => { if (!st.on) return; const j = st.joined; st.on = false; st.out = 0; st.wait = 0; guest.visible = false; if (gear) { scene.remove(gear); gear = null; } rider.setGear(true); const d = $('tale'); d.classList.remove('on', 'yeti'); d.setAttribute('aria-label', "The reindeer's story"); $('taB').textContent = '←'; $('taB').setAttribute('aria-label', 'Back'); document.body.classList.remove('tale'); if (j && silent !== true) st.high = 7; o.onEnd && o.onEnd(j, silent === true); };
+  Object.defineProperty(o, 'gear', { get: () => gear });   // where the board or the skis are standing
   o.reset = () => { if (st.on) o.end(true); st.wait = st.high = 0; };
   o.update = (dt, t, S) => { const d = Math.hypot(S.pos.x - HOME.x, S.pos.z - HOME.z), vis = d < 260 || st.on; man.visible = sign.visible = vis;
     for (const s of pool) if (s.visible) { const u = s.userData; u.t += dt; const k = u.t / u.L; if (k >= 1) { s.visible = false; continue; } s.position.addScaledVector(u.v, dt); s.position.x += Math.sin(t * 1.3 + u.L * 9) * .06 * dt; u.v.multiplyScalar(1 - dt * .5); s.scale.setScalar(u.z * (1 + k * 4.2)); s.material.opacity = u.a * Math.min(1, k * 7) * (1 - k) ** 1.3; }

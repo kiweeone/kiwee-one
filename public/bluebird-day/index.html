@@ -219,7 +219,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 #drop.off{background:#dfe6d2}#drop.off .arr{visibility:hidden}
 #back{display:flex;align-items:center;gap:10px;border:0;background:var(--snow);color:#1a1a1a;padding:0 clamp(18px,4vw,48px);min-height:44px;font:900 16px var(--font);text-align:left;cursor:pointer}#back small{font:700 13px var(--font);text-decoration:underline;opacity:.65}
 /* three areas to choose from: side by side on a phone held sideways, one line each on a phone held upright */
-@media (max-height:500px) and (orientation:landscape){#title .bands{flex-direction:row;flex-wrap:wrap}#title #who,#title #back,#title #meet{flex:0 0 100%}#meet{display:grid;grid-template-columns:1fr 1fr}#runs{grid-column:1/-1;padding-top:6px;padding-bottom:8px;flex-wrap:nowrap}#runs button{min-height:38px}#invite small{display:none}.mrow,#invite{min-height:44px}#title .band{flex:1 1 0;width:auto;min-width:0;padding:12px 14px;font-size:19px;letter-spacing:-.02em;gap:8px}#title .band small{display:none}}
+@media (max-height:500px) and (orientation:landscape){#title .bands{flex-direction:row;flex-wrap:wrap}#title #who,#title #back,#title #meet{flex:0 0 100%}#meet{display:grid;grid-template-columns:1fr 1fr}#frRows{display:contents}#runs{grid-column:1/-1;padding-top:6px;padding-bottom:8px;flex-wrap:nowrap}#runs button{min-height:38px}#invite small{display:none}.mrow,#invite{min-height:44px}#title .band{flex:1 1 0;width:auto;min-width:0;padding:12px 14px;font-size:19px;letter-spacing:-.02em;gap:8px}#title .band small{display:none}}
 @media (max-width:560px) and (orientation:portrait){#title .band>span:first-child{min-width:0}#title .band small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 /* finish screen: the scores and the secret list fold away, so the rider with the cocoa stays in the picture */
 #cocoa .band i{font-style:normal}#cocoa .band u{text-decoration:none}
@@ -241,10 +241,11 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 #stats #fpsBox{min-width:32px}@media(min-width:561px) and (max-width:900px){#stats{gap:0 8px;padding-left:12px;padding-right:12px}#stats div{min-width:0}#stats div:nth-child(1){min-width:46px}#stats div:nth-child(2){min-width:76px}#stats div:nth-child(3){min-width:50px}#stats div:nth-child(4){min-width:52px}#stats b{font-size:20px}#stats span{letter-spacing:1.2px}#runname{font-size:15px}}@media(max-width:560px){#stats{grid-template-columns:auto auto auto auto auto!important;justify-content:space-between;gap:4px 6px}#stats div,#stats div:nth-child(2),#stats div:nth-child(4){min-width:0}#stats span{letter-spacing:1.2px}body.calm #stats{justify-content:start;gap:4px 26px}}
 @media(min-width:561px) and (max-width:760px){#run{max-width:150px;overflow:hidden}#runname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 /* ride together */
+@media (max-height:720px) and (orientation:portrait){#title[data-step="3"]~#bubble,#title[data-step="3"] #bubble{display:none!important}}
 #mMate{background:#1640c8;color:#fff}#mMate.here .arr{visibility:hidden}
 #mates{z-index:46;background:rgba(22,64,200,.94);color:#fff;overflow-y:auto;justify-content:flex-end}#mates .wrap{width:min(620px,100%);margin-left:auto}#mates .head{padding:clamp(22px,5vw,48px)}#mates .mega{font-size:clamp(44px,8vw,84px);margin-top:12px}
 #toast{z-index:47!important}#mtTxt{margin:0;background:var(--snow);color:var(--ink);padding:clamp(16px,3vw,28px) clamp(18px,4vw,48px);font:600 16px/1.5 var(--font)}#mtUrl{display:none;border:0;border-radius:0;background:#fff;color:var(--ink);padding:14px clamp(18px,4vw,48px);font:600 15px var(--font);user-select:text;-webkit-user-select:text}
-#mateHud{position:fixed;left:10px;top:42%;z-index:12;display:none;align-items:center;gap:8px;background:#1640c8;color:#fff;padding:7px 11px 7px 8px;font:800 14px/1 var(--font);pointer-events:none}#mateHud i{font-style:normal;font-size:17px;width:20px;text-align:center;color:var(--lime)}
+#mateHud{position:fixed;left:10px;bottom:52%;z-index:12;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}#mateHud div{display:none;align-items:center;gap:8px;color:#fff;padding:7px 11px 7px 8px;font:800 14px/1 var(--font);pointer-events:none}#mateHud i{font-style:normal;font-size:17px;width:20px;text-align:center;color:var(--lime)}
 .band[data-mate]{position:relative}.band[data-mate]::before{content:attr(data-mate);position:absolute;right:clamp(18px,4vw,48px);top:0;background:#1640c8;color:#fff;font:800 12px/1 var(--font);letter-spacing:0;padding:5px 8px}
 </style>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
@@ -263,7 +264,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
   <div class="head"><div class="label" id="eyebrow">Borovets · Rila Mountain</div><h1 class="mega">Bluebird<br>Day</h1></div>
   <div class="bands">
     <button class="band b-lime" id="alone"><span>Ride alone<small>Your run, your points</small></span><span class="arr">→</span></button>
-    <button class="band" id="together"><span>Ride with a friend<small>Send a private link, meet on the mountain</small></span><span class="arr">→</span></button>
+    <button class="band" id="together"><span>Ride with friends<small>Send a private link, up to four of you</small></span><span class="arr">→</span></button>
     <div id="who"><div id="pick" role="group" aria-label="Choose your rider"><span class="q">Who's riding?</span>
       <button type="button" data-who="maya" aria-pressed="true"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M5 26.5C3.6 25 4 22.900 5.500 21.400L21.400 5.500C22.900 4 25 3.600 26.500 5C28 6.400 30 8.300 29 11.500C28.400 13.600 13.600 28.400 11.500 29C8.300 30 6.400 28 5 26.500Z" fill="currentColor"/><path d="M11 17.500l5.500 5.500M17.500 11l5.500 5.500" stroke="var(--on)" stroke-width="2.600"/></svg><span>Maya<small>Snowboard</small></span></button>
       <button type="button" data-who="viktor" aria-pressed="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M8 31V9C8 5 9.500 3 11 3s3 2 3 6v22zM20 31V9c0-4 1.500-6 3-6s3 2 3 6v22z" fill="currentColor"/><path d="M7 20h8M19 20h8" stroke="var(--on)" stroke-width="2.600"/></svg><span>Viktor<small>Skis</small></span></button></div>
@@ -274,8 +275,8 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <button class="band b-green" id="go2"><span>Markudjik → Musala pathway<small>The high bowl, then the long forest cruise to the village</small></span><span class="arr">→</span></button>
     <button class="band" id="go3" style="background:#8c1d2c;color:#fff"><span>Sitnyakovo → Hotel Rila<small>New side · Martinovi Baraki, the black Cherveno Zname, the royal ski way</small></span><span class="arr">→</span></button>
     <div id="meet"><div class="mrow"><i style="background:#FF8000"></i><b id="meN"></b><span id="meR"></span><em>you</em></div>
-      <div class="mrow" id="frRow" style="display:none"><i style="background:#1640c8"></i><b id="frN"></b><span id="frR"></span><em id="frS"></em></div>
-      <button type="button" id="invite"><i>＋</i><b id="invT">Invite a friend</b><small id="invS"></small></button>
+      <div id="frRows"></div>
+      <button type="button" id="invite"><i>＋</i><b id="invT">Invite friends</b><small id="invS"></small></button>
       <div id="runs" role="group" aria-labelledby="runsQ"><span id="runsQ">Choose the run</span><div><button type="button" data-run="yastrebets" aria-pressed="true">Yastrebets</button><button type="button" data-run="markudjik" aria-pressed="false">Markudjik</button><button type="button" data-run="sitnyakovo" aria-pressed="false">Sitnyakovo</button></div></div></div>
     <button class="band b-lime" id="drop"><span>Start now<small></small></span><span class="arr">→</span></button>
   </div>
@@ -314,7 +315,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <button class="band b-lime" id="mResume">Keep riding<span class="arr">→</span></button>
     <button class="band b-blue" id="mHow">How to ride<span class="arr">?</span></button>
     <div id="howto"></div>
-    <button class="band" id="mMate" style="display:none"><span>Ride with a friend<small></small></span><span class="arr">＋</span></button>
+    <button class="band" id="mMate" style="display:none"><span>Ride with friends<small></small></span><span class="arr">＋</span></button>
     <button class="band b-violet" id="mTricks">Tricks<span class="arr">★</span></button>
     <div id="tricks" class="howlike"></div>
     <button class="band" id="mSecrets" style="background:#ffd34d;color:#1a1a1a">Secret list<span class="arr">🔑</span></button>
@@ -333,14 +334,14 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 </div></div>
 
 <div id="mates" class="overlay"><div class="wrap">
-  <div class="head"><div class="label">Private link · for two</div><div class="mega">Ride together</div></div>
-  <div class="bands"><p id="mtTxt" aria-live="polite"></p><input id="mtUrl" readonly aria-label="The link for your friend">
-    <button class="band b-lime" id="mtSend"><span>Send the link<small>to one friend</small></span><span class="arr">↗</span></button>
-    <button class="band" id="mtGo" style="display:none;background:var(--orange);color:#fff"><span>Go to your friend<small>starts a new run next to them</small></span><span class="arr">→</span></button>
+  <div class="head"><div class="label">Private link · up to four</div><div class="mega">Ride together</div></div>
+  <div class="bands"><p id="mtTxt" aria-live="polite"></p><input id="mtUrl" readonly aria-label="The link for your friends">
+    <button class="band b-lime" id="mtSend"><span>Send the link<small>to up to three friends</small></span><span class="arr">↗</span></button>
+    <div id="mtGos"></div>
     <button class="band b-mint" id="mtLeave" style="display:none"><span>Leave the ride together</span><span class="arr">×</span></button>
     <button class="band b-ink" id="mtBack"><span>Back</span><span class="arr">←</span></button>
   </div></div></div>
-<div id="mateHud" aria-hidden="true"><i>↑</i><b></b></div>
+<div id="mateHud" aria-hidden="true"></div>
 
 <div id="cocoa" class="overlay"><div class="wrap">
   <div class="cardhead"><div class="label" id="cocoaAt">Gondola base · 1,315 m</div><h2 id="drinkName">Hot cocoa ☕</h2></div>

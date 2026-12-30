@@ -233,6 +233,12 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
 @media (max-height:500px) and (orientation:landscape){#cocoa{align-items:flex-end}#cocoa>.wrap{width:min(480px,54vw)}}
 #stats #fpsBox{min-width:32px}@media(min-width:561px) and (max-width:900px){#stats{gap:0 8px;padding-left:12px;padding-right:12px}#stats div{min-width:0}#stats div:nth-child(1){min-width:46px}#stats div:nth-child(2){min-width:76px}#stats div:nth-child(3){min-width:50px}#stats div:nth-child(4){min-width:52px}#stats b{font-size:20px}#stats span{letter-spacing:1.2px}#runname{font-size:15px}}@media(max-width:560px){#stats{grid-template-columns:auto auto auto auto auto!important;justify-content:space-between;gap:4px 6px}#stats div,#stats div:nth-child(2),#stats div:nth-child(4){min-width:0}#stats span{letter-spacing:1.2px}body.calm #stats{justify-content:start;gap:4px 26px}}
 @media(min-width:561px) and (max-width:760px){#run{max-width:150px;overflow:hidden}#runname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+/* ride together */
+#mate1,#mMate{background:#1640c8;color:#fff}#mate1.here .arr,#mMate.here .arr{visibility:hidden}#title #mate1{font-size:clamp(18px,min(2.6vw,3.4vh),28px)}#title[data-step="2"] #mate1{display:none!important}
+#mates{z-index:46;background:rgba(22,64,200,.94);color:#fff;overflow-y:auto;justify-content:flex-end}#mates .wrap{width:min(620px,100%);margin-left:auto}#mates .head{padding:clamp(22px,5vw,48px)}#mates .mega{font-size:clamp(44px,8vw,84px);margin-top:12px}
+#toast{z-index:47!important}#mtTxt{margin:0;background:var(--snow);color:var(--ink);padding:clamp(16px,3vw,28px) clamp(18px,4vw,48px);font:600 16px/1.5 var(--font)}#mtUrl{display:none;border:0;border-radius:0;background:#fff;color:var(--ink);padding:14px clamp(18px,4vw,48px);font:600 15px var(--font);user-select:text;-webkit-user-select:text}
+#mateHud{position:fixed;left:10px;top:42%;z-index:12;display:none;align-items:center;gap:8px;background:#1640c8;color:#fff;padding:7px 11px 7px 8px;font:800 14px/1 var(--font);pointer-events:none}#mateHud i{font-style:normal;font-size:17px;width:20px;text-align:center;color:var(--lime)}
+.band[data-mate]{position:relative}.band[data-mate]::before{content:attr(data-mate);position:absolute;right:clamp(18px,4vw,48px);top:0;background:#1640c8;color:#fff;font:800 12px/1 var(--font);letter-spacing:0;padding:5px 8px}
 </style>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -254,6 +260,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
       <button type="button" data-who="viktor" aria-pressed="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M8 31V9C8 5 9.500 3 11 3s3 2 3 6v22zM20 31V9c0-4 1.500-6 3-6s3 2 3 6v22z" fill="currentColor"/><path d="M7 20h8M19 20h8" stroke="var(--on)" stroke-width="2.600"/></svg><span>Viktor<small>Skis</small></span></button></div>
     <div id="ini"><label for="nm">Your initials <small>for the top 10</small></label><input id="nm" maxlength="3" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="AAA" aria-label="Your three initials"></div></div>
     <button class="band b-lime" id="next"><span>Choose your run</span><span class="arr">→</span></button>
+    <button class="band" id="mate1" style="display:none"><span>Ride with a friend<small></small></span><span class="arr">＋</span></button>
     <button id="back" aria-label="Back: change rider or initials"><span>←</span><b id="backT"></b><small>change</small></button>
     <button class="band b-lime" id="go1"><span>Yastrebets runs<small>Haramiya → Popangelov, Yastrebets 1 &amp; 3, Fonfon · the fast reds</small></span><span class="arr">→</span></button>
     <button class="band b-green" id="go2"><span>Markudjik → Musala pathway<small>The high bowl, then the long forest cruise to the village</small></span><span class="arr">→</span></button>
@@ -294,6 +301,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <button class="band b-lime" id="mResume">Keep riding<span class="arr">→</span></button>
     <button class="band b-blue" id="mHow">How to ride<span class="arr">?</span></button>
     <div id="howto"></div>
+    <button class="band" id="mMate" style="display:none"><span>Ride with a friend<small></small></span><span class="arr">＋</span></button>
     <button class="band b-violet" id="mTricks">Tricks<span class="arr">★</span></button>
     <div id="tricks" class="howlike"></div>
     <button class="band" id="mSecrets" style="background:#ffd34d;color:#1a1a1a">Secret list<span class="arr">🔑</span></button>
@@ -310,6 +318,16 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
     <button class="band b-ink" id="mQuit">Quit to title · change rider<span class="arr">×</span></button>
   </div>
 </div></div>
+
+<div id="mates" class="overlay"><div class="wrap">
+  <div class="head"><div class="label">Private link · for two</div><div class="mega">Ride together</div></div>
+  <div class="bands"><p id="mtTxt" aria-live="polite"></p><input id="mtUrl" readonly aria-label="The link for your friend">
+    <button class="band b-lime" id="mtSend"><span>Send the link<small>to one friend</small></span><span class="arr">↗</span></button>
+    <button class="band" id="mtGo" style="display:none;background:var(--orange);color:#fff"><span>Go to your friend<small>starts a new run next to them</small></span><span class="arr">→</span></button>
+    <button class="band b-mint" id="mtLeave" style="display:none"><span>Leave the ride together</span><span class="arr">×</span></button>
+    <button class="band b-ink" id="mtBack"><span>Back</span><span class="arr">←</span></button>
+  </div></div></div>
+<div id="mateHud" aria-hidden="true"><i>↑</i><b></b></div>
 
 <div id="cocoa" class="overlay"><div class="wrap">
   <div class="cardhead"><div class="label" id="cocoaAt">Gondola base · 1,315 m</div><h2 id="drinkName">Hot cocoa ☕</h2></div>

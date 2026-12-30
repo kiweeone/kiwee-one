@@ -198,14 +198,17 @@ export async function makeRider(base, scene, { solo = false, small = false, firs
           L.lerp(f1, pf); R.lerp(f2, pf); pL.lerp(ls.clone().addScaledVector(Zn, -.6).addScaledVector(Y, -.4), pf); pR.lerp(ts.clone().addScaledVector(Zn, -.6).addScaledVector(Y, -.4), pf); }
         if (pr > .004) { const bk = bindPos(S.pk ? 'front' : 'rear').addScaledVector(Y, .12).addScaledVector(X, .06); R.lerp(bk, pr); L.lerp(ls.clone().addScaledVector(Zn, .34).addScaledVector(Y, -.12).addScaledVector(X, .1), pr); }   // down to the straps
         const st = S.arms || RIDERS[who].arms, calm = st ? Math.max(0, 1 - D.fl * .75 - D.la * .6 - pf - pr - (S.wipe > 0 ? 1 : 0)) : 0;   // how the arms hang while cruising; in the air, on landings and in a crash they still fly out
+        // riding straight and slowly for a moment, the back hand finds the pocket; any turn, push, brake or speed brings it out again
+        const v = Math.hypot(S.vel.x, S.vel.z), lazy = st === 'mix' && !S.air && !S.rail && !S.inPipe && v > 1.5 && v < (D.pkt > .5 ? 12.5 : 11) && Math.abs(D.st) < .2 && Math.abs(S.edge) < .16 && !S.charge && !(S.brake > .1) && S.tuck < .1 && calm > .9;
+        D.lazy = lazy ? (D.lazy || 0) + dt : 0; D.pkt = st === 'pocket' ? 1 : st === 'mix' ? clamp(spr('pocket', D.lazy > 1.1 ? 1 : 0, D.lazy > 1.1 ? 4.5 : 9, 1, dt), 0, 1) : 0; const pk = D.pkt;
         if (calm > .01) { const k = .55, o = (s, z, y, x) => s.clone().addScaledVector(Zn, z).addScaledVector(Y, y).addScaledVector(X, x), P = {
           easy: [o(ls, .25, -.36, .17), o(ts, -.13, -.41, .15), o(ls, .22, -.5, -.45), o(ts, -.3, -.45, -.45)],
           surf: [o(ls, .37, -.27, .12), o(ts, -.27, -.33, -.05), o(ls, .1, -.55, -.35), o(ts, -.2, -.45, -.5)],
-          pocket: [o(ls, .25, -.35, .16), wpos(B.Hips).addScaledVector(Zn, -.15).addScaledVector(Y, .06).addScaledVector(X, .13), o(ls, .22, -.5, -.45), o(ts, -.6, -.35, -.15)] }[st];
-          P[0].addScaledVector(Y, (wv + up2 - te * .16 + he * .1) * k).addScaledVector(X, (te * .1 - he * .12) * k); if (st !== 'pocket') P[1].addScaledVector(Y, (up2 - wv + te * .12 - he * .06) * k).addScaledVector(X, he * .16 * k);
-          L.lerp(P[0], calm); R.lerp(P[1], calm); pL.lerp(P[2], calm); pR.lerp(P[3], calm); }
+          pocket: [o(ls, .25, -.35, .16), wpos(B.Hips).addScaledVector(Zn, -.15).addScaledVector(Y, .06).addScaledVector(X, .13), o(ls, .22, -.5, -.45), o(ts, -.6, -.35, -.15)] }; if (st === 'mix') P.mix = P.surf.map((a, i) => a.lerp(P.pocket[i], pk)); const F = P[st];
+          F[0].addScaledVector(Y, (wv + up2 - te * .16 + he * .1) * k).addScaledVector(X, (te * .1 - he * .12) * k); F[1].addScaledVector(Y, (up2 - wv + te * .12 - he * .06) * k * (1 - pk)).addScaledVector(X, he * .16 * k * (1 - pk));
+          L.lerp(F[0], calm); R.lerp(F[1], calm); pL.lerp(F[2], calm); pR.lerp(F[3], calm); }
         arm(lead, L, pL); arm(trail, R, pR);
-        if (st) for (const s of [lead, trail]) { const f = wpos(B[s + 'Hand']).sub(wpos(B[s + 'ForeArm'])).normalize(), n = X.clone().multiplyScalar(s === trail && st === 'pocket' ? -.2 : -.35).addScaledVector(Zn, s === lead ? -.75 : .75).addScaledVector(Y, -.45 - D.fl * .5); handsM.orient(s, f.addScaledVector(Y, -.12).normalize(), n); close(s, .5 - D.fl * .25); }
+        if (st) for (const s of [lead, trail]) { const f = wpos(B[s + 'Hand']).sub(wpos(B[s + 'ForeArm'])).normalize(), n = X.clone().multiplyScalar(s === trail ? -.35 + .15 * pk : -.35).addScaledVector(Zn, s === lead ? -.75 : .75).addScaledVector(Y, -.45 - D.fl * .5); handsM.orient(s, f.addScaledVector(Y, -.12).normalize(), n); close(s, .5 - D.fl * .25); }
       }
     }
     // head: look along travel

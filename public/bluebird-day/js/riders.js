@@ -3,7 +3,7 @@ export const RIDERS = {
   maya: { name: 'Maya', she: true, mate: 'viktor', up: 'Hike', in: 'Strap in', off: 'step off the board', loot: '🧸 gummy bears', slide: 'Boardslide', fifty: '50-50', grabs: { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' } },
   viktor: { name: 'Viktor', skis: true, mate: 'maya', up: 'Skin up', in: 'Click in', off: 'step out of the skis', loot: '🍄 mushrooms', slide: 'Rail slide', fifty: 'Straight slide', grabs: { indy: 'Safety', nose: 'Nose grab', tail: 'Tail grab', method: 'Mute' } },
   nia: { name: 'Nia', she: true, skis: true, own: true, mate: 'viktor', up: 'Skin up', in: 'Click in', off: 'step out of the skis', loot: '🍬 candies', slide: 'Rail slide', fifty: 'Straight slide', grabs: { indy: 'Safety', nose: 'Nose grab', tail: 'Tail grab', method: 'Mute' } },
-  zhelyo: { name: 'Zhelyo', own: true, mate: 'maya', size: 1.085, lift: 1.45, up: 'Hike', in: 'Strap in', off: 'step off the board', loot: '🥨 pretzels', slide: 'Boardslide', fifty: '50-50', grabs: { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' } },
+  zhelyo: { name: 'Zhelyo', own: true, mate: 'maya', arms: 'mix', size: 1.085, lift: 1.45, up: 'Hike', in: 'Strap in', off: 'step off the board', loot: '🥨 pretzels', slide: 'Boardslide', fifty: '50-50', grabs: { indy: 'Indy', nose: 'Nose grab', tail: 'Tail grab', method: 'Method' } },
 };
 const PAD = { Indy: 'Safety', Method: 'Mute' };
 export const label = (who, t) => RIDERS[who].skis ? PAD[t] || t : t;

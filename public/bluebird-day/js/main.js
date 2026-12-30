@@ -151,7 +151,7 @@ const secrets = makeSecrets({ T, world, park, HBD: !!window.HBD,
   onFind(s, open) { setTimeout(() => { toast(open ? `${s.ic} Secret found: ${s.name} · ${secrets.got.size} of ${secrets.all.length}` : `${s.ic} You found a secret · ${secrets.got.size} of ${secrets.all.length}`, 3200); chime(); }, 2600); },
   onUnlock() { showTrick('✈️ FONFON BIG AIR', `${Math.round(secrets.lastD)} m through the air · +1000`); trickPts += 1000; for (let i = 0; i < 4; i++) setTimeout(chime, i * 170); setTimeout(() => toast('🔓 Secret list unlocked! See it in the MENU, on the MAP and at the finish', 5200), 1500); } });
 secrets.again = d => { showTrick('✈️ FONFON BIG AIR', `${Math.round(d)} m through the air · +400`); trickPts += 400; chime(); };
-{ const a = TRIAL && new URLSearchParams(location.search).get('arms'); if (['easy', 'surf', 'pocket'].includes(a)) RIDERS.zhelyo.arms = a; }
+{ const a = TRIAL && new URLSearchParams(location.search).get('arms'); if (['easy', 'surf', 'pocket', 'mix'].includes(a)) RIDERS.zhelyo.arms = a; }
 let friends = null;   // ride together (friends.js)
 const HBD = !!window.HBD;   // birthday edition (/bluebird-day/hbd): the heart, the photo and the hint
 const bear = makeBear(T, world, scene), heart = HBD ? makeHeart(T, world, scene) : { update: () => false, reset() {}, pos: new THREE.Vector3() }, squirrels = makeSquirrels(T, world, scene);

@@ -11,7 +11,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadTerrain } from './terrain.js';
 import { cabinGeo, cabinMats } from './cabin.js';
 import { learnBody, wearBody, cleanLegs } from './bodies.js';
-import { figure, rnd as npcRnd } from './npc.js';
+import { rnd as npcRnd } from './npc.js';
 import { makeTrees, makeLifts, makeBuildings, makePisteStuff, makeRoads, chairBody, barGeo, gripGeo, CHAIR } from './world.js';
 import { gorgeWarnings } from './pipe.js';
 import { adminOn, makeAdmin } from './admin.js';
@@ -107,22 +107,12 @@ for (const f of furniture.flakes) { f.s.updateMatrixWorld(true); f.s.matrixAutoU
   furniture.flakes = furniture.flakes.filter(f => { const hit = zones.some(z => segD(f.x, f.z, z[0], z[1], z[2], z[3]) < z[4]); if (hit) f.s.visible = false; return !hit; });
 }
 const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
-const TRIAL = !/(^|\.)kiwee\.one$/.test(location.hostname);   // things being tried out, never on the live address
-const ROSTER = window.HBD ? ['maya'] : TRIAL ? ['maya', 'viktor', 'nia', 'zhelyo'] : ['maya', 'viktor'], who0 = (() => { let w = 'maya'; try { w = new URLSearchParams(location.search).get('rider') || localStorage.getItem('bbd-who') || w; } catch (_) {} return ROSTER.includes(w) ? w : 'maya'; })();
+const ROSTER = window.HBD ? ['maya'] : ['maya', 'viktor', 'nia', 'zhelyo'], who0 = (() => { let w = 'maya'; try { w = new URLSearchParams(location.search).get('rider') || localStorage.getItem('bbd-who') || w; } catch (_) {} return ROSTER.includes(w) ? w : 'maya'; })();
 progress(.6, window.HBD ? 'Maya is putting her boots on…' : 'Maya and Viktor are putting their boots on…');
 const rider = await makeRider(BASE, scene, { solo: !!window.HBD, small: MOBILE || LITE, first: window.HBD ? ['maya'] : [...new Set(['maya', 'viktor', who0])] }), loot = makeLoot(T, scene, MOBILE);   // the birthday edition stays Maya's alone
 const me = () => RIDERS[rider.who];
 const npcs = makeNPCs(T, world, scene, MOBILE ? 12 : 22, { puff: (...a) => puff(...a) });
-// trial, never on kiwee.one: the riders' bodies on two of the people, and four of them side by side at the start of the Yastrebets runs. ?people=new puts them on every adult
 if (MOBILE || LITE) for (const [w, m] of [['maya', rider.model], ['viktor', rider.VK && rider.VK.model]]) if (m) m.traverse(o => { if (o.isSkinnedMesh) cleanLegs(w, o.material); });   // red specks on the trousers
-const lineup = []; if (!/(^|\.)kiwee\.one$/.test(location.hostname)) {
-  learnBody('maya', rider.model); if (rider.VK) learnBody('viktor', rider.VK.model); const all = new URLSearchParams(location.search).get('people') === 'new', B = f => wearBody(f, f.board || !rider.VK ? 'maya' : 'viktor', f.cols), ad = npcs.npcs.filter(n => n.kind !== 'kid');
-  if (all) ad.forEach(n => B(n.f)); else for (const b of [false, true]) { const n = ad.find(n => n.board === b && !n.teach); if (n) B(n.f); }
-  const R = npcRnd(31), rs = world.runs.find(r => r.id === 'haramia').pts, a = rs[0], b = rs[3], h = Math.atan2(b[0] - a[0], b[2] - a[2]), F = [Math.sin(h), Math.cos(h)];
-  const tag = t => { const c = document.createElement('canvas'); c.width = 256; c.height = 72; const g = c.getContext('2d'); g.fillStyle = t === 'NEW' ? '#C8F169' : '#1a1a1a'; g.fillRect(0, 0, 256, 72); g.fillStyle = t === 'NEW' ? '#1a1a1a' : '#fff'; g.font = '900 46px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 39); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: x, toneMapped: false })); s.scale.set(.8, .225, 1); return s; };
-  [[-3.3, false, 0], [-1.7, false, 1], [.5, true, 0], [2.1, true, 1]].forEach(([u, board, nw]) => { const f = figure(npcRnd(board ? 730021 : 1200917), board), x = a[0] + F[0] * 13 + F[1] * (u - 5), z = a[2] + F[1] * 13 - F[0] * (u - 5); f.fig.position.set(x, T.heightAt(x, z), z); f.fig.rotation.y = h + Math.PI - (board ? .9 : .15) ; scene.add(f.fig); if (nw) B(f); const t = tag(nw ? 'NEW' : 'NOW'); t.position.set(x, f.fig.position.y + 2.15, z); scene.add(t); lineup.push(f); });
-}
-const poseLineup = t => { for (const f of lineup) { const b = f.board, x = .3 + .25 * Math.sin(t * .8), w = Math.sin(t * .8 + .6) * .5 + .5; f.pelvis.position.y = b ? .85 - x * .17 : .85 - x * .15; f.pelvis.rotation.y = b ? 1.07 : 0; f.chest.rotation.set(b ? .15 + x * .2 : .26 + x * .2, b ? -.4 : Math.sin(t * .4) * .2, 0); f.head.rotation.set(-.2, b ? -.5 : Math.sin(t * .5) * .4, 0); f.legs.forEach(({ hip, kn, s }) => { hip.rotation.set((b ? -.3 : -.35) - x * .6, 0, s * (b ? .3 : .04)); kn.rotation.set((b ? .65 : .6) + x * .95, 0, 0); }); f.arms.forEach(({ sh, el, s }) => { sh.rotation.set(b ? -.35 : -.55, 0, s * (b ? .6 : .3)); el.rotation.set(b ? -.45 : -.75, 0, 0); }); if (!b && t % 9 > 6) { const c = Math.sin(t * 9); f.arms[1].sh.rotation.set(0, 0, 2.55 + c * .1); f.arms[1].el.rotation.set(0, 0, c * .4); } } };
 let bumpT = 0; const bumped = () => { const S = rider.S; S.vel.x *= .72; S.vel.z *= .72; if (performance.now() - bumpT > 4000) { bumpT = performance.now(); toast('Oops! Mind the others', 1600); } };
 const pin = makePeakPin(world, scene);
 // après-ski crowd around the café and the gondola base, kept clear of Maya's cocoa spot
@@ -134,6 +124,12 @@ const moreCrowd = (() => { const sp = [...(park.spect || [])], N = world.nodes, 
   sp.push(side('yastrebets_express', 0, -16, 4), side('markudjik_2', 0, -15, 3), side('markudjik_2', L.markudjik_2.path.length - 1, 14, 3), side('markudjik_1', 0, -12, 3), side('sitnyakovo_express', 0, -15, 3), side('martinovi_express', 0, -15, 4), side('sitnyakovo_express', L.sitnyakovo_express.path.length - 1, 15, 3), [huts.sit.top[0] + 6, huts.sit.top[1] - 12, 3], [N.start_gondola_top[0] - 18, N.start_gondola_top[2] + 26, 4]);
   return makeCrowd(T, scene, sp); })();
 const crowd2 = (() => { const [x, z] = COCOA2.hut, a = COCOA2.ry, o = [Math.sin(a), Math.cos(a)], P = (u, v, n) => [x + o[0] * u - o[1] * v, z + o[1] * u + o[0] * v, n]; return makeCrowd(T, scene, [P(11, 9, 4), P(10, -10, 3), P(19, -7, 3)]); })();
+// everybody on the mountain wears the riders' bodies in their own colours when you come near (not in the birthday edition, which only has Maya's). They are put on when first needed.
+if (!window.HBD && rider.VK) {
+  learnBody('maya', rider.team.maya.m); learnBody('viktor', rider.VK.model); const R = npcRnd(977), put = (f, who) => { f.fig.userData.wear = () => wearBody(f, who, f.cols); };
+  for (const n of npcs.npcs) if (n.kind !== 'kid') put(n.f, n.f.board ? 'maya' : 'viktor');
+  for (const c of [crowd, moreCrowd, crowd2, topCrowd]) if (c) for (const { f } of c.people) { f.gear = null; for (const a of f.arms) a.pole = null; put(f, R() < .5 ? 'maya' : 'viktor'); }
+}
 progress(.9, 'Grooming the pistes…');
 
 // ---------- spray particles ----------
@@ -151,9 +147,8 @@ const secrets = makeSecrets({ T, world, park, HBD: !!window.HBD,
   onFind(s, open) { setTimeout(() => { toast(open ? `${s.ic} Secret found: ${s.name} · ${secrets.got.size} of ${secrets.all.length}` : `${s.ic} You found a secret · ${secrets.got.size} of ${secrets.all.length}`, 3200); chime(); }, 2600); },
   onUnlock() { showTrick('✈️ FONFON BIG AIR', `${Math.round(secrets.lastD)} m through the air · +1000`); trickPts += 1000; for (let i = 0; i < 4; i++) setTimeout(chime, i * 170); setTimeout(() => toast('🔓 Secret list unlocked! See it in the MENU, on the MAP and at the finish', 5200), 1500); } });
 secrets.again = d => { showTrick('✈️ FONFON BIG AIR', `${Math.round(d)} m through the air · +400`); trickPts += 400; chime(); };
-{ const a = TRIAL && new URLSearchParams(location.search).get('arms'); if (['easy', 'surf', 'pocket', 'mix'].includes(a)) RIDERS.zhelyo.arms = a; }
 let friends = null;   // ride together (friends.js)
-const HBD = !!window.HBD;   // birthday edition (/bluebird-day/hbd): the heart, the photo and the hint
+const HBD = !!window.HBD; document.body.classList.toggle('hbd', HBD);   // birthday edition (/bluebird-day/hbd): the heart, the photo and the hint
 const bear = makeBear(T, world, scene), heart = HBD ? makeHeart(T, world, scene) : { update: () => false, reset() {}, pos: new THREE.Vector3() }, squirrels = makeSquirrels(T, world, scene);
 function emit(p, v, n, spread) { for (let k = 0; k < n; k++) { const i = pi++ % NP; pPos[i * 3] = p.x + (Math.random() - .5) * .4; pPos[i * 3 + 1] = p.y + .05; pPos[i * 3 + 2] = p.z + (Math.random() - .5) * .4; pVel[i * 3] = v.x + (Math.random() - .5) * spread; pVel[i * 3 + 1] = v.y + Math.random() * spread; pVel[i * 3 + 2] = v.z + (Math.random() - .5) * spread; pLife[i] = .5 + Math.random() * .5; } }
 function updSpray(dt) { for (let i = 0; i < NP; i++) if (pLife[i] > 0) { pLife[i] -= dt; pVel[i * 3 + 1] -= 6 * dt; pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt; if (pLife[i] <= 0) pPos[i * 3 + 1] = -1e4; } pGeo.attributes.position.needsUpdate = true; }
@@ -376,12 +371,14 @@ function updateCam(dt) {
 
 // ---------- modes ----------
 let taleOff = () => {}, titleDy = 0;
-const step = n => { $('title').dataset.step = n; };   // title: 1 = who rides, 2 = which run
+let group = !window.HBD && /^[a-z0-9]{8,16}$/.test(new URLSearchParams(location.search).get('room') || ''), titleStep = 0, onStep = () => {};   // group: riding with a friend (an invitation link goes straight there)
+const step = n => { $('title').dataset.step = titleStep = n; paintBack(); onStep(); };   // title: 0 = alone or together, 1 = who rides, 2 = which run, 3 = the meeting point
+const paintBack = () => { $('backT').textContent = titleStep === 1 ? (group ? 'Ride with a friend' : 'Ride alone') : (HBD ? '' : `${me().name} · `) + $('nm').value; $('next').firstElementChild.textContent = group ? 'Meeting point' : 'Choose your run'; };
 function setMode(m) { trees.see.on.value = 0; if (m !== 'cocoa') cam.clearViewOffset();
   mode = m; showStick(); document.body.dataset.mode = m; rider.root2.visible = false; if (m !== 'ride') { loot.clear(); taleOff(); }
   $('hud').style.display = m === 'ride' ? '' : 'none'; $('pads').style.display = m === 'ride' && MOBILE ? '' : 'none';
   if (m !== 'ride') { nearLift = null; $('liftBtn').style.display = 'none'; hikeShown = false; $('hikeBtn').style.display = 'none'; if (view.on) exitView(true); view.near = null; $('viewBtn').style.display = 'none'; }
-  if (m === 'title') { step(1); rider.root.visible = true; rider.setGear(true); rider.mug.visible = false; rider.S.mode = 'wave'; const w = waveSpot(); rider.setStart(T, w.p, w.h); }
+  if (m === 'title') { step(HBD ? 1 : friends && friends.room ? 3 : group ? 1 : 0); rider.root.visible = true; rider.setGear(true); rider.mug.visible = false; rider.S.mode = 'wave'; const w = waveSpot(); rider.setStart(T, w.p, w.h); }
 }
 setMode('title');
 // ---------- who's riding? ----------
@@ -393,7 +390,7 @@ async function pickWho(w) {   // riders who haven't been fetched yet come first,
 function setWho(w, quiet) {
   if (!ROSTER.includes(w) || !rider.team[w]) w = 'maya'; const same = rider.who === w; rider.setWho(w); if (!same && !quiet) { pick.k = 0; blip(me().she ? 660 : 520, .1, 'triangle', .12); }
   document.querySelectorAll('#pick button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.who === w)));
-  if (!HBD) $('backT').textContent = `${RIDERS[w].name} · ${$('nm').value}`; for (const k in TX) $(k).innerHTML = textsFor(w, TX[k], MOBILE); grabLabel(); try { if (!quiet) localStorage.setItem('bbd-who', w); } catch (_) {}
+  paintBack(); onStep(); for (const k in TX) $(k).innerHTML = textsFor(w, TX[k], MOBILE); grabLabel(); try { if (!quiet) localStorage.setItem('bbd-who', w); } catch (_) {}
 }
 if (HBD) $('pick').remove(); else {
   for (const w of ROSTER) if (!document.querySelector(`#pick button[data-who=${w}]`)) { const b = document.querySelector(`#pick button[data-who=${RIDERS[w].skis ? 'viktor' : 'maya'}]`).cloneNode(true); b.dataset.who = w; b.querySelector('span').firstChild.textContent = RIDERS[w].name; $('pick').append(b); }
@@ -409,8 +406,9 @@ nmIn.addEventListener('input', () => { nmIn.value = nmIn.value.toUpperCase().rep
 nmIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && nameOk()) { nmIn.blur(); toStep2(); } });
 nmIn.addEventListener('keyup', e => e.stopPropagation());
 const needName = () => { if (nameOk()) return true; const w = $('who'); w.classList.remove('bad'); void w.offsetWidth; w.classList.add('bad'); nmIn.focus(); toast('Type your three initials first', 1800); return false; };
-const toStep2 = () => { if (!needName()) return; nmIn.blur(); $('backT').textContent = HBD ? nmIn.value : `${me().name} · ${nmIn.value}`; step(2); blip(660, .1, 'triangle', .12); };
-$('next').onclick = toStep2; $('back').onclick = () => step(1);
+const toStep2 = () => { if (!needName()) return; nmIn.blur(); step(group ? 3 : 2); blip(660, .1, 'triangle', .12); };
+$('next').onclick = toStep2; $('back').onclick = () => step(titleStep === 1 ? 0 : 1);
+$('alone').onclick = () => { group = false; if (friends && friends.room) { friends.leave(); const u = new URL(location.href); u.searchParams.delete('room'); try { history.replaceState(null, '', u); } catch (_) {} } step(1); blip(660, .1, 'triangle', .12); }; $('together').onclick = () => { group = true; step(1); blip(780, .1, 'triangle', .12); };
 $('go1').onclick = () => needName() && begin('yastrebets'); $('go2').onclick = () => needName() && begin('markudjik'); $('go3').onclick = () => needName() && begin('sitnyakovo');
 // new riders: the MENU button flashes at the start of a ride until they have read how to ride or how to do tricks
 const learn = { t: 0, done: false, stop() { clearTimeout(learn.t); $('pauseBtn').classList.remove('learn'); }, start() { learn.stop(); if (learn.done) return; learn.t = setTimeout(() => { $('pauseBtn').classList.add('learn'); learn.t = setTimeout(learn.stop, 12000); }, 1500); }, read() { learn.done = true; learn.stop(); try { localStorage.setItem('bbd-learned', '1'); } catch (_) {} } };
@@ -938,7 +936,7 @@ function frame() {
   if (camSnap || mode !== lookMode) { look.snap(); lookMode = mode; } look.update(dt, cam, sun.target.position.y); lights.update(look.y);
   { const S = rider.S, ride = mode === 'ride' && !carpetRide; streaks.update(cam.position, S.vel, ride && !view.on); 
     calmT = ride && !S.air && !combo.n && Math.hypot(S.vel.x, S.vel.z) > 5 && !paused ? calmT + dt : 0; document.body.classList.toggle('calm', calmT > 3.5); } T.update(cam); tracks.ambient(cam.position); pin && pin.update(T0, cam.position); for (const p of pins) p.update(T0, mode === 'ride' ? cam.position : { x: 1e6, z: 1e6 });
-  poseLineup(T0); if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos, { cam, vel: rider.S.vel, air: rider.S.air, ride: mode === 'ride' && rider.S.wipe <= 0, hit: bumped }); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400, rider.S.pos); moreCrowd.update(dt, T0, true, rider.S.pos); crowd2.update(dt, T0, cam.position.distanceTo(huts.sit.cafe2.position) < 400, rider.S.pos); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
+  if (!window.__npcFreeze) npcs.update(dt, T0, rider.S.pos, { cam, vel: rider.S.vel, air: rider.S.air, ride: mode === 'ride' && rider.S.wipe <= 0, hit: bumped }); crowd.update(dt, T0, cam.position.distanceTo(huts.cafe.position) < 400, rider.S.pos); moreCrowd.update(dt, T0, true, rider.S.pos); crowd2.update(dt, T0, cam.position.distanceTo(huts.sit.cafe2.position) < 400, rider.S.pos); if (topSeats) { const nt = cam.position.distanceTo(topSeats[0].p) < 300; diners.update(dt, T0, nt); topCrowd && topCrowd.update(dt, T0, nt); }
   updSpray(dt); updPuff(dt);
   cam.layers[mode === 'title' ? 'disable' : 'enable'](1); for (const f of furniture.flakes) if (!f.got) { f.s.layers.set(1); f.s.material.rotation = Math.sin(T0 * 1.5 + f.ph) * .3; }
   { const t = performance.now(); fpsN++; if (t - fpsT > 600) { if (fpsT && t - fpsT < 2500) $('hudFps').textContent = Math.round(fpsN * 1000 / (t - fpsT)); fpsN = 0; fpsT = t; } }
@@ -956,9 +954,9 @@ function respawnNear() {
   const [r, i] = best, a = r.pts[i], b = r.pts[i + 1];
   rider.setStart(T, new THREE.Vector3(a[0], 0, a[2]), Math.atan2(b[0] - a[0], b[2] - a[2])); camSnap = true;
 }
-// ---------- ride together: a private link for two (only where things are tried out, and never in the birthday edition) ----------
+// ---------- ride together: a private link for two (never in the birthday edition) ----------
 let mateT = 0, mateHud = () => {};
-if (TRIAL && !HBD) {
+if (!HBD) {
   const { makeFriends, newRoom, okRoom } = await import('./friends.js'), P = new URLSearchParams(location.search), local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const via = /^[\w-]{8,80}$/.test(P.get('via') || '') ? P.get('via') : '';   // the preview is locked: this opens it for the friend too
   const seen = new Set(), who = f => f.name || 'Your friend', RN = { yastrebets: 'Yastrebets', markudjik: 'Markudjik', sitnyakovo: 'Sitnyakovo', musala: 'Musala', park: 'Bluebird Park' };
@@ -968,24 +966,44 @@ if (TRIAL && !HBD) {
   function show() {   // everything that says how the ride together is going
     const f = friends.friend, st = friends.state, on = !!friends.room, wait = st === 'open' ? 'Waiting for your friend' : st === 'full' ? 'This ride is full' : st === 'lost' ? 'Looking for the connection…' : 'Connecting…';
     const t = f ? `${who(f)} is here` : on ? wait : 'Ride with a friend', sub = f ? doing(f) : on ? (st === 'full' ? 'it was a link for two' : 'they open the link you sent') : 'send a link, ride together';
-    for (const id of ['mate1', 'mMate']) { $(id).querySelector('span').firstChild.textContent = t; $(id).querySelector('small').textContent = sub; $(id).classList.toggle('here', !!f); }
+    meet(f, st, on); for (const id of ['mMate']) { $(id).querySelector('span').firstChild.textContent = t; $(id).querySelector('small').textContent = sub; $(id).classList.toggle('here', !!f); }
     $('mtTxt').textContent = f ? `${who(f)} ${doing(f)}. You see each other on the mountain and on the map. You can't bump into each other, and everyone has their own points, people and bear.` : st === 'full' ? 'Two people are already riding with this link. Make your own link and send it to someone.' : on ? (st === 'open' ? 'Your link is ready. Send it to one friend, then choose a run. They will show up next to you when they open it.' : 'Finding the connection…' + (friends.why ? ` The server says: ${friends.why}` : '')) : 'You get a private link for one friend. When they open it, you ride the same mountain and see each other.';
     $('mtSend').firstElementChild.firstChild.textContent = f ? 'Send the link again' : 'Send the link'; $('mtSend').style.display = ''; $('mtLeave').style.display = on ? '' : 'none';
     const go = f && f.pos && f.st && ['ride', 'stand'].includes(f.st.mode); $('mtGo').style.display = go ? '' : 'none'; if (go) $('mtGo').firstElementChild.firstChild.textContent = `Go to ${who(f)}`;
     for (const [id, r] of [['go1', 'yastrebets'], ['go2', 'markudjik'], ['go3', 'sitnyakovo']]) f && f.st && !['title', 'away', 'cocoa'].includes(f.st.mode) && f.st.route === r ? $(id).dataset.mate = `${who(f)} is here` : delete $(id).dataset.mate;
   }
+  // the meeting point on the title screen
+  let run = 'yastrebets', count = 0; const kind = w => `${RIDERS[w].name} · ${RIDERS[w].skis ? 'skis' : 'snowboard'}`, riding = f => f && f.st && !['title', 'away', 'cocoa'].includes(f.st.mode);
+  function meet(f, st, on) {
+    if (mode !== 'title') return; const cap = friends.captain, pickd = riding(f) ? f.st.route : cap ? run : f.st && f.st.run || run, full = st === 'full'; if (group && !friends.host && f) $('eyebrow').textContent = `${who(f)} invited you to ride`; else $('eyebrow').textContent = group && !friends.host && on ? 'A friend invited you to ride' : EYE;
+    $('meN').textContent = nmIn.value || 'You'; $('meR').textContent = kind(rider.who); $('frRow').style.display = f ? '' : 'none'; $('invite').style.display = f ? 'none' : '';
+    if (f) { $('frN').textContent = who(f); $('frR').textContent = RIDERS[f.who] ? kind(f.who) : ''; $('frS').textContent = !f.st || f.st.mode === 'title' ? (f.st && f.st.here ? 'here' : 'getting ready') : f.st.mode === 'away' ? 'away' : f.st.mode === 'cocoa' ? 'on a break' : 'riding'; $('frRow').classList.toggle('here', !!(f.st && f.st.here)); }
+    $('invT').textContent = full ? 'This ride is full' : friends.host ? 'Invite a friend' : 'Waiting for your friend'; $('invS').textContent = full ? 'make your own link' : st === 'open' ? (friends.host ? 'send them the link' : 'they opened another app or left') : st === 'lost' ? 'looking for the connection…' : 'connecting…'; 
+    document.querySelectorAll('#runs button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.run === pickd)); b.disabled = !cap || riding(f); }); $('runsQ').textContent = riding(f) ? `${who(f)} is on` : cap ? 'Choose the run' : `${who(f)} picks the run`;
+    const d = $('drop'), T = (a, b, off) => { d.firstElementChild.firstChild.textContent = a; d.querySelector('small').textContent = b; d.classList.toggle('off', !!off); }; if (count) return;
+    if (riding(f)) T(`Join ${who(f)}`, `on ${RN[f.st.route] || 'the mountain'}`); else if (!cap) T(`${who(f)} starts the ride`, 'get ready to drop in', true); else if (f && f.st && f.st.here) T('Drop in together', `${RN[run]}`); else T('Start now', f ? `${who(f)} can join you on the way` : 'your friend can join you on the way');
+  }
+  const EYE = $('eyebrow').textContent, goTo = () => $('mtGo').onclick();
+  function drop(r) {   // three, two, one: both phones count at the same time
+    if (count || mode !== 'title') return; if (titleStep !== 3) { toast(`${who(friends.friend || {})} has started. Get ready and join in`, 2600); return; }
+    count = 3; const tick = () => { if (titleStep !== 3 || mode !== 'title') { count = 0; show(); return; } if (!count) { begin(r); return; } $('drop').firstElementChild.firstChild.textContent = String(count); $('drop').querySelector('small').textContent = `${RN[r]}, together`; blip(count === 1 ? 990 : 660, .12, 'triangle', .14); count--; setTimeout(tick, 800); }; tick(); }
+  $('drop').onclick = () => { if (count) return; const f = friends.friend; if (riding(f)) { const r = f.st.route; begin(['yastrebets', 'markudjik', 'sitnyakovo'].includes(r) ? r : 'yastrebets').then(() => { if (friends.friend && friends.friend.pos && ['ride', 'stand'].includes(friends.friend.st.mode)) goTo(); }); return; }
+    if (!friends.captain) return toast(`${who(f)} sent the invitation and starts the ride`, 2200); if (f && f.st && f.st.here) { startAudio(); friends.go(run); drop(run); } else begin(run); };
+  document.querySelectorAll('#runs button').forEach(b => b.onclick = () => { run = b.dataset.run; blip(700, .08, 'triangle', .1); show(); });
+  $('invite').onclick = () => { if (friends.state === 'full') { friends.leave(); make(); show(); } else if (friends.host) $('mtSend').onclick(); };
+  onStep = () => { if (titleStep === 3 && !friends.room) make(); show(); };
   const RT = local && P.get('rt') || SB.replace('https:', 'wss:').replace('/rest/v1/rpc/', '/realtime/v1/websocket');
   friends = makeFriends({ url: RT, key: SBK, T, scene, cam, rider, input, ws: world.WS, puff, name: () => nameOk() ? nmIn.value : '',
-    where: () => { const S = rider.S; return { off: mode !== 'ride' ? null : view.on ? view.planted : yeti.gear, mode: mode === 'ride' ? (['stand', 'walk', 'wave', 'cocoa'].includes(S.mode) ? S.mode : 'ride') : mode === 'hike' ? 'walk' : mode === 'lift' ? (S.mode === 'sit' ? 'lift' : S.mode === 'drag' ? 'drag' : 'ride') : mode === 'gondola' ? 'cabin' : mode, route, paused: paused || photoOpen, p: mode === 'gondola' ? cabin.position : rider.root.position }; },
+    where: () => { const S = rider.S; return { off: mode !== 'ride' ? null : view.on ? view.planted : yeti.gear, mode: mode === 'ride' ? (['stand', 'walk', 'wave', 'cocoa'].includes(S.mode) ? S.mode : 'ride') : mode === 'hike' ? 'walk' : mode === 'lift' ? (S.mode === 'sit' ? 'lift' : S.mode === 'drag' ? 'drag' : 'ride') : mode === 'gondola' ? 'cabin' : mode, route, lobby: mode === 'title' ? { run, here: titleStep === 3 } : null, paused: paused || photoOpen, p: mode === 'gondola' ? cabin.position : rider.root.position }; },
     load: async w => { const b = await makeRider(BASE, scene, { small: true, first: [w] }); b.dress = async w => { await b.ensure(w); b.setWho(w); if (w === 'maya' || w === 'viktor') b.model.traverse(o => { if (o.isSkinnedMesh) cleanLegs(w, o.material); }); b.root.traverse(o => { if (o.material && o.material.map) R.initTexture(o.material.map); }); }; await b.dress(w); return b; },
-    on: { change: show, full: () => toast('This ride already has two people', 3000),
+    on: { change: show, go: r => drop(r), full: () => toast('This ride already has two people', 3000),
       met: f => { toast(`${who(f)} ${seen.has(f.id) ? 'is back' : 'joined your ride'}`, 2600); seen.add(f.id); blip(660, .12, 'triangle', .12); setTimeout(() => blip(990, .16, 'triangle', .12), 110); },
       gone: (f, why) => toast(why === 'left' ? `${who(f)} left the ride` : `${who(f)} lost the connection`, 2600) } });
   const sheet = v => { show(); $('mates').classList.toggle('on', v); };
-  const make = () => { if (!friends.room || friends.state === 'full') { const r = newRoom(); friends.open(r); setUrl(r); } };
-  const copy = async () => { try { await navigator.clipboard.writeText(link()); toast('Link copied. Send it to your friend', 2400); } catch (_) { const i = $('mtUrl'); i.value = link(); i.style.display = 'block'; i.select(); toast('Copy the link from the box', 2400); } };
-  $('mate1').style.display = $('mMate').style.display = '';
-  $('mate1').onclick = () => { if (needName()) sheet(true); }; $('mMate').onclick = () => sheet(true); $('mtBack').onclick = () => sheet(false);
+  const make = () => { if (!friends.room || friends.state === 'full') { const r = newRoom(); friends.open(r, true); setUrl(r); } };
+  const copy = async () => { try { await navigator.clipboard.writeText(link()); toast('Link copied. Send it to your friend', 2400); } catch (_) { const i = $('mtUrl'); i.value = link(); i.style.display = 'block'; sheet(true); i.select(); toast('Copy the link from the box', 2400); } };
+  $('mMate').style.display = '';
+  $('mMate').onclick = () => sheet(true); $('mtBack').onclick = () => sheet(false);
   $('mtSend').onclick = async () => { make(); if (MOBILE && navigator.share) { try { await navigator.share({ title: 'Bluebird Day', text: 'Ride with me in Borovets', url: link() }); } catch (e) { if (e.name !== 'AbortError') copy(); } } else copy(); };
   $('mtLeave').onclick = () => { friends.leave(); setUrl(''); sheet(false); toast('You are riding alone again', 1800); };
   $('mtGo').onclick = () => { const f = friends.friend; if (!f || !f.pos) return; sheet(false); const v = Math.hypot(f.vel.x, f.vel.z), h = v > 1 ? Math.atan2(f.vel.x, f.vel.z) : f.h, x = f.pos.x - Math.sin(h) * 5 + Math.cos(h) * 1.9, z = f.pos.z - Math.cos(h) * 5 - Math.sin(h) * 1.9, r = f.st.route; spawnAt(x, z, h); route = r || route; rider.S.vel.set(Math.sin(h), 0, Math.cos(h)).multiplyScalar(Math.min(16, v)); };
@@ -1031,5 +1049,5 @@ function spawnAt(x, z, h) {
   rider.setStart(T, p, h); rider.S.mode = 'ride'; trees.update(x, z, true); camSnap = true; for (const k in keys) keys[k] = 0;
 }
 let admin = null; adminOn().catch(() => false).then(ok => { admin = makeAdmin({ secrets, key: ok, T, world, park, S: rider.S, COL, toast, spawn: spawnAt, pause: v => { paused = v; if (AC && !muted) v ? AC.suspend() : AC.resume(); } }); });
-window.__up = updatePeople; window.__eye = setEye; window.__ok = true; window.__game = { get friends() { return friends; }, spawnAt, lineup, poseLineup, bear, squirrels, npcs, loot, tale, yeti, startYeti, startTale, setWho, get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
+window.__up = updatePeople; window.__eye = setEye; window.__ok = true; window.__game = { get friends() { return friends; }, spawnAt, bear, squirrels, npcs, loot, tale, yeti, startYeti, startTale, setWho, get admin() { return admin; }, get adminRun() { return adminRun; }, R, park, get combo() { return { ...combo, best: bestCombo, roofT }; }, puff: (p, v, n, sp, l) => puff(p, v, n, sp, l), snapCam() { camSnap = true; }, get puffs() { return powder.live; }, mus, startHike, arriveSummit, hike, get hikeShown() { return hikeShown; }, crowd, npcs, setCocoaT: v => cocoaT = v, rideLift: k => rideLift(k === 'gondola_mid' ? gondolaMid : lifts.lifts[k]), huts, midSpot, lifts, patrol, toggleCam, get lr() { return lr; }, sim, autopilot, input, rider, T, world, cam, scene, begin, finishRun, rideUp, setMode, get mode() { return mode; }, bear, heart, view, VIEWS, enterView, exitView, resetRun, trees, secrets, diners, showPhoto, hidePhoto, squirrels, HBD };
 requestAnimationFrame(frame);

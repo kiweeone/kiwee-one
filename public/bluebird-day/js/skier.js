@@ -6,11 +6,11 @@ import { V3, Q, clamp, ss, wpos, ik2, rotW, setW, makeHands } from './rig.js';
 const UP = new V3(0, 1, 0), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const LEN = 1.79 / 1.905, TOP = .008 * LEN + .03, STANCE = .115;      // ski length 1.79 m, boot sole height above the snow, half the distance between the skis
 
-export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamics }) {
+export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamics, own = null, size = 1 }) {
   // V: x = his left, y = up, z = where he faces
   const V = new THREE.Group(), m = viktor.scene, B = {}; V.name = 'viktor';
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; o.material.envMapIntensity = .6; } if (o.isBone) B[o.name] = o; });
-  V.add(m); V.updateMatrixWorld(true);
+  m.scale.setScalar(size); V.add(m); V.updateMatrixWorld(true);
   const rest = Object.values(B).map(b => [b, b.quaternion.clone(), b.position.clone()]), ws = B.Hips.parent.getWorldScale(new V3()).x, hipY = B.Hips.position.y;
   const ankleH = wpos(B.LeftFoot).y, H = makeHands(B), footRel = {};
   for (const s of ['Left', 'Right']) { const a = wpos(B[s + 'Foot']), t = wpos(B[s + 'ToeBase']); footRel[s] = new Q().setFromAxisAngle(UP, -Math.atan2(t.x - a.x, t.z - a.z)).multiply(B[s + 'Foot'].getWorldQuaternion(new Q())); }   // boots straightened to point along the ski
@@ -23,15 +23,16 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
 
   // ---- skis: tips forward, graphic up, each with a toe and a heel binding ----
   const by = (scene, n) => { let r; scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isMesh && (o.name === n || o.parent.name === n)) r = o; }); return r; };
+  const artM = own && new THREE.MeshStandardMaterial({ map: own, roughness: .36, envMapIntensity: .7 });
   const lay = (src, cx) => { const g = src.geometry.clone().applyMatrix4(src.matrixWorld), P = g.attributes.position, N = g.attributes.normal;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i) - cx, y = P.getY(i), z = P.getZ(i); P.setXYZ(i, -x * .92, (z + .008) * LEN, y * LEN); if (N) { const a = N.getX(i), b = N.getY(i), c = N.getZ(i); N.setXYZ(i, -a, c, b); } }
-    if (g.attributes.tangent) g.deleteAttribute('tangent'); g.computeBoundingSphere(); return new THREE.Mesh(g, src.material); };
-  const dark = new THREE.MeshStandardMaterial({ color: '#23262b', roughness: .5 }), lime = new THREE.MeshStandardMaterial({ color: '#c8f169', roughness: .5 }), skin = new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: .95 }), steel = new THREE.MeshStandardMaterial({ color: '#a9b0b8', roughness: .35, metalness: .6 });
+    if (g.attributes.tangent) g.deleteAttribute('tangent'); if (own) { const U = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { U[i * 2] = P.getX(i) / .13 + .5; U[i * 2 + 1] = P.getZ(i) / 1.8 + .5; } g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); } g.computeBoundingSphere(); return new THREE.Mesh(g, artM || src.material); };
+  const dark = new THREE.MeshStandardMaterial({ color: '#23262b', roughness: .5 }), lime = new THREE.MeshStandardMaterial({ color: own ? '#f4511e' : '#c8f169', roughness: .5 }), skin = new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: .95 }), steel = new THREE.MeshStandardMaterial({ color: '#a9b0b8', roughness: .35, metalness: .6 });
   const box = (g, w, h, l, x, y, z, mt) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mt); o.position.set(x, y, z); g.add(o); return o; };
   const ski = {}, SK = {}, skins = {};
   for (const [s, n, cx, sx] of [['Right', 'L', .085, -1], ['Left', 'R', -.085, 1]]) { const g = new THREE.Group(), k = lay(by(skis.scene, n), cx); g.add(k);
     box(g, .075, .022, .09, 0, .022, .1, dark); box(g, .075, .022, .1, 0, .022, -.13, dark);                                            // base plates
-    box(g, .07, .045, .05, 0, .052, .168, dark); box(g, .05, .012, .035, 0, .08, .168, lime);                                          // toe piece
+    if (!own) { box(g, .07, .045, .05, 0, .052, .168, dark); box(g, .05, .012, .035, 0, .08, .168, lime); }                                          // toe piece
     box(g, .06, .085, .055, 0, .075, -.142, dark); box(g, .044, .02, .06, 0, .118, -.15, lime); box(g, .088, .008, .012, 0, .034, -.07, steel);   // heel piece and brake
     const sk = new THREE.Group(); box(sk, .094, .007, 1.3, 0, -.001, 0, skin); box(sk, .03, .02, .05, 0, .012, .86, skin); box(sk, .03, .02, .04, 0, .012, -.86, skin); sk.visible = false; g.add(sk); skins[s] = sk;   // climbing skins, on for the way up
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); V.add(g); ski[s] = g; SK[s] = sx; }

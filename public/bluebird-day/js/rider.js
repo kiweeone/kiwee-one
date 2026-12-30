@@ -3,35 +3,43 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import { V3, Q, clamp, ss, wpos, ik2, rotW, setW, makeHands } from './rig.js';
 import { makeSkier } from './skier.js';
+import { RIDERS } from './riders.js';
+import { makeSwallowtail, skiArt } from './gear.js';
 
-export async function makeRider(base, scene, { solo = false, small = false } = {}) {
+export async function makeRider(base, scene, { solo = false, small = false, first = solo ? ['maya'] : ['maya', 'viktor'] } = {}) {
   const loader = new GLTFLoader();
-  const names = ['maya', 'board', ...(solo ? [] : ['viktor', 'skis', 'poles'])], [maya, board, viktor, skis, poles] = await Promise.all(names.map(n => loader.loadAsync(base + `models/${n}${small ? '_m' : ''}.glb`)));
+  const files = {}, file = n => files[n] || (files[n] = loader.loadAsync(base + `models/${n}${small ? '_m' : ''}.glb`).catch(e => { delete files[n]; throw e; })), need = w => Promise.all([w, ...(RIDERS[w].skis ? ['skis', 'poles'] : ['board'])].map(file));
+  await Promise.all(first.map(need));   // the other riders are fetched when somebody picks them
   // root: x = toe side, y = up, z = nose / travel
   const root0 = new THREE.Group(), root2 = new THREE.Group(); let root = root0; scene.add(root0, root2); root2.visible = false;   // root2: the rider you didn't pick, on the title screen
-  const tilt0 = new THREE.Group(), tilt2 = new THREE.Group(), MG = new THREE.Group(); let tilt = tilt0; root0.add(tilt0); root2.add(tilt2); tilt0.add(MG);           // edge roll + crouch-free stuff
+  const tilt0 = new THREE.Group(), tilt2 = new THREE.Group(); let tilt = tilt0; root0.add(tilt0); root2.add(tilt2);           // edge roll + crouch-free stuff
   const BS = .76, deckTop = (.146 - .125) * BS + .01;
   const ANG = { front: 0, rear: 0 };
   // the Meshy board comes as deck + two Step On bindings (kept whole: no cutting, no ghost base plates).
   // Bindings sit at ±.415 (63 cm stance); bend the board lengthwise so they land at ±.33 (50 cm) while the tips stay put.
   const BIND = .33, warp = x => { const a = Math.abs(x), d = a <= .19 ? .085 * a / .19 : a <= .67 ? .085 : a <= .85 ? .085 * (1 - (a - .67) / .18) : 0; return x - Math.sign(x) * d; };
-  const b = new THREE.Group(); b.scale.setScalar(BS); b.rotation.y = Math.PI / 2; b.position.y = .146 * BS; MG.add(b);
-  board.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone(), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setX(i, warp(P.getX(i))); g.computeBoundingSphere(); b.add(new THREE.Mesh(g, o.material)); });
+  // one snowboarder: a body on a board. The pose code below works on whichever one is in use.
+  function makeBoarder(maya, board, { size = 1, own = null, lift = 0 } = {}) {
+  const MG = new THREE.Group(), b = new THREE.Group(); b.scale.setScalar(BS); b.rotation.y = Math.PI / 2; b.position.y = .146 * BS; MG.add(b);
+  const black = own && new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: .62 }); if (own) b.add(own);
+  board.scene.traverse(o => { if (!o.isMesh || own && o.name === 'deck') return; const g = o.geometry.clone(), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setX(i, warp(P.getX(i))); g.computeBoundingSphere(); if (own && g.index) { const I = g.index.array, k = []; for (let i = 0; i < I.length; i += 3) if (Math.max(P.getY(I[i]), P.getY(I[i + 1]), P.getY(I[i + 2])) > -.116 && Math.abs(P.getX(I[i])) < .56) k.push(I[i], I[i + 1], I[i + 2]); g.setIndex(k); }   /* scraps of the other board's deck stay off this one */ if (own) black.normalMap = o.material.normalMap; b.add(new THREE.Mesh(g, black || o.material)); });
   const binds = {};
   // model +x end becomes the tail after the +90° turn; foot anchors at the binding centres
   for (const [k, x] of [['rear', BIND], ['front', -BIND]]) { const piv = new THREE.Group(); piv.position.set(x, 0, 0); b.add(piv); binds[k] = piv; }
   b.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  const bindPos = k => binds[k].localToWorld(new V3(0, -.096, -.01));
   const m = maya.scene, B = {};
-  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = .6; } } if (o.isBone) B[o.name] = o; });
-  m.rotation.y = Math.PI / 2; m.position.y = deckTop; MG.add(m);
-  root.updateMatrixWorld(true);
+  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = .6; if (lift) o.material.color.setScalar(lift); } } if (o.isBone) B[o.name] = o; });
+  m.rotation.y = Math.PI / 2; m.position.y = deckTop; m.scale.setScalar(size); MG.add(m);
+  MG.updateMatrixWorld(true);
   const rest = Object.values(B).map(bn => [bn, bn.quaternion.clone(), bn.position.clone()]);
   const mq0 = m.getWorldQuaternion(new Q()).invert();
   const footRel = { Left: mq0.clone().multiply(B.LeftFoot.getWorldQuaternion(new Q())), Right: mq0.clone().multiply(B.RightFoot.getWorldQuaternion(new Q())) };
-  const ankleH = wpos(B.LeftFoot).y - root.position.y - deckTop;
-  const hipY = B.Hips.position.y, hipH = wpos(B.Hips).y - root.position.y;
-  const handsM = makeHands(B);
+  const ankleH = wpos(B.LeftFoot).y - deckTop;
+  const hipY = B.Hips.position.y, hipH = wpos(B.Hips).y, cm = 1 / B.Hips.parent.getWorldScale(new V3()).x;
+  return { MG, b, binds, m, B, rest, footRel, ankleH, hipY, hipH, cm, handsM: makeHands(B), size };
+  }
+  let MG, b, binds, m, B, rest, footRel, ankleH, hipY, hipH, cm, handsM, size; const use = x => ({ MG, b, binds, m, B, rest, footRel, ankleH, hipY, hipH, cm, handsM, size } = x);
+  const bindPos = k => binds[k].localToWorld(new V3(0, -.096, -.01));
   // the drink at the finish: cocoa by default; beer, tea, grog or a hip flask of whiskey from the menu
   const mug = new THREE.Group(), drinks = {};
   const Mt = (c, r = .45, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o }), add = (g, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); g.add(o); return o; };
@@ -85,7 +93,7 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
   // the pushing foot, as on a skateboard: swing forward, plant beside the front foot, sweep back, lift and come round again
   function stride(u) { const T1 = .22, T2 = .62; let z, y; if (u < T1) { const k = ss(0, T1, u); z = -.12 + .3 * k; y = .1 * (1 - k * k); } else if (u < T2) { const k = (u - T1) / (T2 - T1); z = .18 - .74 * k; y = 0; } else { const k = ss(T2, 1, u); z = -.56 + .44 * k; y = Math.sin((u - T2) / (1 - T2) * Math.PI) * .17 + .1 * k; } return { z, y, on: u >= T1 && u < T2, k: u < T1 ? 0 : u < T2 ? (u - T1) / (T2 - T1) : 1 - ss(T2, 1, u) }; }
 
-  function pose(dt, input) { if (who === 'viktor') { pack.visible = false; VK.pose(dt, input); if (S.mode === 'cocoa') poseCocoa(VK.model, VK.bones, VK.hands.orient); return; } poseMaya(dt, input); }
+  function pose(dt, input) { const g = team[who]; if (g.pose) { pack.visible = false; g.pose(dt, input); if (S.mode === 'cocoa') poseCocoa(g.model, g.bones, g.hands.orient); return; } use(g); poseMaya(dt, input); }
   function poseMaya(dt, input) {
     for (const [bn, q0, p0] of rest) { bn.quaternion.copy(q0); bn.position.copy(p0); }
     const K = S.mode;
@@ -98,8 +106,8 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
     const wph = S.walkPh || 0;
     const cr = K === 'walk' ? .035 + .018 * Math.abs(Math.cos(wph)) : K === 'sit' ? .44 : K === 'wave' ? .03 : K === 'stand' ? .015 : ride ? D.c + S.charge * .13 + (S.inPipe && !S.air ? (S.pl || 0) * .16 : 0) + S.tuck * .12 + S.grab * .14 + (S.ftuck || 0) * .22 + pr * .3 + pf * (.05 + (P0.on ? Math.sin(P0.k * Math.PI) * .07 : 0)) : .045 + S.crouch * .07 + Math.abs(S.edge) * .055;
     const hh = hipH - cr, hd = clamp((hh - .34) / .1);   // however many crouches add up, the hips stay above the board
-    B.Hips.position.y = hipY - (ride ? hipH - (hd >= 1 ? hh : hd <= -1 ? .34 : .34 + .1 * (hd + 1) * (hd + 1) / 4) : cr) * 100;
-    if (!ride) B.Hips.position.x += S.edge * 6;
+    B.Hips.position.y = hipY - (ride ? hipH - (hd >= 1 ? hh : hd <= -1 ? .34 : .34 + .1 * (hd + 1) * (hd + 1) / 4) : cr) * cm;
+    if (!ride) B.Hips.position.x += S.edge * .06 * cm;
     root.updateMatrixWorld(true);
     const q = root.getWorldQuaternion(new Q()), tq = tilt.getWorldQuaternion(new Q());
     const X = new V3(1, 0, 0).applyQuaternion(tq), Z = new V3(0, 0, 1).applyQuaternion(tq), Y = new V3(0, 1, 0).applyQuaternion(tq);
@@ -472,15 +480,21 @@ export async function makeRider(base, scene, { solo = false, small = false } = {
   function setStart(T, p, h) { S.pm = null; S.pa = null; S.pl = 0; S.pu = 0; S.boost = 0; S.flip = 0; S.flipDir = 0; S.rail = null; S.railCool = 0; S.onRoof = false; S.pos.copy(p); S.pos.y = T.heightAt(p.x, p.z); S.vel.set(0, 0, 0); S.h = h; S.edge = 0; S.air = false; S.wipe = 0; S.switch = false; S.spinAcc = 0; S.grab = 0; S.look = -.95; sync(1, T); }
   S.events = [];
   // ---------------- two riders, one set of physics ----------------
-  const ctx = { get root() { return root; }, get tilt() { return tilt; } }; let who = 'maya';
-  const VK = solo ? null : makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamics }), grp = w => w === 'viktor' ? VK.group : MG;
-  if (VK) { tilt2.add(VK.group); }
-  function setWho(w) { if (solo) w = 'maya'; who = w; S.skis = w === 'viktor'; PUSH = S.skis ? PUSHV : PUSHM; S.pm = null; tilt0.add(grp(w)); if (VK) tilt2.add(grp(w === 'viktor' ? 'maya' : 'viktor')); setGear(true); }
-  function setGear(v) { b.visible = v; binds.front.visible = binds.rear.visible = v; if (VK) VK.setGear(v); }
+  const ctx = { get root() { return root; }, get tilt() { return tilt; } }; let who = first[0];
+  const team = {};   // everyone who has been fetched so far
+  const grp = w => team[w].group || team[w].MG;
+  async function ensure(w) { if (team[w]) return team[w]; const [me, ...kit] = await need(w); if (team[w]) return team[w]; const o = RIDERS[w];
+    return team[w] = o.skis ? makeSkier({ viktor: me, skis: kit[0], poles: kit[1], ctx, S, D, spr, stride, dynamics, own: o.own ? skiArt(small) : null, size: o.size || 1 }) : makeBoarder(me, kit[0], { size: o.size || 1, own: o.own ? makeSwallowtail(small) : null, lift: o.lift }); }
+  for (const w of first) await ensure(w);
+  // who waits next to you on the title screen: your usual partner, or anyone who is there
+  const mate = w => [RIDERS[w].mate, ...Object.keys(team)].find(k => k && k !== w && team[k]) || null;
+  function setWho(w) { if (solo || !team[w]) w = team[w] ? w : first[0]; for (const k in team) grp(k).removeFromParent(); who = w; S.skis = !!RIDERS[w].skis; PUSH = S.skis ? PUSHV : PUSHM; S.pm = null; tilt0.add(grp(w)); const o = mate(w); if (o) tilt2.add(grp(o)); if (!S.skis) use(team[w]); setGear(true); }
+  function setGear(v) { for (const k in team) { const g = team[k]; if (g.setGear) g.setGear(v); else { g.b.visible = v; g.binds.front.visible = g.binds.rear.visible = v; } } }
+  setWho(who);
   // the other rider waiting next to you on the title screen
-  function poseIdle(dt, p, h, y, nrm) { if (!VK) return; const w0 = who, k = { mode: S.mode, still: S.still, look: S.look, look2: S.look2, waveT: S.waveT }; root = root2; tilt = tilt2; who = w0 === 'viktor' ? 'maya' : 'viktor'; root2.visible = true; root2.position.set(p.x, y, p.z); root2.quaternion.setFromUnitVectors(up, nrm).multiply(new Q().setFromAxisAngle(up, h)); tilt2.rotation.set(0, 0, 0); tilt2.position.set(0, 0, 0);
+  function poseIdle(dt, p, h, y, nrm) { const w0 = who, o = mate(w0); if (!o) return; const k = { skis: S.skis, mode: S.mode, still: S.still, look: S.look, look2: S.look2, waveT: S.waveT }; root = root2; tilt = tilt2; who = o; S.skis = !!RIDERS[o].skis; root2.visible = true; root2.position.set(p.x, y, p.z); root2.quaternion.setFromUnitVectors(up, nrm).multiply(new Q().setFromAxisAngle(up, h)); tilt2.rotation.set(0, 0, 0); tilt2.position.set(0, 0, 0);
     S.mode = 'wave'; S.still = true; S.look = idle.look; S.look2 = idle.look2; S.waveT = idle.t; pose(dt, null); idle.look = S.look; idle.look2 = S.look2; idle.t = S.waveT; Object.assign(S, k); root = root0; tilt = tilt0; who = w0; }
   const idle = { look: 0, look2: 0, t: 2 };
-  const planted = () => { if (who === 'viktor') return VK.planted(); const g = new THREE.Group(), c = b.clone(true); c.visible = true; c.position.set(0, .45, 0); c.rotation.set(0, 0, Math.PI / 2 - .12); g.add(c); return g; };
-  return { S, root: root0, root2, tilt: tilt0, mug, pose, step, sync, setStart, setWho, setGear, poseIdle, planted, deckTop, D, VK, get who() { return who; }, get model() { return who === 'viktor' ? VK.model : m; }, get bones() { return who === 'viktor' ? VK.bones : B; } };
+  const planted = () => { if (team[who].planted) return team[who].planted(); use(team[who]); const g = new THREE.Group(), c = b.clone(true); c.visible = true; c.position.set(0, .45, 0); c.rotation.set(0, 0, Math.PI / 2 - .12); if (RIDERS[who].own) { c.rotation.set(0, Math.PI, 0); c.rotateZ(-Math.PI / 2 - .12); } g.add(c); return g; };   // Niko's board has a nose and a tail: nose up
+  return { S, root: root0, root2, tilt: tilt0, mug, pose, step, sync, setStart, setWho, setGear, poseIdle, planted, deckTop, D, ensure, team, get VK() { return team.viktor || null; }, get mate() { return mate(who); }, get who() { return who; }, get model() { return team[who].model || team[who].m; }, get bones() { return team[who].bones || team[who].B; } };
 }

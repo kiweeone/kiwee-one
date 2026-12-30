@@ -11,19 +11,23 @@ const chanterelle = () => mergeGeometries([lathe([[0, -.5], [.08, -.48], [.1, -.
 const button = () => mergeGeometries([lathe([[0, -.42], [.16, -.42], [.16, -.1], [.13, .1]], '#f6efe0'), lathe([[.13, .08], [.38, .04], [.42, .12]], '#b98d6a'), lathe([[.42, .12], [.38, .28], [.22, .4], [0, .44]], '#d9b48c')]);
 const bear = () => mergeGeometries([ball(.24, 0, -.1, 0, 1, 1.15, .85), ball(.19, 0, .29, .02), ball(.075, -.14, .45, 0), ball(.075, .14, .45, 0), ball(.075, 0, .25, .18), ball(.09, -.2, -.02, .13, .9, .9, 1.35), ball(.09, .2, -.02, .13, .9, .9, 1.35), ball(.115, -.15, -.36, .12, 1, .9, 1.4), ball(.115, .15, -.36, .12, 1, .9, 1.4)]);
 
+// Niko's pretzels and Iva's wrapped candies
+const pretzel = () => { const c = new THREE.CatmullRomCurve3([[-.12, -.42], [.2, -.1], [.46, .16], [.34, .42], [.08, .34], [0, .1], [-.08, .34], [-.34, .42], [-.46, .16], [-.2, -.1], [.12, -.42]].map((p, i) => new THREE.Vector3(p[0], p[1], i === 1 || i === 10 ? .06 : i === 9 ? -.06 : 0))); return mergeGeometries([paint(new THREE.TubeGeometry(c, 44, .085, 7), '#a9581c').toNonIndexed(), ...[[-.38, .3], [.38, .3], [.3, 0], [-.3, 0], [.1, .38], [-.42, .12], [.44, .14], [-.12, .37]].map(([x, y]) => ball(.025, x, y, .085, 1, 1, .7, '#fff6e4'))]); };
+const candy = (a, b) => () => { const w = s => { const g = new THREE.ConeGeometry(.24, .26, 9, 1, true); g.rotateZ(s * Math.PI / 2); g.translate(s * .42, 0, 0); return paint(g, b).toNonIndexed(); }; return mergeGeometries([ball(.29, 0, 0, 0, 1.15, 1, 1, a), ball(.293, 0, 0, 0, .3, 1.01, 1.01, b), w(1), w(-1)]); };
+
 export function makeLoot(T, scene, mobile) {
   const N = mobile ? 10 : 14, mush = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: THREE.DoubleSide });
   const gum = new THREE.MeshPhysicalMaterial({ roughness: .18, clearcoat: .6, transparent: true, opacity: .86, emissiveIntensity: .25 });
   gum.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .28;'); };   // light shining through the jelly
   const mk = (g, m) => { g.deleteAttribute('normal'); g = mergeVertices(g, 1e-3); g.computeVertexNormals(); const o = new THREE.InstancedMesh(g, m, N); o.count = 0; o.frustumCulled = false; o.castShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); return o; };
   const smooth = g => { g.deleteAttribute('uv'); return g; };
-  const sets = { viktor: [mk(smooth(porcini()), mush), mk(smooth(chanterelle()), mush), mk(smooth(button()), mush)], maya: [mk(smooth(bear()), gum)] };
+  const sets = { viktor: [mk(smooth(porcini()), mush), mk(smooth(chanterelle()), mush), mk(smooth(button()), mush)], maya: [mk(smooth(bear()), gum)] }, more = { niko: () => [mk(smooth(pretzel()), mush)], iva: () => ['#e3202f', '#ff8a00', '#19b5a5'].map(c => mk(smooth(candy(c, '#fff3d6')()), mush)) };
   const COLS = ['#e3202f', '#f58a07', '#ffd21a', '#3fa535', '#f4f1dc', '#e3202f', '#ff7a1a'].map(c => new THREE.Color(c));
   const items = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), dq = new THREE.Quaternion(), sc = new THREE.Vector3(), ax = new THREE.Vector3(), n = new THREE.Vector3(), LIFE = 16;
   let kind = 'maya';
   function clear() { items.length = 0; for (const k in sets) for (const s of sets[k]) s.count = 0; }
   function drop(who, S) {
-    clear(); kind = who; const v = S.vel, sp = Math.hypot(v.x, v.z), num = N;
+    clear(); if (!sets[who]) sets[who] = more[who](); kind = who; const v = S.vel, sp = Math.hypot(v.x, v.z), num = N;
     for (let i = 0; i < num; i++) { const a = Math.random() * Math.PI * 2, r = 1.2 + Math.random() * 2.6;
       items.push({ set: i % sets[who].length, p: S.pos.clone().add(new THREE.Vector3((Math.random() - .5) * .5, .7 + Math.random() * .6, (Math.random() - .5) * .5)), v: new THREE.Vector3(v.x * (.12 + Math.random() * .3) + Math.cos(a) * r, 2.8 + Math.random() * 2.8 + sp * .04, v.z * (.12 + Math.random() * .3) + Math.sin(a) * r),
         q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6)), w: 5 + Math.random() * 9, ax: new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize(), s: (who === 'maya' ? .2 : .24) * (.8 + Math.random() * .45), t: -Math.random() * 1.5, on: 0, c: COLS[Math.floor(Math.random() * COLS.length)], bounce: 0, got: 0 }); }

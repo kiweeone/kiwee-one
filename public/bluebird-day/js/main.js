@@ -108,7 +108,7 @@ for (const f of furniture.flakes) { f.s.updateMatrixWorld(true); f.s.matrixAutoU
 }
 const topSt = (lifts.lifts.gondola.terms.find(t => t.userData.seats) || { userData: {} }).userData, topSeats = topSt.seats, diners = makeDiners(T, scene, topSeats), topCrowd = topSt.chat ? makeCrowd(T, scene, topSt.chat) : null;
 const TRIAL = !/(^|\.)kiwee\.one$/.test(location.hostname);   // things being tried out, never on the live address
-const ROSTER = window.HBD ? ['maya'] : TRIAL ? ['maya', 'viktor', 'iva', 'niko'] : ['maya', 'viktor'], who0 = (() => { let w = 'maya'; try { w = new URLSearchParams(location.search).get('rider') || localStorage.getItem('bbd-who') || w; } catch (_) {} return ROSTER.includes(w) ? w : 'maya'; })();
+const ROSTER = window.HBD ? ['maya'] : TRIAL ? ['maya', 'viktor', 'nia', 'zhelyo'] : ['maya', 'viktor'], who0 = (() => { let w = 'maya'; try { w = new URLSearchParams(location.search).get('rider') || localStorage.getItem('bbd-who') || w; } catch (_) {} return ROSTER.includes(w) ? w : 'maya'; })();
 progress(.6, window.HBD ? 'Maya is putting her boots on…' : 'Maya and Viktor are putting their boots on…');
 const rider = await makeRider(BASE, scene, { solo: !!window.HBD, small: MOBILE || LITE, first: window.HBD ? ['maya'] : [...new Set(['maya', 'viktor', who0])] }), loot = makeLoot(T, scene, MOBILE);   // the birthday edition stays Maya's alone
 const me = () => RIDERS[rider.who];
@@ -151,6 +151,7 @@ const secrets = makeSecrets({ T, world, park, HBD: !!window.HBD,
   onFind(s, open) { setTimeout(() => { toast(open ? `${s.ic} Secret found: ${s.name} · ${secrets.got.size} of ${secrets.all.length}` : `${s.ic} You found a secret · ${secrets.got.size} of ${secrets.all.length}`, 3200); chime(); }, 2600); },
   onUnlock() { showTrick('✈️ FONFON BIG AIR', `${Math.round(secrets.lastD)} m through the air · +1000`); trickPts += 1000; for (let i = 0; i < 4; i++) setTimeout(chime, i * 170); setTimeout(() => toast('🔓 Secret list unlocked! See it in the MENU, on the MAP and at the finish', 5200), 1500); } });
 secrets.again = d => { showTrick('✈️ FONFON BIG AIR', `${Math.round(d)} m through the air · +400`); trickPts += 400; chime(); };
+{ const a = TRIAL && new URLSearchParams(location.search).get('arms'); if (['easy', 'surf', 'pocket'].includes(a)) RIDERS.zhelyo.arms = a; }
 let friends = null;   // ride together (friends.js)
 const HBD = !!window.HBD;   // birthday edition (/bluebird-day/hbd): the heart, the photo and the hint
 const bear = makeBear(T, world, scene), heart = HBD ? makeHeart(T, world, scene) : { update: () => false, reset() {}, pos: new THREE.Vector3() }, squirrels = makeSquirrels(T, world, scene);

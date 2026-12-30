@@ -5,7 +5,7 @@ import { joinRoom } from './net.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion, AL = 'abcdefghjkmnpqrstuvwxyz23456789', RATE = 100, GONE = 9000;
 export const newRoom = () => [...crypto.getRandomValues(new Uint8Array(10))].map(b => AL[b % AL.length]).join('');
 export const okRoom = r => /^[a-z0-9]{8,16}$/.test(r || '');
-const WHO = ['maya', 'viktor', 'iva', 'niko'], MODES = ['ride', 'walk', 'sit', 'stand', 'drag', 'lift', 'cabin', 'cocoa', 'title', 'away'], ROUTES = ['yastrebets', 'markudjik', 'sitnyakovo', 'musala', 'park'], GRABS = ['indy', 'nose', 'tail', 'method'];
+const WHO = ['maya', 'viktor', 'nia', 'zhelyo'], MODES = ['ride', 'walk', 'sit', 'stand', 'drag', 'lift', 'cabin', 'cocoa', 'title', 'away'], ROUTES = ['yastrebets', 'markudjik', 'sitnyakovo', 'musala', 'park'], GRABS = ['indy', 'nose', 'tail', 'method'];
 // numbers of the pose that change smoothly, and the yes / no ones
 const NUM = ['edge', 'airT', 'charge', 'tuck', 'ftuck', 'brake', 'grab', 'flip', 'spin', 'wipe', 'pl', 'pu', 'pt', 'lookAt', 'lean', 'crouch', 'walkPh'], BIT = ['air', 'switch', 'pk', 'onPiste', 'inPipe', 'onRoof'];
 const r2 = v => Math.round((+v || 0) * 100) / 100, r3 = v => Math.round((+v || 0) * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));

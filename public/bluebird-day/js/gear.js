@@ -1,4 +1,4 @@
-// Boards and skis drawn here: Niko's red swallowtail and Iva's yellow skis. Their own graphics, no real brands.
+// Boards and skis drawn here: Zhelyo's red swallowtail and Nia's yellow skis. Their own graphics, no real brands.
 import * as THREE from 'three';
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647, F = '900 {}px Inter, -apple-system, Helvetica, sans-serif';

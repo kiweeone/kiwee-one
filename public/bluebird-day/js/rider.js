@@ -36,9 +36,11 @@ export async function makeRider(base, scene, { solo = false, small = false, firs
   const footRel = { Left: mq0.clone().multiply(B.LeftFoot.getWorldQuaternion(new Q())), Right: mq0.clone().multiply(B.RightFoot.getWorldQuaternion(new Q())) };
   const ankleH = wpos(B.LeftFoot).y - deckTop;
   const hipY = B.Hips.position.y, hipH = wpos(B.Hips).y, cm = 1 / B.Hips.parent.getWorldScale(new V3()).x;
-  return { MG, b, binds, m, B, rest, footRel, ankleH, hipY, hipH, cm, handsM: makeHands(B), size };
+  const handsM = makeHands(B), curl = {}; for (const s of ['Left', 'Right']) curl[s] = [['HandMiddle1', 1], ['HandMiddle2', 1.15], ['HandMiddle3', .8], ['HandThumb1', .3], ['HandThumb2', .5]].filter(([k]) => B[s + k]).map(([k, w]) => [B[s + k], w]);   // only bodies with finger bones can close their hands
+  return { MG, b, binds, m, B, rest, footRel, ankleH, hipY, hipH, cm, handsM, curl, size };
   }
-  let MG, b, binds, m, B, rest, footRel, ankleH, hipY, hipH, cm, handsM, size; const use = x => ({ MG, b, binds, m, B, rest, footRel, ankleH, hipY, hipH, cm, handsM, size } = x);
+  let MG, b, binds, m, B, rest, footRel, ankleH, hipY, hipH, cm, handsM, curl, size; const use = x => ({ MG, b, binds, m, B, rest, footRel, ankleH, hipY, hipH, cm, handsM, curl, size } = x);
+  const close = (s, a) => { if (!curl[s].length) return; const x = handsM.ax[s], ax = new V3().crossVectors(x.f, x.n).applyQuaternion(B[s + 'Hand'].getWorldQuaternion(new Q())).normalize(); for (const [bn, w] of curl[s]) rotW(bn, ax, a * w); };
   const bindPos = k => binds[k].localToWorld(new V3(0, -.096, -.01));
   // the drink at the finish: cocoa by default; beer, tea, grog or a hip flask of whiskey from the menu
   const mug = new THREE.Group(), drinks = {};
@@ -195,7 +197,15 @@ export async function makeRider(base, scene, { solo = false, small = false, firs
         if (pf > .004) { const a = (P0.on ? P0.k * 2 - 1 : P0.k * 2 - 1) * .26, f1 = ls.clone().addScaledVector(Zn, -a + .1).addScaledVector(Y, -.42).addScaledVector(X, -.16), f2 = ts.clone().addScaledVector(Zn, a + .12).addScaledVector(Y, -.4).addScaledVector(X, .16);
           L.lerp(f1, pf); R.lerp(f2, pf); pL.lerp(ls.clone().addScaledVector(Zn, -.6).addScaledVector(Y, -.4), pf); pR.lerp(ts.clone().addScaledVector(Zn, -.6).addScaledVector(Y, -.4), pf); }
         if (pr > .004) { const bk = bindPos(S.pk ? 'front' : 'rear').addScaledVector(Y, .12).addScaledVector(X, .06); R.lerp(bk, pr); L.lerp(ls.clone().addScaledVector(Zn, .34).addScaledVector(Y, -.12).addScaledVector(X, .1), pr); }   // down to the straps
+        const st = S.arms || RIDERS[who].arms, calm = st ? Math.max(0, 1 - D.fl * .75 - D.la * .6 - pf - pr - (S.wipe > 0 ? 1 : 0)) : 0;   // how the arms hang while cruising; in the air, on landings and in a crash they still fly out
+        if (calm > .01) { const k = .55, o = (s, z, y, x) => s.clone().addScaledVector(Zn, z).addScaledVector(Y, y).addScaledVector(X, x), P = {
+          easy: [o(ls, .25, -.36, .17), o(ts, -.13, -.41, .15), o(ls, .22, -.5, -.45), o(ts, -.3, -.45, -.45)],
+          surf: [o(ls, .37, -.27, .12), o(ts, -.27, -.33, -.05), o(ls, .1, -.55, -.35), o(ts, -.2, -.45, -.5)],
+          pocket: [o(ls, .25, -.35, .16), wpos(B.Hips).addScaledVector(Zn, -.15).addScaledVector(Y, .06).addScaledVector(X, .13), o(ls, .22, -.5, -.45), o(ts, -.6, -.35, -.15)] }[st];
+          P[0].addScaledVector(Y, (wv + up2 - te * .16 + he * .1) * k).addScaledVector(X, (te * .1 - he * .12) * k); if (st !== 'pocket') P[1].addScaledVector(Y, (up2 - wv + te * .12 - he * .06) * k).addScaledVector(X, he * .16 * k);
+          L.lerp(P[0], calm); R.lerp(P[1], calm); pL.lerp(P[2], calm); pR.lerp(P[3], calm); }
         arm(lead, L, pL); arm(trail, R, pR);
+        if (st) for (const s of [lead, trail]) { const f = wpos(B[s + 'Hand']).sub(wpos(B[s + 'ForeArm'])).normalize(), n = X.clone().multiplyScalar(s === trail && st === 'pocket' ? -.2 : -.35).addScaledVector(Zn, s === lead ? -.75 : .75).addScaledVector(Y, -.45 - D.fl * .5); handsM.orient(s, f.addScaledVector(Y, -.12).normalize(), n); close(s, .5 - D.fl * .25); }
       }
     }
     // head: look along travel
@@ -495,6 +505,6 @@ export async function makeRider(base, scene, { solo = false, small = false, firs
   function poseIdle(dt, p, h, y, nrm) { const w0 = who, o = mate(w0); if (!o) return; const k = { skis: S.skis, mode: S.mode, still: S.still, look: S.look, look2: S.look2, waveT: S.waveT }; root = root2; tilt = tilt2; who = o; S.skis = !!RIDERS[o].skis; root2.visible = true; root2.position.set(p.x, y, p.z); root2.quaternion.setFromUnitVectors(up, nrm).multiply(new Q().setFromAxisAngle(up, h)); tilt2.rotation.set(0, 0, 0); tilt2.position.set(0, 0, 0);
     S.mode = 'wave'; S.still = true; S.look = idle.look; S.look2 = idle.look2; S.waveT = idle.t; pose(dt, null); idle.look = S.look; idle.look2 = S.look2; idle.t = S.waveT; Object.assign(S, k); root = root0; tilt = tilt0; who = w0; }
   const idle = { look: 0, look2: 0, t: 2 };
-  const planted = () => { if (team[who].planted) return team[who].planted(); use(team[who]); const g = new THREE.Group(), c = b.clone(true); c.visible = true; c.position.set(0, .45, 0); c.rotation.set(0, 0, Math.PI / 2 - .12); if (RIDERS[who].own) { c.rotation.set(0, Math.PI, 0); c.rotateZ(-Math.PI / 2 - .12); } g.add(c); return g; };   // Niko's board has a nose and a tail: nose up
+  const planted = () => { if (team[who].planted) return team[who].planted(); use(team[who]); const g = new THREE.Group(), c = b.clone(true); c.visible = true; c.position.set(0, .45, 0); c.rotation.set(0, 0, Math.PI / 2 - .12); if (RIDERS[who].own) { c.rotation.set(0, Math.PI, 0); c.rotateZ(-Math.PI / 2 - .12); } g.add(c); return g; };   // Zhelyo's board has a nose and a tail: nose up
   return { S, root: root0, root2, tilt: tilt0, mug, pose, step, sync, setStart, setWho, setGear, poseIdle, planted, deckTop, D, ensure, team, get VK() { return team.viktor || null; }, get mate() { return mate(who); }, get who() { return who; }, get model() { return team[who].model || team[who].m; }, get bones() { return team[who].bones || team[who].B; } };
 }

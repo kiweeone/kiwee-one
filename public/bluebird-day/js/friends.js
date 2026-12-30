@@ -87,7 +87,7 @@ export function makeFriends({ url, key, T, scene, cam, rider, input, where, name
     const s = Math.max(1.1, dist * .21) * Math.tan(cam.fov * Math.PI / 360) * (innerHeight > innerWidth ? 1 : 1.15); tag.visible = front && dist > 1.5; tag.scale.set(s * 1.7, s * 1.7 / 4, 1); tag.position.copy(pos); tag.position.y += (shown ? 2 : 1.2) + dist * .004; }
 
   return {
-    update, metres, get room() { return room; }, get friend() { return F; }, get body() { return body; }, get state() { return full ? 'full' : netState; }, get tag() { return tag; }, get id() { return me; },
+    update, metres, get room() { return room; }, get friend() { return F; }, get body() { return body; }, get state() { return full ? 'full' : netState; }, get tag() { return tag; }, get why() { return net ? net.why : ''; }, get id() { return me; },
     get guest() { return !!F && me > F.id; },   // at the start of a run the two stand side by side: this one steps to the right
     open(r) { if (net) net.close(); lose(''); room = r; full = false; net = joinRoom({ url, key, room, onMsg: hear, onState: s => { netState = s; if (s === 'open') hello(); on.change(); } }); on.change(); },
     sayBye() { if (net) net.send('bye', { i: me }); },

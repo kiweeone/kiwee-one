@@ -13,6 +13,7 @@ const SWAP = [
   ['front hand to the nose', 'right hand to the tip of the ski'], ['rear hand to the tail', 'right hand to the tail of the ski'],
   ['<b>Method</b></td><td>front hand on the heel edge, board tweaked behind', '<b>Mute</b></td><td>right hand to the left ski, skis crossed'],
   ['land with the board in line with your direction', 'land with the skis in line with your direction'], ['<b>50-50</b>', '<b>Straight slide</b>'], ['with the board along it', 'with the skis along it'],
+  ['Let go and the board swings back', 'Let go and the skis swing back'], ['lean on the nose, the tail comes up', 'lean on the tips, the tails come up'], ['lean on the tail, the nose comes up', 'lean on the tails, the tips come up'],
   ['<b>Boardslide</b>', '<b>Rail slide</b>'], ['drop onto it across the board', 'drop onto it with the skis across'], ['board not in line on touchdown', 'skis not in line on touchdown'],
   ['Maya swings the board across and skids. Each new press takes the other edge: heel side, then toe side.', 'Viktor throws the skis across into a hockey stop. Each new press takes the other side.'],
   ['she unstraps the back foot and kicks along like on a skateboard (up to about 18 km/h). Let go and she straps back in.', 'he pushes with both poles whenever he is slower than 25 km/h.'],

@@ -75,10 +75,10 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     const dn = K === 'stand' && S.dnc > 0 ? steps(S.dnc - 1) : null;   // dancing (dance.js)
     // hips
     let cr = K === 'walk' ? .07 + .02 * Math.abs(Math.cos(wph)) : K === 'sit' ? .45 : K === 'wave' || K === 'stand' || K === 'cocoa' ? .02 : K === 'drag' ? .07 : K === 'belt' ? .05
-      : D.c * 1.05 + S.charge * .15 + (S.inPipe && !S.air ? (S.pl || 0) * .16 : 0) + tk * .17 + ft * .1 + br * .05 + g * .04 + pf * (P0.on ? Math.sin(P0.k * Math.PI) * .09 : .02);
+      : D.c * 1.05 + S.charge * .15 + (S.inPipe && !S.air ? (S.pl || 0) * .16 : 0) + tk * .17 + ft * .1 + br * .05 + g * .04 + Math.abs(S.bp || 0) * .06 + pf * (P0.on ? Math.sin(P0.k * Math.PI) * .09 : .02);
     if (wipe) cr = F.curl; if (dn) cr = .05 + (1 - dn.up) * .035 + dn.squat * (.36 + dn.up * -.05);
     B.Hips.position.y = hipY - cr / ws;
-    B.Hips.position.z += (ride ? -.05 - D.c * .28 - tk * .14 - br * .06 - pf * (P0.on ? P0.k * .1 : 0) + D.la * -.04 : K === 'drag' ? -.03 : K === 'sit' ? 0 : 0) / ws;
+    B.Hips.position.z += (ride ? -.05 - D.c * .28 - tk * .14 - br * .06 - pf * (P0.on ? P0.k * .1 : 0) + D.la * -.04 + (S.bp || 0) * .13 : K === 'drag' ? -.03 : K === 'sit' ? 0 : 0) / ws;
     B.Hips.position.x += (e * .13 + (br > .05 ? S.edge * .16 * br : 0)) / ws; if (ride) B.Hips.position.y += D.ch / ws;
     // skis
     const lean = ride && !wipe ? clamp(-ctx.tilt.rotation.z, -.95, .95) : 0, lf = Math.max(ft * .22, g > .05 ? g * .2 : 0) + fl * .02; let skiTop = 0;
@@ -99,7 +99,7 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     ctx.root.updateMatrixWorld(true); const { q, X, Y, Z } = axes();
 
     // spine: forward over the boots, tipped out of the turn, chest down the hill
-    const bend = K === 'walk' ? (S.lean ?? .1) : K === 'sit' ? -.05 : K === 'drag' ? .1 : K === 'belt' ? .08 : !ride ? 0 : .3 + D.c * .9 + f * .06 + tk * .62 + D.la * .2 + S.charge * .22 + ft * .75 + g * (gt === 'tail' ? .15 : .55) + (F ? F.roll * .9 + F.rise * .5 + F.whip * .35 - .2 * F.lie : 0) + pf * (P0.on ? .1 + P0.k * .55 : .12) + br * .08;
+    const bend = K === 'walk' ? (S.lean ?? .1) : K === 'sit' ? -.05 : K === 'drag' ? .1 : K === 'belt' ? .08 : !ride ? 0 : .3 + D.c * .9 + f * .06 + tk * .62 + D.la * .2 + S.charge * .22 + ft * .75 + g * (gt === 'tail' ? .15 : .55) + (F ? F.roll * .9 + F.rise * .5 + F.whip * .35 - .2 * F.lie : 0) + pf * (P0.on ? .1 + P0.k * .55 : .12) + br * .08 - (ride ? (S.bp || 0) * .12 : 0);
     const fold = bend > .9 ? .9 + .42 * (1 - Math.exp(-(bend - .9) / .42)) : bend;   // the back folds over the knees, never through them
     rotW(B.Hips, X, K === 'sit' ? -.32 : fold * .4); rotW(B.Spine02, X, K === 'sit' ? .16 : fold * .2); rotW(B.Spine01, X, K === 'sit' ? .1 : fold * .24); rotW(B.Spine, X, fold * .16);
     if (dn) { const w = dn.side * dn.up; rotW(B.Hips, Z, w * .09); rotW(B.Spine02, Z, w * -.1); rotW(B.Spine01, Z, w * -.12); rotW(B.Spine01, Y, w * .16); rotW(B.Spine01, X, dn.squat * .16); }

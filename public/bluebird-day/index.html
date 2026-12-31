@@ -127,7 +127,7 @@ body[data-mode=hike] #hike{display:block}
 #pads{position:fixed;left:0;bottom:0;z-index:15;pointer-events:none;display:flex;gap:10px;padding:0 10px max(12px,env(safe-area-inset-bottom))}
 .pad{pointer-events:auto;width:88px;height:88px;border:0;font:900 15px var(--font);touch-action:none}
 #bBrake{background:var(--blue);color:#fff}#bJump{background:var(--lime);color:var(--ink)}#bPush{background:#ffc400;color:var(--ink)}#bSpin{background:#ff8000;color:#fff;display:none}#bGrab{background:#e10600;color:#fff;display:none}#bGrab small{display:block;font:800 11px var(--font);letter-spacing:.06em;opacity:.85;margin-top:3px}
-#bFlip{background:#7b2ff7;color:#fff;display:none}#bFlip small{display:block;font:800 11px var(--font);letter-spacing:.06em;opacity:.85;margin-top:3px}body.air #bPush,body.air #bBrake,body.air #mini{display:none}body.air #bSpin,body.air #bGrab,body.air #bFlip{display:block}#bPush.hot{transform:scale(.92)}
+#bFlip{background:#7b2ff7;color:#fff;display:none}#bFlip small{display:block;font:800 11px var(--font);letter-spacing:.06em;opacity:.85;margin-top:3px}#bButter{background:#ff5fa2;color:#1a1a1a;font-size:14px}#bButter small{display:block;font:800 11px var(--font);letter-spacing:.06em;opacity:.85;margin-top:3px}#bButter.hot{transform:scale(.92)}body.air #bButter,body.air #bPush,body.air #bBrake,body.air #mini{display:none}body.air #bSpin,body.air #bGrab,body.air #bFlip{display:block}#bPush.hot{transform:scale(.92)}
 body:not(.touch) #mSteer{display:none}
 #stick{position:fixed;left:-64px;top:-64px;width:128px;height:128px;z-index:14;border-radius:50%;pointer-events:none;box-sizing:border-box;border:2px solid rgba(255,255,255,.75);background:rgba(20,40,90,.12);opacity:0;transition:opacity .15s;will-change:transform}#stick.on{opacity:.8}#stick i{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 1px 6px rgba(20,40,90,.35)}
 /* pause + cocoa */
@@ -195,6 +195,8 @@ body.mapbig #viewBtn,body.mapbig #liftBtn,body.mapbig #season{visibility:hidden}
 body.touch #mini:not(.big){width:var(--pad);height:var(--pad);bottom:max(12px,env(safe-area-inset-bottom));right:10px}
 body.touch{--pad:88px}
 body.touch #season{bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--pad) + 8px);width:auto;max-width:60vw}
+/* upright phone: four buttons fill the bottom row, so the little map stands above them */
+@media (max-width:560px) and (orientation:portrait){body.touch #mini:not(.big){bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--pad) + 28px)}body.touch.air #mini{display:block}}
 body.touch #liftBtn{bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--pad) + 34px)}
 /* look-around sits right on top of BRAKE: brake to a stop, slide the thumb up, tap */
 body.touch #viewBtn{left:10px;transform:none;width:calc(var(--pad) * 2 + 10px);bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--pad) + 10px);padding:10px 8px;font-size:16px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.22)}
@@ -294,7 +296,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
   <canvas id="mini"></canvas>
   <div id="season" title="Kilometres everyone has ridden in Bluebird Day this season">❄ <b id="seasonKm">–</b> km ridden by everyone this season</div>
 </div>
-<div id="pads" style="display:none"><button class="pad" id="bBrake">BRAKE</button><button class="pad" id="bJump">JUMP</button><button class="pad" id="bPush">PUSH</button><button class="pad" id="bSpin">SPIN ↻</button><button class="pad" id="bGrab">GRAB</button><button class="pad" id="bFlip">FLIP<small>back</small></button></div>
+<div id="pads" style="display:none"><button class="pad" id="bBrake">BRAKE</button><button class="pad" id="bJump">JUMP</button><button class="pad" id="bPush">PUSH</button><button class="pad" id="bButter">BUTTER<small>nose</small></button><button class="pad" id="bSpin">SPIN ↻</button><button class="pad" id="bGrab">GRAB</button><button class="pad" id="bFlip">FLIP<small>back</small></button></div>
 <div id="toast"></div>
 <button id="taleBtn">🦌 Hear the story<small id="taleSub">tap or press E</small></button>
 <div id="tale" role="dialog" aria-label="The reindeer's story"><div class="top"><span id="taY"></span><div id="taL"><button type="button" data-l="en">EN</button><button type="button" data-l="bg">БГ</button></div><button type="button" id="taX" aria-label="Close">×</button></div>
@@ -377,6 +379,13 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
    <h3>Spins</h3><table>
    <tr><td><b>180 / 360 / 540 / 720 …</b></td><td>${touch ? 'hold SPIN, or slide your finger (left or right picks the way)' : 'hold A or D'} in the air; land with the board in line with your direction</td><td>120 per 180°</td></tr>
    <tr><td><b>Frontside / Backside</b></td><td>which way you spin</td><td></td></tr></table>
+   <h3>Butters</h3><p style="margin:0 0 4px">On the snow, no jump needed. ${touch ? 'Hold BUTTER: each new press switches nose ↔ tail (the button shows which). Slide a finger to turn on it' : 'Hold <b>B</b> and a direction'}. Let go and the board swings back into line by itself.</p><table>
+   <tr><td><b>Nose press</b></td><td>lean on the nose, the tail comes up · ${touch ? 'BUTTER nose' : 'B + ↑'}</td><td>50 + 70/s</td></tr>
+   <tr><td><b>Tail press</b></td><td>lean on the tail, the nose comes up · ${touch ? 'BUTTER tail' : 'B + ↓'}</td><td>50 + 70/s</td></tr>
+   <tr><td><b>Nose butter 180 / 360 …</b></td><td>turn round on the nose · ${touch ? 'BUTTER nose + finger left or right' : 'B + ↑ + ← or →'}</td><td>+80 per 180°</td></tr>
+   <tr><td><b>Tail butter 180 / 360 …</b></td><td>turn round on the tail · ${touch ? 'BUTTER tail + finger left or right' : 'B + ↓ + ← or →'}</td><td>+80 per 180°</td></tr>
+   ${touch ? '' : '<tr><td><b>Flat spin</b></td><td>turn round flat on the snow · B + ← or →</td><td>80 per 180°</td></tr>'}
+   <tr><td><b>Pop out</b></td><td>${touch ? 'tap JUMP' : 'press Space'} during a butter and go straight into a jump: it counts as a combo</td><td></td></tr></table>
    <h3>Slides</h3><table>
    <tr><td><b>Half pipe</b></td><td>hidden beside Haramiya: ride in under the blue DROP IN gate. Steer up a wall, hold JUMP and let go right at the lip for the most height (PUSH pumps too). Keep turning and you ride back up the pipe. In the air left / right spins: land in line with the wall, forwards or switch, or you crash</td><td>45 per metre above the lip</td></tr>
    <tr><td><b>50-50</b></td><td>ride up the snow ramp onto the container or the pipe with the board along it</td><td>120 + 320/s</td></tr>
@@ -395,7 +404,7 @@ body.touch #toast{top:calc(max(10px,env(safe-area-inset-top)) + 128px);white-spa
    <li><b>Tricks</b>: in the air ${touch ? 'hold SPIN' : 'hold A or D'} to spin and ${touch ? 'hold GRAB' : 'hold Space'} to grab – full list under <b>Tricks</b> in this menu.</li>
    <li><b>Push along</b>: on the flats and uphill ${touch ? 'hold PUSH' : 'hold W / ↑'}: she unstraps the back foot and kicks along like on a skateboard (up to about 18 km/h). Let go and she straps back in. Yellow flake trails show you the flat bits: each yellow flake is +10 km/h.</li><li><b>Take in the view</b>: slow down anywhere and ${touch ? 'tap the green “Look around” button (it shows when you stop, and at the viewpoints)' : 'press V'} – Maya steps off the board and you can look around. ${touch ? 'Tap it again' : 'V or Space'} to strap back in.</li>
    <li><b>Bluebird Park</b>: blue flakes are +20 km/h each. Hit the kickers in front of the lift stations with that speed and you land on the roof. Link air, roof and grab without stopping for a <b>COMBO</b> multiplier. Ride into a wall and you crash. The park itself is on the last stretch of Yastrebets 1 above the gondola base.</li>
-   <li><b>Map</b>: ${touch ? 'tap 📍 MAP' : 'press T'} and pick any spot on the mountain to ride from there${touch ? '' : '; B takes you back to the last spot'}. Points count for the top 10 too.</li>
+   <li><b>Map</b>: ${touch ? 'tap 📍 MAP' : 'press T'} and pick any spot on the mountain to ride from there${touch ? '' : '; R takes you back to the last spot'}. Points count for the top 10 too.</li>
    <li><b>Musala</b>: ride the Markudjik 3 J-bar to the top and ${touch ? 'tap ⛰ Hike to Musala' : 'press M'}. Maya hikes the ridge to the summit (2,925 m) – look around, then strap in and drop into the unmarked powder past the frozen lakes and Musala Hut, back down to the bottom of Markudjik.</li>
    <li><b>Lifts</b>: ride up to the bottom of a chairlift or drag lift (Yastrebets Express, Markudjik 0 to 3, Sitnyakovo and Martinovi Baraki) and ${touch ? 'tap the yellow button' : 'press E'} to get on.</li>
    <li><b>Camera</b>: ${touch ? 'tap 👀' : 'press C or tap 👀'} to swap between behind Maya and in front of her.</li>

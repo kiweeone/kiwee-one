@@ -31,6 +31,7 @@ import { makePark } from './park.js';
 import { addSolids } from './solids.js';
 import { makeCrowd, makeDiners } from './npc.js';
 import { makeNPCs } from './npcai.js';
+import { score as butterScore } from './butter.js';
 
 const BASE = document.querySelector('meta[name="game-base"]')?.content || './';
 const $ = id => document.getElementById(id);
@@ -209,9 +210,12 @@ const grabLabel = () => { $('bGrab').innerHTML = `GRAB<small>${label(rider.who, 
 let bFlip = false, flipBack = true, touchFlip = 1; const flipLabel = () => { $('bFlip').innerHTML = `FLIP<small>${flipBack ? 'back' : 'front'}</small>`; };
 hold($('bFlip'), v => { if (v && !bFlip) { touchFlip = flipBack ? 1 : -1; flipBack = !flipBack; } else if (!v && bFlip) flipLabel(); bFlip = v; });
 let keyFlip = 0;   // ↓/↑ pressed while airborne (held from before take-off does not count: that is braking / tucking)
-addEventListener('keydown', e => { if (e.repeat || !rider.S.air || keys.Space) return; if (e.code === 'ArrowDown' || e.code === 'KeyS') keyFlip = 1; else if (e.code === 'ArrowUp' || e.code === 'KeyW') keyFlip = -1; });
+addEventListener('keydown', e => { if (e.repeat || !rider.S.air || keys.Space || keys.KeyB) return; if (e.code === 'ArrowDown' || e.code === 'KeyS') keyFlip = 1; else if (e.code === 'ArrowUp' || e.code === 'KeyW') keyFlip = -1; });
 addEventListener('keyup', e => { if ((keyFlip === 1 && (e.code === 'ArrowDown' || e.code === 'KeyS')) || (keyFlip === -1 && (e.code === 'ArrowUp' || e.code === 'KeyW'))) keyFlip = 0; });
 hold($('bGrab'), v => { if (v && !bGrab) { touchGrab = GRABS[grabIdx][0]; grabIdx = (grabIdx + 1) % GRABS.length; } else if (!v && bGrab) grabLabel(); bGrab = v; });
+// BUTTER pad: the first press leans on the nose, the next one on the tail; the button shows which one is coming. A finger on the snow turns
+let bButter = false, butterNose = true, touchPress = 1; const butterLabel = () => { $('bButter').innerHTML = `BUTTER<small>${butterNose ? 'nose' : 'tail'}</small>`; };
+hold($('bButter'), v => { if (v && !bButter) { touchPress = butterNose ? 1 : -1; butterNose = !butterNose; } else if (!v && bButter) butterLabel(); bButter = v; $('bButter').classList.toggle('hot', v); });
 // push along: hold W / ↑ or the PUSH pad. She takes the back foot out, kicks like on a skateboard, and straps in again when you let go
 let bPush = false, pushTap = 0; hold($('bPush'), v => { bPush = v; if (v) pushTap = performance.now(); $('bPush').classList.toggle('hot', v); });
 addEventListener('keydown', e => { if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat) pushTap = performance.now(); });
@@ -225,6 +229,9 @@ function readInput(dt) {
   input.brake = !!(keys.ArrowDown || keys.KeyS || bBrake);
   input.tuck = !!(keys.ArrowUp || keys.KeyW);
   input.push = !!(keys.ArrowUp || keys.KeyW || bPush) || performance.now() - pushTap < 260; if (rider.S.pm) input.tuck = false;
+  // butters: B with ↑ (nose), ↓ (tail), ← → (turn on it, or flat on the snow without ↑ ↓)
+  input.butter = !!(keys.KeyB || bButter); input.press = bButter ? touchPress : (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0);
+  if (input.butter) { if (!rider.S.air) input.brake = false; input.tuck = input.push = false; }
   const charging = !!(keys.Space || bJump);
   input.grab = (charging || bGrab) && rider.S.air;
   const dy = drag && drag.y != null ? drag.y - drag.y0 : 0;
@@ -577,6 +584,7 @@ function updateLift(dt) {
     l.hideD = null; l.lock = null; myBar.visible = myChair.visible = false; S.barP = null; S.mode = 'ride';
     const e = l.U.c[l.U.c.length - 1].clone().addScaledVector(F, 10); let best = null, bd = 1e9;
     for (const r of runs) if (!r.minor) for (let i = 0; i < r.pts.length - 6; i++) { const p = r.pts[i], dd = (p[0] - e.x) ** 2 + (p[2] - e.z) ** 2; if (dd < bd) { bd = dd; best = [r, i]; } }
+    if (l.key === 'martinovi_express') best = [byId.martinovi_1, 0];   // off the chair and onto the meadow in front of the station
     const [r, i] = best, a = r.pts[i], b = r.pts[i + 3]; rider.setStart(T, new THREE.Vector3(a[0], 0, a[2]), Math.atan2(b[0] - a[0], b[2] - a[2])); camSnap = true; lastRun = -1;
     setMode('ride'); if (l.key === 'markudjik_3' && world.musala) toast(`Top of Markudjik 3 · ${MOBILE ? 'tap ⛰' : 'press M'} to ${me().up.toLowerCase()}${me().skis ? ' to' : ' up'} Musala`, 3200); else toast(`Top of ${l.name} → ${r.name || 'piste'}`, 1700);
   }
@@ -806,6 +814,8 @@ function frame() {
       const e = S.events.shift();
       if (e === 'pop') { thump(.25); }
       else if (e === 'pump') { thump(.14); blip(330 + 60 * Math.min(8, S.vel.length() / 2), .08, 'sine', .07); }
+      else if (e === 'press') { thump(.1); blip(294, .09, 'sine', .06); }
+      else if (e.butter) { const b = butterScore(e); if (b) { trickPts += b.pts; comboAdd(b.pts); if (b.n > (bestTrick.n || 0) || !bestTrick) bestTrick = { n: b.n, s: b.name }; showTrick(b.name, `${e.t.toFixed(1)} s on the snow · +${b.pts}${e.pop ? ' · popped out' : ''}`); blip(659, .14, 'triangle', .12); if (e.spin >= 360) setTimeout(() => blip(988, .2, 'triangle', .1), 90); } }
       else if (e === 'popup') blip(440, .06, 'sine', .06);
       else if (e === 'popPerfect') { toast('💥 Perfect pop!', 900); blip(880, .12, 'triangle', .12); setTimeout(() => blip(1320, .16, 'triangle', .1), 70); trickPts += 60; }
       else if (e === 'popLip') blip(720, .1, 'triangle', .09);
@@ -842,7 +852,7 @@ function frame() {
     wasAir = S.air;
     if (S.onRoof && !S.air && S.wipe <= 0) roofT += dt;
     else if (roofT > 0) { if (roofT > .1) { secrets.find('roof'); const p = Math.round(100 + roofT * 250); trickPts += p; showTrick(roofT < .6 ? '🏠 Roof bonk' : '🏠 Roof ride', `${roofT.toFixed(1)} s on the roof · +${p}`); blip(990, .15, 'triangle', .12); comboAdd(p); } roofT = 0; }
-    if (combo.n) { if (!S.air && !S.onRoof && !S.rail) combo.gT += dt; if (combo.gT > 2.2) comboEnd(); }
+    if (combo.n) { if (!S.air && !S.onRoof && !S.rail && !S.bu) combo.gT += dt; if (combo.gT > 2.2) comboEnd(); }
     for (const b of park.boosts) if (!b.got) { const dx = b.x - S.pos.x, dz = b.z - S.pos.z; if (dx * dx + dz * dz < 6.5 && Math.abs(b.s.position.y - S.pos.y - 1) < 2.6) {
       b.got = true; b.s.visible = false; b.back = 5; const vh = Math.hypot(S.vel.x, S.vel.z), dir = vh > .7 ? new THREE.Vector3(S.vel.x / vh, 0, S.vel.z / vh) : new THREE.Vector3(Math.sin(S.h), 0, Math.cos(S.h)), ns = Math.min(Math.max(vh + 20 / 3.6, 9), 32);   /* blue: +20 km/h */
       S.vel.x = dir.x * ns; S.vel.z = dir.z * ns; S.boost = Math.max(S.boost || 0, 1.6); showTrick('+20 km/h', 'blue flake'); blip(1175, .1, 'triangle', .12); setTimeout(() => blip(1568, .1, 'triangle', .1), 60); } }

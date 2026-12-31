@@ -75,7 +75,7 @@ progress(.35, 'Growing the forest…');
 await new Promise(r => setTimeout(r, 0));
 T.pipe.mesh(T, scene); const gorge = gorgeWarnings(T, scene);
 const furniture = makePisteStuff(T, world, scene);
-const trees = makeTrees(T, scene, MOBILE, world);
+const trees = makeTrees(T, scene, MOBILE, world, R);
 const lifts = makeLifts(T, world, scene);
 const huts = makeBuildings(T, world, scene); let waveCache = null;
 if (world.roads) world.roads.push(lanes()); const roads = makeRoads(T, world, scene);   // with the side roads of the ski bus
@@ -167,7 +167,8 @@ function startAudio() {
   A = { master, wind, wg, carve, cg };
 }
 function blip(f, t = .15, type = 'sine', g = .2, slide = 1) { if (!AC) return; const o = AC.createOscillator(), gg = AC.createGain(); o.type = type; o.frequency.value = f; o.frequency.exponentialRampToValueAtTime(f * slide, AC.currentTime + t); gg.gain.value = g; gg.gain.exponentialRampToValueAtTime(.001, AC.currentTime + t); o.connect(gg).connect(A.master); o.start(); o.stop(AC.currentTime + t); }
-function thump(g = .4) { if (!AC) return; const s = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * .25, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; s.buffer = b; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; const gg = AC.createGain(); gg.gain.value = g; s.connect(f).connect(gg).connect(A.master); s.start(); }
+let shake = 0; const smack = g => { thump(.75 * g, 340, .34); thump(.3 * g, 2600, .2); };   // a body dropped into snow: a dull blow and a crunch on top
+function thump(g = .4, fq = 500, len = .25) { if (!AC) return; const s = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * len, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; s.buffer = b; const f = AC.createBiquadFilter(); f.type = fq > 1000 ? 'bandpass' : 'lowpass'; f.frequency.value = fq; const gg = AC.createGain(); gg.gain.value = g; s.connect(f).connect(gg).connect(A.master); s.start(); }
 const chime = () => { blip(1318, .25, 'sine', .12); setTimeout(() => blip(1760, .35, 'sine', .1), 70); };
 
 // ---------- input ----------
@@ -365,7 +366,8 @@ function updateCam(dt) {
     if (steepK > .01) { const wx = S.pos.x - dir.x * 1.5, wz = S.pos.z - dir.z * 1.5, a = steepK; want.lerp(pcD.set(wx, Math.max(S.pos.y + 5.6, T.heightAt(wx, wz) + 1.8), wz), a); look.lerp(pcD.set(S.pos.x + dir.x * 2.4, S.pos.y - 2.6, S.pos.z + dir.z * 2.4), a); } }
   if (pw > 0 && !camFront) { want.lerp(pcW, pw); look.lerp(pcL, pw); }
   camPos.lerp(want, Math.min(1, k * (1 + steepK * 1.4))); camLook.lerp(look, Math.min(1, kl * (1 + steepK * .8))); if (camSnap) cam.fov = 62; camSnap = false;
-  cam.position.copy(camPos); if (sp > 12 && !S.air) { const j = (sp - 12) * .0021; cam.position.x += Math.sin(T0 * 61) * j; cam.position.y += Math.sin(T0 * 83 + 1) * j; }
+  if (S.down && sp > 2.5) puff(S.pos, new THREE.Vector3(S.vel.x * .35, .9, S.vel.z * .35), MOBILE ? 2 : 4, 2, .9);   // ploughing through the snow
+  cam.position.copy(camPos); if (shake > .01) { shake *= Math.max(0, 1 - dt * 5.5); cam.position.x += Math.sin(T0 * 71) * .11 * shake; cam.position.y += Math.sin(T0 * 97 + 1) * .15 * shake; } if (sp > 12 && !S.air) { const j = (sp - 12) * .0021; cam.position.x += Math.sin(T0 * 61) * j; cam.position.y += Math.sin(T0 * 83 + 1) * j; }
   cam.up.set(0, 1, 0); if (!camFront) { camRoll += (clamp(S.edge * (S.switch ? -1 : 1) * .1 * q, -.09, .09) - camRoll) * Math.min(1, dt * 4); } else camRoll = 0;
   cam.lookAt(camLook); if (camRoll) cam.rotateZ(-camRoll);
   cam.fov += ((62 + (30 - 22 * pcK) * Math.min(1, Math.max(0, sp - 4) / 28) ** .8) - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix();
@@ -817,7 +819,12 @@ function frame() {
       else if (e.rail !== undefined) {   // slid a box, the container or the pipe
         const nm = (e.spin >= 180 ? e.spin + ' ' : '') + (e.side ? me().slide : me().fifty) + ' · ' + e.name, pts = Math.round((120 + e.rail * 320 + (e.side ? 120 : 0) + (e.spin / 180) * 120) * (e.clean ? 1 : .6));
         secrets.find('slide'); trickPts += pts; comboAdd(pts); if (!bestTrick) bestTrick = { n: 0, s: nm }; showTrick(nm, `${e.rail.toFixed(1)} s slide · +${pts}${e.clean ? '' : ' · stalled'}`); blip(e.clean ? 784 : 440, .16, 'triangle', .13); }
-      else if (e === 'wipe') { wipes++; npcs.react('wipe', S.pos); loot.drop(rider.who, S); shroomN = 0; thump(.6); comboEnd(true); roofT = 0; toast(wallHit ? 'Ouch! Straight into the wall…' : 'Wipeout! Shake it off…', 1400); wallHit = false; setTimeout(() => respawnNear(), 1500); }
+      else if (e === 'wipe') { wipes++; comboEnd(true); roofT = 0; thump(.25); toast(wallHit ? 'Ouch! Straight into the wall…' : 'Wipeout! Shake it off…', 1600); wallHit = false; }
+      else if (e.smack) {   // the body meets the snow
+        smack(e.smack); shake = Math.max(shake, e.smack); if (navigator.vibrate && MOBILE) try { navigator.vibrate(e.first ? 45 : 25); } catch (_) {}
+        const v = S.vel, sp = Math.hypot(v.x, v.z) || 1; puff(S.pos, new THREE.Vector3(v.x * .55, 2.2 * e.smack, v.z * .55), Math.round(90 * e.smack), 4.2, 1.5, 1.15); emit(S.pos, new THREE.Vector3(v.x / sp * 2, 2.6, v.z / sp * 2), 50, 4);
+        if (e.first) { npcs.react('wipe', S.pos); loot.drop(rider.who, S); shroomN = 0; } }
+      else if (e === 'up') respawnNear();
       else if (e.land) {
         thump(Math.min(.6, .2 + e.hard * .05)); if (e.land > bigAir) bigAir = e.land; emit(S.pos, new THREE.Vector3(0, 1.5, 0), 40, 3); if (S.pow > .5) puff(S.pos, new THREE.Vector3(S.vel.x * .2, 1.6, S.vel.z * .2), 60, 3.2, 1.6);
         const GN = me().grabs, GP = { indy: 150, nose: 180, tail: 180, method: 250 };
@@ -878,13 +885,13 @@ function frame() {
     if (pr) {
       if (pr.fresh) toast('🚨 Ski patrol racing up the piste – keep right!', 2200);
       if (AC && pr.phase !== 'help' && pr.dist < 260) { patrol.sT = (patrol.sT || 0) - dt; if (patrol.sT < 0) { patrol.sT = .42; patrol.hi = !patrol.hi; blip(patrol.hi ? 960 : 720, .38, 'square', .05 * (1 - pr.dist / 260)); } }
-      if (pr.dist < 2.2 && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
+      if (pr.dist < 2.2 && S.wipe <= 0 && !S.air) rider.crash();
     }
     // the bear on the Musala pathway, the hidden birthday heart on Yastrebets 1
     squirrels.update(dt, T0, S, rid >= 0 ? runs[rid].key : null);
     const br = bear.update(dt, T0, S, rid >= 0 && runs[rid]?.id === 'musala_pathway');
     if (br === 'spawn') { toast('🐻 A big brown bear is crossing the path ahead – give it room!', 2800); blip(110, .5, 'sawtooth', .08); }
-    else if (br === 'bump' && S.wipe <= 0 && !S.air) { S.wipe = 1.4; S.events.push('wipe'); }
+    else if (br === 'bump' && S.wipe <= 0 && !S.air) rider.crash();
     else if (br === 'honey') giveHoney();
     if (heart.update(dt, T0, S)) { showTrick('❤️ Love you!', 'Happy Birthday, Maya!'); chime(); setTimeout(chime, 220); setTimeout(chime, 440); if (!heartFound) trickPts += 1000; setTimeout(showPhoto, 900); heartFound = true; secrets.find('heart'); $('hint').classList.remove('on'); }
     updViewBtn();

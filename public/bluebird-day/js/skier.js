@@ -1,6 +1,7 @@
 // Viktor: the second rider, on skis. Same physics as the snowboard, his own body, skis, poles and way of moving.
 import * as THREE from 'three';
 import { steps } from './dance.js';
+import { fall } from './crash.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V3, Q, clamp, ss, wpos, ik2, rotW, setW, makeHands } from './rig.js';
 
@@ -65,7 +66,7 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     bag.visible = K === 'walk'; V.rotation.y = side; m.position.set(0, 0, 0); if (S.mode === 'walk') ctx.root.updateMatrixWorld(true);
     S.waveT = (S.waveT || 0) + dt; if (ride) dynamics(dt, input);
     const wph = S.walkPh || 0, pf = ride ? D.foot : 0, P0 = stride(S.pu || 0), g = ride ? S.grab : 0, gt = S.grabType, ft = S.ftuck || 0, tk = ride ? S.tuck : 0, onSki = K !== 'walk' && !(K === 'stand') && K !== 'cocoa';
-    const e = ride ? D.hp : 0, et = ride ? D.to : 0, br = ride ? S.brake : 0, f = ride ? D.f : 0, fl = ride ? D.fl : 0, wipe = ride && S.wipe > 0;
+    const e = ride ? D.hp : 0, et = ride ? D.to : 0, br = ride ? S.brake : 0, f = ride ? D.f : 0, fl = ride ? D.fl : 0, wipe = ride && S.wipe > 0, F = wipe ? fall(S) : null, tuckA = ride ? D.sp || 0 : 0;
     // where he is going, seen from the skis: the chest keeps facing down the hill while the skis turn under it
     const sp = Math.hypot(S.vel.x, S.vel.z); let rel = ride && !S.air && sp > 1.5 && !S.rail ? wrap(Math.atan2(S.vel.x, S.vel.z) - S.h) : S.rail && S.rail.side && ride ? wrap(Math.atan2(S.vel.x, S.vel.z) - S.h) : 0; if (Math.abs(rel) > Math.PI * .6) rel = wrap(rel + Math.PI);
     tw.v = ride ? spr('skitw', clamp(rel, -1.25, 1.25) - (S.air ? 0 : D.st * .16), 10, .8, Math.min(.05, dt)) : 0; const T = tw.v;
@@ -75,7 +76,7 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     // hips
     let cr = K === 'walk' ? .07 + .02 * Math.abs(Math.cos(wph)) : K === 'sit' ? .45 : K === 'wave' || K === 'stand' || K === 'cocoa' ? .02 : K === 'drag' ? .07 : K === 'belt' ? .05
       : D.c * 1.05 + S.charge * .15 + (S.inPipe && !S.air ? (S.pl || 0) * .16 : 0) + tk * .17 + ft * .1 + br * .05 + g * .04 + pf * (P0.on ? Math.sin(P0.k * Math.PI) * .09 : .02);
-    if (wipe) cr = .12; if (dn) cr = .05 + (1 - dn.up) * .035 + dn.squat * (.36 + dn.up * -.05);
+    if (wipe) cr = F.curl; if (dn) cr = .05 + (1 - dn.up) * .035 + dn.squat * (.36 + dn.up * -.05);
     B.Hips.position.y = hipY - cr / ws;
     B.Hips.position.z += (ride ? -.05 - D.c * .28 - tk * .14 - br * .06 - pf * (P0.on ? P0.k * .1 : 0) + D.la * -.04 : K === 'drag' ? -.03 : K === 'sit' ? 0 : 0) / ws;
     B.Hips.position.x += (e * .13 + (br > .05 ? S.edge * .16 * br : 0)) / ws; if (ride) B.Hips.position.y += D.ch / ws;
@@ -90,14 +91,15 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
       let y = -xx * Math.tan(-lean) * (S.air ? 0 : 1) + lf, z = (inside ? 1 : -1) * Math.min(.09, Math.abs(lean) * .12) - ft * .05; k.rotation.set(-fl * .1 * (1 - ft), 0, 0);   // both edges on the snow, the inside ski a little ahead
       if (S.air && ride) { k.rotation.y = sx * -.02; if (S.airT > .25) z += sx * .03 * Math.sin(S.airT * 3); }
       if (g > .05) { if (gt === 'nose') { k.rotation.x = -g * .5; y += g * .06; z += g * .12; } else if (gt === 'tail') { k.rotation.x = g * .42; y += g * .04; z -= g * .14; } else if (gt === 'method') { k.rotation.y = -sx * g * .3; k.rotation.x = -g * .1; y += sx > 0 ? g * .05 : 0; z += g * .05; } else { k.rotation.y = g * .22; k.rotation.z = g * .2; y += g * .02; } }
-      if (wipe) { const w = Math.min(1, S.wipe * 1.5); k.rotation.set(Math.sin(S.spin * 1.3 + sx) * .5 * w, sx * .35 * w, sx * .3 * w); y += .1 * w; }
+      if (wipe) { const w = 1 - Math.max(F.up, 0); k.rotation.set((sx > 0 ? .16 : -.12) * w * F.lie + Math.sin(F.t * 9 + sx) * .12 * F.roll, sx * .22 * w * (F.lie + F.roll * .6), 0); }
       k.position.set(xx, y, z); if (!wipe) skiTop = Math.max(skiTop, y); }
     if (ride) {   // crouch, landing, pump, grab and flip all add up: however hard they push, the hips stay a squat's height above the skis
       const low = .5 - .07 * Math.max(g, ft), h = hipY * ws - cr + D.ch - skiTop, w = .1, d = clamp((h - low) / w, -1, 1); B.Hips.position.y = (skiTop + (d >= 1 ? h : d <= -1 ? low : low + w * (d + 1) * (d + 1) / 4)) / ws; }
+    if (ride) S.hipNow = B.Hips.position.y * ws;
     ctx.root.updateMatrixWorld(true); const { q, X, Y, Z } = axes();
 
     // spine: forward over the boots, tipped out of the turn, chest down the hill
-    const bend = K === 'walk' ? (S.lean ?? .1) : K === 'sit' ? -.05 : K === 'drag' ? .1 : K === 'belt' ? .08 : !ride ? 0 : .3 + D.c * .9 + f * .06 + tk * .62 + D.la * .2 + S.charge * .22 + ft * .75 + g * (gt === 'tail' ? .15 : .55) + pf * (P0.on ? .1 + P0.k * .55 : .12) + br * .08;
+    const bend = K === 'walk' ? (S.lean ?? .1) : K === 'sit' ? -.05 : K === 'drag' ? .1 : K === 'belt' ? .08 : !ride ? 0 : .3 + D.c * .9 + f * .06 + tk * .62 + D.la * .2 + S.charge * .22 + ft * .75 + g * (gt === 'tail' ? .15 : .55) + (F ? F.roll * .9 + F.rise * .5 + F.whip * .35 - .2 * F.lie : 0) + pf * (P0.on ? .1 + P0.k * .55 : .12) + br * .08;
     const fold = bend > .9 ? .9 + .42 * (1 - Math.exp(-(bend - .9) / .42)) : bend;   // the back folds over the knees, never through them
     rotW(B.Hips, X, K === 'sit' ? -.32 : fold * .4); rotW(B.Spine02, X, K === 'sit' ? .16 : fold * .2); rotW(B.Spine01, X, K === 'sit' ? .1 : fold * .24); rotW(B.Spine, X, fold * .16);
     if (dn) { const w = dn.side * dn.up; rotW(B.Hips, Z, w * .09); rotW(B.Spine02, Z, w * -.1); rotW(B.Spine01, Z, w * -.12); rotW(B.Spine01, Y, w * .16); rotW(B.Spine01, X, dn.squat * .16); }
@@ -153,7 +155,8 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
         if (g > .05) { const sR = ski.Right, L = ski.Left;
           if (s === 'Right') { const to = gt === 'nose' ? sR.localToWorld(new V3(-.05, .07, .52)) : gt === 'tail' ? sR.localToWorld(new V3(-.05, .07, -.5)) : gt === 'method' ? L.localToWorld(new V3(.04, .07, .3)) : sR.localToWorld(new V3(-.1, .06, -.02)); t.lerp(to, g); el.lerp(off(sh[s], sx * .7, -.2, gt === 'tail' ? -.4 : .2), g); d.lerp(off(new V3(), gt === 'method' ? .7 : -.75, .1, -.6), g); }
           else { t.lerp(off(sh[s], .5, .22, gt === 'tail' ? .3 : -.1), g); d.lerp(off(new V3(), .6, -.25, -.75), g); } }
-        if (wipe) { t = off(sh[s], sx * .45, .1 + .25 * Math.sin(S.spin * 1.7 + sx), .2 * Math.cos(S.spin * 1.4 + sx)); d = off(new V3(), sx, -.3, Math.sin(S.spin + sx)); }
+        if (tuckA > .01) { t.lerp(off(sh[s], sx * -.03, -.3, .24), tuckA * (1 - g * (s === 'Right' ? 1 : .4))); el.lerp(off(sh[s], sx * .22, -.6, -.1), tuckA); d.lerp(off(new V3(), sx * .1, -.12, -1), tuckA); }   // spinning: poles under the arms, hands in
+        if (wipe) { const w = [F.tip, F.roll, F.lie, Math.max(F.up, F.rise)], W = w[0] + w[1] + w[2] + w[3] || 1, q = [0, 0, 0]; [[.34, .02, .3], [-.02, -.12, .24], [.42, .2, .14], [.16, -.4, .26]].forEach((p, i) => p.forEach((v, j) => q[j] += v * w[i] / W)); t = off(sh[s], sx * q[0] + F.side * .06, q[1] + Math.sin(F.t * 11 + sx) * .05 * (F.tip + F.roll), q[2]); el = off(sh[s], sx * .55, -.35, -.3); d = off(new V3(), sx * .7, -.15, -.6 + F.up * .2); }
         arm(s, t, el); hold(s, d, off(new V3(), sx * -.12, -.12, 1)); }
     }
     pole.Left.visible = show.Left; pole.Right.visible = show.Right;

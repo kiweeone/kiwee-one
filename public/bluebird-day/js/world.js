@@ -1,4 +1,5 @@
 import { makeVillage } from './village.js';
+import { makeSpruces } from './spruce.js';
 import { makeSitnyakovo } from './sitnyakovo.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -43,29 +44,8 @@ function facadeGlow(key, floors, cols) { return ctex(key, 256, 256, (g, W, H) =>
 const MT = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: .85 }, o));
 
 // ---------- trees ----------
-function spruceGeo(detail, seed = 1) {   // whorls of drooping boughs, each carrying its own load of snow; seed changes the build
-  const R = rnd(seed * 97 + 11), parts = [], slim = [1, .78, 1.12][seed % 3], trunk = new THREE.CylinderGeometry(.05, .3, 11, 5); trunk.translate(0, 5.5, 0); parts.push(colorGeo(trunk, '#4a3426').toNonIndexed());
-  const H = 12.6, W = new THREE.Color('#f2f6fc'), G1 = new THREE.Color('#24503a'), G2 = new THREE.Color('#3a6a4c'), D = new THREE.Color('#12291f');
-  if (detail === 'tiny') { const o = []; for (const [r, h, y, c] of [[1.95, 6.2, 1.2, '#4d7462'], [1.25, 6.4, 6, '#6d9080']]) { const g = new THREE.ConeGeometry(r, h, 5, 1, true); g.translate(0, y + h / 2, 0); o.push(tint(colorGeo(g, c), .3).toNonIndexed()); } return mergeGeometries(o); }
-  if (!detail) { for (let i = 0; i < 4; i++) { const t = i / 3, r = 2.5 * slim * (1 - t * .8), h = 4.6 * (1 - t * .3), y = 1.2 + t * 8.2, c = new THREE.ConeGeometry(r, h, 6, 1, true); c.rotateY(i * .7); c.translate(0, y + h / 2, 0); parts.push(tint(colorGeo(c, i % 2 ? '#2a5640' : '#234a37'), .22).toNonIndexed()); } return mergeGeometries(parts); }
-  const core = new THREE.ConeGeometry(1.15 * slim, H - 1.6, 7, 1, true); core.translate(0, 1.5 + (H - 1.6) / 2, 0); parts.push(colorGeo(core, detail === 'mid' ? '#2c4a3b' : D).toNonIndexed());
-  const pos = [], col = [], tri = (...v) => { for (const [p, c] of v) { pos.push(...p); col.push(c.r, c.g, c.b); } }, lt = detail === 'mid', N = lt ? 6 : 10;
-  for (let l = 0; l < N; l++) { const t = l / (N - 1), y = 1.7 + t * (H - 2.6), r0 = 2.75 * slim * (1 - t) ** .82 + .22, B = lt ? (l > 3 ? 4 : 5) : l > 7 ? 5 : 7, a0 = R() * 6.28;
-    for (let b = 0; b < B; b++) { const a = a0 + (b + (R() - .5) * .5) / B * 6.283, r = r0 * (.8 + R() * .38), dr = r * (.34 + R() * .16), w = r * (lt ? .72 : .46) + .12, ca = Math.cos(a), sa = Math.sin(a), P = (d, o, h) => [ca * d - sa * o, y + h, sa * d + ca * o];
-      const load = R() < .82 ? .72 + R() * .28 : .2, top = G1.clone().lerp(W, load), edge = G2.clone().lerp(W, load * .35 * R()), tip = G2.clone().lerp(W, load * .6), root = P(.1, 0, .42), m = P(r * .56, 0, .34 - dr * .42), L = P(r * .6, -w, -dr * .75 - .1), Q = P(r * .6, w, -dr * .75 - .1), T = P(r, 0, -dr);
-      if (lt) { const e = edge.clone().lerp(top, .62), f = G1.clone().lerp(top, .5); tri([root, f], [L, e], [T, e]); tri([T, e], [Q, e], [root, f]); continue; }
-      tri([root, G1], [L, edge], [m, top]); tri([L, edge], [T, tip], [m, top]); tri([T, tip], [Q, edge], [m, top]); tri([Q, edge], [root, G1], [m, top]); } }
-  const tipG = new THREE.ConeGeometry(.2, 1.3, 5); tipG.translate(0, H - .1, 0); parts.push(colorGeo(tipG, '#dfe9ee').toNonIndexed());
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); parts.push(g);
-  const out = mergeGeometries(parts), n = out.attributes.normal, p = out.attributes.position; for (let k = 0; k < n.count; k++) { const x = p.getX(k), z = p.getZ(k), l = Math.hypot(x, z) || 1, v = new THREE.Vector3(n.getX(k), Math.abs(n.getY(k)), n.getZ(k)).add(new THREE.Vector3(x / l * .8, .35, z / l * .8)).normalize(); n.setXYZ(k, v.x, v.y, v.z); }   // soft, rounded light over the whole tree
-  return out;
-}
-function pineGeo() { // dwarf pine (klek) clump
-  const parts = [];
-  for (let i = 0; i < 4; i++) { const s = new THREE.IcosahedronGeometry(1 + i * .15, 0); s.scale(1.5, .7, 1.3); s.translate(Math.cos(i * 1.7) * 1.2, .5, Math.sin(i * 1.7) * 1.1); parts.push(tint(colorGeo(s, '#3a5e44'), .3)); }
-  return mergeGeometries(parts.map(g => g.toNonIndexed()));
-}
-export function makeTrees(T, scene, mobile = false, world = { WS: 1 }) {
+export function makeTrees(T, scene, mobile = false, world = { WS: 1 }, R3) {
+  const SP = makeSpruces(R3, mobile);
   // phones/tablets: same forest near Maya, a shorter and thinner far belt (draw distance 650 instead of 950)
   const FAR = mobile ? 800 : 1300, THIN = mobile ? 380 : 700, KEEP = mobile ? 3 : 2, FARCAP = mobile ? 16000 : 42000, DWR = mobile ? 380 : 520;
   const G = T.G, R = rnd(42), list = [];
@@ -76,21 +56,21 @@ export function makeTrees(T, scene, mobile = false, world = { WS: 1 }) {
     const real = y / world.WS + 1250, dwarf = real > 1990 + R() * 90;
     list.push({ x, y, z, s: dwarf ? .7 + R() * .6 : .55 + R() * .75 + d * .25, r: R() * 6.28, dwarf });
   }
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: false }), matN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide }), NEAR = mobile ? 120 : 190;
+  const NEAR = mobile ? 120 : 190;
   const see = { me: { value: new THREE.Vector3(0, -1e4, 0) }, on: { value: 0 } };
-  matN.onBeforeCompile = sh => { sh.uniforms.uMe = see.me; sh.uniforms.uSee = see.on;
+  const matN = SP.nearMat(sh => { sh.uniforms.uMe = see.me; sh.uniforms.uSee = see.on;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTw;').replace('#include <project_vertex>', '#include <project_vertex>\nvTw = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTw; uniform vec3 uMe; uniform float uSee;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   if (uSee > .5) { vec3 a = cameraPosition, d = uMe - a; float L = length(d), t = clamp(dot(vTw - a, d) / (L * L), 0., 1. + 5. / L), r = length(vTw - a - d * t);
     float keep = smoothstep(1.1, 3.4, r), nz = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));   // a soft hole, wide enough to see her and the next trunks
-    if (vColor.r > vColor.g * 1.12) keep = max(keep, .62); else keep = max(keep, .07 * step(1.6, r)); if (keep < nz) discard; }`); };
-  // four bands: full trees around the rider, light ones behind them, plain cones, and tiny cones on the far slopes.
+    if (vColor.r > vColor.g * 1.12) keep = max(keep, .62); else keep = max(keep, .07 * step(1.6, r)); if (keep < nz) discard; }`); }), matL = SP.nearMat(null, 'klek'), matF = SP.farMat();
+  // four bands: full trees around the rider, then pictures of them on three, two and two crossed cards.
   // The outer bands are cut into slices like a cake, and only the slices in front of the camera are drawn.
-  const matM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide }), FULL = mobile ? 55 : 85, CONE = mobile ? 330 : 480, DWN = mobile ? 70 : 110, SL = 12;
-  const near = [1, 2, 3].map(k => new THREE.InstancedMesh(spruceGeo(true, k), matN, 1400)), dwn = new THREE.InstancedMesh(pineGeo(), mat, 1600);
+  const FULL = mobile ? 55 : 85, CONE = mobile ? 330 : 480, DWN = mobile ? 70 : 110, SL = 12;
+  const near = [1, 2, 3].map(k => new THREE.InstancedMesh(SP.near[k - 1], matN, 1400)), dwn = new THREE.InstancedMesh(SP.low, matL, 1600);
   for (const m of [...near, dwn]) { m.frustumCulled = false; m.count = 0; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); } for (const m of near) m.receiveShadow = true;
   const band = (geo, mt, cap) => Array.from({ length: SL }, () => { const m = new THREE.InstancedMesh(geo, mt, cap); m.frustumCulled = false; m.count = 0; scene.add(m); return m; });
-  const mid = band(spruceGeo('mid', 1), matM, 300), cone = band(spruceGeo(false), mat, 900), tiny = band(spruceGeo('tiny'), mat, 1500), dwf = band(pineGeo(), mat, 700), bands = [mid, cone, tiny, dwf];
+  const mid = band(SP.mid, matF, 300), cone = band(SP.cone, matF, 900), tiny = band(SP.tiny, matF, 1500), dwf = band(SP.lowFar, matL, 700), bands = [mid, cone, tiny, dwf];
   const room = (m, n) => { if (m.instanceMatrix.count >= n) return; const old = m.instanceMatrix.array, a = new Float32Array(Math.ceil(n * 1.5) * 16); a.set(old); m.dispose(); m.instanceMatrix = new THREE.InstancedBufferAttribute(a, 16); };
   const cell = 64, hash = new Map(), CK = (i, j) => i * 100000 + j;
   for (const t of list) { const k = CK(Math.floor(t.x / cell), Math.floor(t.z / cell)); (hash.get(k) || hash.set(k, []).get(k)).push(t); }

@@ -35,18 +35,19 @@ export function makeTracks(T, scene, world, MOBILE) {
   const aP = new THREE.BufferAttribute(pos, 3), aN = new THREE.BufferAttribute(nor, 3), aA = new THREE.BufferAttribute(at, 2); for (const a of [aP, aN, aA]) a.setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('position', aP); g.setAttribute('normal', aN); g.setAttribute('aT', aA); g.setIndex(strip(N, true));
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; scene.add(mesh);
-  let head = 0, on = false, lx = 0, lz = 0, seq = 0, W0 = .2; const mark = k => { aP.addUpdateRange(k * M * 3, M * 3); aN.addUpdateRange(k * M * 3, M * 3); aA.addUpdateRange(k * M * 2, M * 2); aP.needsUpdate = aN.needsUpdate = aA.needsUpdate = true; };
+  const young = []; let head = 0, on = false, lx = 0, lz = 0, seq = 0, W0 = .2; const mark = k => { aP.addUpdateRange(k * M * 3, M * 3); aN.addUpdateRange(k * M * 3, M * 3); aA.addUpdateRange(k * M * 2, M * 2); aP.needsUpdate = aN.needsUpdate = aA.needsUpdate = true; };
   const sink = (k, x, z) => { k = (k + N) % N; for (let q = 0; q < M; q++) { const i = (k * M + q) * 3; pos[i] = x; pos[i + 1] = -900; pos[i + 2] = z; } mark(k); };
   const push = () => { const k = head; head = (head + 1) % N; return k; };
   function update(S) {
-    const sp = Math.hypot(S.vel.x, S.vel.z), ok = !S.air && !S.rail && !S.onRoof && S.wipe <= 0 && sp > .7 && S.mode !== 'walk' && S.mode !== 'stand';
-    if (!ok) { if (on) { sink(push(), lx, lz); on = false; } return; }
+    const sp = Math.hypot(S.vel.x, S.vel.z), ok = !S.air && !S.rail && !S.onRoof && (S.wipe <= 0 || S.down) && sp > .7 && S.mode !== 'walk' && S.mode !== 'stand';
+    if (!ok) { young.length = 0; if (on) { sink(push(), lx, lz); on = false; } return; }
     const d = Math.hypot(S.pos.x - lx, S.pos.z - lz); if (on && d < .2) return; if (on && d > 6) { sink(push(), lx, lz); on = false; }
     if (!on) { sink(push(), S.pos.x, S.pos.z); on = true; }
     const dx = S.vel.x / sp, dz = S.vel.z / sp, slip = Math.abs(Math.sin(S.h - Math.atan2(dx, dz))), gr = T.sample(T.groom, S.pos.x, S.pos.z) / 255, e = Math.min(1, Math.abs(S.edge) * 1.5);
-    W0 += ((S.skis ? .19 : .13) + slip * (S.skis ? .7 : .3) + (S.brake || 0) * .25 - W0) * .3;
+    W0 += ((S.skis ? .19 : .13) + slip * (S.skis ? .7 : .3) + (S.brake || 0) * .25 + (S.down ? .3 : 0) - W0) * .3;
     const h = (gr > .25 ? .06 : .12) + e * .06 + (S.pow > .5 ? .05 : 0), out = Math.sign(S.edge || 0), b = .1 + h * .6, steps = on && d < 6 && d > .45 ? Math.min(12, Math.round(d / .3)) : 1;
-    for (let q = 1; q <= steps; q++) { const f = q / steps, x = lx + (S.pos.x - lx) * f, z = lz + (S.pos.z - lz) * f, k = push(); row(pos, nor, at, k, steps > 1 ? x : S.pos.x, steps > 1 ? z : S.pos.z, dx, dz, W0, b, h * (1 + .7 * out * e), h * (1 - .45 * out * e), seq++, S.skis ? P2 : P); mark(k); }
+    for (let q = 1; q <= steps; q++) { const f = q / steps, x = lx + (S.pos.x - lx) * f, z = lz + (S.pos.z - lz) * f, k = push(); young.push([k, steps > 1 ? x : S.pos.x, steps > 1 ? z : S.pos.z, dx, dz, W0, b, h * (1 + .7 * out * e), h * (1 - .45 * out * e), seq++, S.skis && !S.down ? P2 : P]); }
+    for (let i = young.length - 1; i >= 0; i--) { const y = young[i], a = Math.hypot(S.pos.x - y[1], S.pos.z - y[2]), f = .1 + .9 * Math.min(1, Math.max(0, (a - .5) / .9)) ** 1.5; row(pos, nor, at, y[0], y[1], y[2], y[3], y[4], y[5], y[6], y[7] * f, y[8] * f, y[9], y[10]); mark(y[0]); if (f >= 1) young.splice(i, 1); }   // the banks rise behind the board, not through the legs
     lx = S.pos.x; lz = S.pos.z; sink(head, lx, lz); sink(head + 1, pos[((head + 2) % N) * M * 3], pos[((head + 2) % N) * M * 3 + 2]);
   }
 

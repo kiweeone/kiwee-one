@@ -132,7 +132,7 @@ if (!window.HBD && rider.VK) {
   for (const n of npcs.npcs) if (n.kind !== 'kid') put(n.f, n.f.board ? 'maya' : 'viktor');
   for (const c of [crowd, moreCrowd, crowd2, topCrowd]) if (c) for (const { f } of c.people) { f.gear = null; for (const a of f.arms) a.pole = null; put(f, R() < .5 ? 'maya' : 'viktor'); }
 }
-progress(.9, 'Grooming the pistes…');
+progress(.9, 'Grooming the slopes…');
 
 // ---------- spray particles ----------
 const NP = 900, pPos = new Float32Array(NP * 3).fill(-1e4), pVel = new Float32Array(NP * 3), pLife = new Float32Array(NP);

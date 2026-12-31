@@ -48,5 +48,5 @@ export function makeLoot(T, scene, mobile) {
     sets[kind].forEach((s, i) => { s.count = cnt[i]; s.instanceMatrix.needsUpdate = true; if (s.instanceColor) s.instanceColor.needsUpdate = true; });
     return got;
   }
-  return { drop, update, clear, items, N };
+  return { drop, update, clear, items, N, get shrooms() { return sets.viktor; } };
 }

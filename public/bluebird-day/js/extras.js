@@ -152,7 +152,7 @@ function taper(r1, r2, len, mat) {
   const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), mat); m.castShadow = true; return m;
 }
 // voxel bear: every part is a cloud of little cubes sampled from simple shapes – chunky, pixel-art look
-function bearModel() {
+export function bearModel() {
   const g = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), legs = []; body.position.y = .95; g.add(body); body.add(part('bear.body', { rough: .95, fur: [.085, 62, .8] })); head.position.set(0, .14, .92); body.add(head); head.add(part('bear.head', { rough: .7, fur: [.05, 95, .5] })); for (const s of [-1, 1]) head.add(gloss(.0225, s * .08, .064, .222));
   for (const [x, z, fr] of [[-.24, .45, 1], [.24, .45, 1], [-.25, -.58, 0], [.25, -.58, 0]]) { const piv = new THREE.Group(); piv.position.set(x, .9, z); g.add(piv); piv.add(part('bear.leg', { rough: .9, fur: [.07, 66, .8] })); legs.push({ piv, fr, ph: (x < 0) === !!fr ? 0 : Math.PI }); }
   g.userData = { legs, body, head }; return g;

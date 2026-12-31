@@ -8,9 +8,9 @@ const V3 = THREE.Vector3, Q = THREE.Quaternion, AL = 'abcdefghjkmnpqrstuvwxyz234
 export const COLORS = ['#1640c8', '#0f7a6b', '#a3195b'];   // one for each friend: name tag, map, meeting point
 export const newRoom = () => [...crypto.getRandomValues(new Uint8Array(10))].map(b => AL[b % AL.length]).join('');
 export const okRoom = r => /^[a-z0-9]{8,16}$/.test(r || '');
-const WHO = ['maya', 'viktor', 'nia', 'zhelyo'], MODES = ['ride', 'walk', 'sit', 'stand', 'drag', 'lift', 'cabin', 'cocoa', 'title', 'away', 'wave'], ROUTES = ['yastrebets', 'markudjik', 'sitnyakovo', 'musala', 'park'], GRABS = ['indy', 'nose', 'tail', 'method'];
+const WHO = ['maya', 'viktor', 'nia', 'zhelyo'], MODES = ['ride', 'walk', 'sit', 'stand', 'drag', 'lift', 'cabin', 'cocoa', 'title', 'away', 'wave', 'bus', 'dance'], ROUTES = ['yastrebets', 'markudjik', 'sitnyakovo', 'musala', 'park'], GRABS = ['indy', 'nose', 'tail', 'method'];
 // numbers of the pose that change smoothly, and the yes / no ones
-const NUM = ['edge', 'airT', 'charge', 'tuck', 'ftuck', 'brake', 'grab', 'flip', 'spin', 'wipe', 'pl', 'pu', 'pt', 'lookAt', 'lean', 'crouch', 'walkPh'], BIT = ['air', 'switch', 'pk', 'onPiste', 'inPipe', 'onRoof'];
+const NUM = ['edge', 'airT', 'charge', 'tuck', 'ftuck', 'brake', 'grab', 'flip', 'spin', 'wipe', 'pl', 'pu', 'pt', 'lookAt', 'lean', 'crouch', 'walkPh', 'dnc'], BIT = ['air', 'switch', 'pk', 'onPiste', 'inPipe', 'onRoof'];
 const r2 = v => Math.round((+v || 0) * 100) / 100, r3 = v => Math.round((+v || 0) * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function makeFriends({ url, key, T, scene, cam, rider, input, where, name, load, puff, on, ws = .5, direct = true }) {
@@ -87,10 +87,10 @@ export function makeFriends({ url, key, T, scene, cam, rider, input, where, name
     vel.set(A2(a.v, b.v, k, 0), A2(a.v, b.v, k, 1), A2(a.v, b.v, k, 2)); pos.set(A2(a.p, b.p, k, 0), A2(a.p, b.p, k, 1), A2(a.p, b.p, k, 2)); if (over && b.t > a.t) { const u = over * 1000 / (b.t - a.t); pos.x += (b.p[0] - a.p[0]) * u; pos.y += (b.p[1] - a.p[1]) * u; pos.z += (b.p[2] - a.p[2]) * u; if (!(b.b & 1)) pos.y = Math.max(pos.y, T.heightAt(pos.x, pos.z)); }
     F.pos = F.pos || new V3(); F.pos.copy(pos); F.vel = (F.vel || new V3()).copy(vel); F.h = S.h; F.mode = mode; const dist = F.dist = pos.distanceTo(cam.position), me0 = rider.root.position, far = Math.hypot(pos.x - me0.x, pos.z - me0.z); F.far = far; F.live = mode !== 'title' && mode !== 'away';
     if (!F.live) return hide(F);
-    const shown = body && ['ride', 'walk', 'stand', 'drag', 'cocoa', 'wave'].includes(mode) && dist < 900; look.copy(pos).sub(cam.position); const front = look.dot(cam.getWorldDirection(to)) > -4;
+    const shown = body && ['ride', 'walk', 'stand', 'drag', 'cocoa', 'wave', 'dance'].includes(mode) && dist < 900; look.copy(pos).sub(cam.position); const front = look.dot(cam.getWorldDirection(to)) > -4;
     if (body) { body.root.visible = !!shown && front; if (!shown) leave(F, null);
       if (shown && (front || dist < 30)) { const D = body.S; const w = WHO[S.w] || 'maya'; if (body.who !== w && F.dressing !== w) { const f = F; f.dressing = w; body.dress(w).then(() => { f.gear = null; f.dressing = ''; }, () => { setTimeout(() => { f.dressing = ''; }, 4000); }); }
-        D.mode = mode === 'cocoa' ? 'stand' : mode === 'drag' ? 'ride' : mode; leave(F, S.o || null); const on = !S.o && mode !== 'cocoa'; if (F.gear !== on) { F.gear = on; body.setGear(on); } D.still = !!(S.b & 256);
+        D.mode = mode === 'cocoa' || mode === 'dance' ? 'stand' : mode === 'drag' ? 'ride' : mode; leave(F, S.o || null); const on = !S.o && mode !== 'cocoa' && mode !== 'dance'; if (F.gear !== on) { F.gear = on; body.setGear(on); } D.still = !!(S.b & 256);
         D.pos.copy(pos); D.vel.copy(vel); D.h = S.h; NUM.forEach((n, i) => { D[n] = n === 'pu' || n === 'spin' || n === 'walkPh' || n === 'pt' ? (Math.abs(b.d[i] - a.d[i]) > .5 && n === 'pu' ? S.d[i] : A2(a.d, b.d, k, i)) : A2(a.d, b.d, k, i); }); BIT.forEach((n, i) => { D[n] = !!(S.b & 1 << i); });
         D.rail = S.b & 64 ? { side: 0 } : null; D.pow = S.b & 128 ? 1 : 0; D.flipDir = S.f; D.grabType = GRABS[S.g] || 'indy'; D.pm = ['un', 'go', 'in'].includes(S.u) ? S.u : null;
         body.root.position.copy(pos); body.root.quaternion.copy(q0.fromArray(a.q)).slerp(q1.fromArray(b.q), k).normalize();
@@ -98,7 +98,7 @@ export function makeFriends({ url, key, T, scene, cam, rider, input, where, name
         steer.steer = a.e + (b.e - a.e) * k; F.dt = (F.dt || 0) + dt; if (dist < 260 && (dist < 60 || (tick + F.slot) % 3 === 0)) { body.pose(Math.max(F.dt, 1e-3), steer); F.dt = 0; }   // far away every third picture is enough
         const sp = Math.hypot(vel.x, vel.z), ed = Math.abs(D.edge); if (mode === 'ride' && !D.air && !D.rail && !D.onRoof && dist < 90 && sp > 2.5) { const n = Math.floor(Math.min(8, sp * (.04 + Math.max(0, ed - .12) * 1.5 + D.brake * 1.6) * dt * 30) + Math.random()); if (n) { const tx = vel.x / sp, tz = vel.z / sp, sg = Math.sign(D.edge || 1); puff(look.set(pos.x - tx * .45 - tz * .3 * sg, pos.y, pos.z - tz * .45 + tx * .3 * sg), to.set(tx * sp * .34 - tz * sg * (1 + ed * 5) * Math.min(1.3, sp / 9), .7 + ed * 2.6, tz * sp * .34 + tx * sg * (1 + ed * 5) * Math.min(1.3, sp / 9)), n, 1.1, .95, .5 + ed * .4); } } } }
     // the name over the head: always the same size on the screen, with the distance once they are away from you
-    F.tagT -= dt; const note = F.st.paused ? 'paused' : mode === 'lift' || mode === 'sit' || mode === 'drag' ? 'on the lift' : mode === 'cabin' ? 'in the gondola' : mode === 'cocoa' ? '☕' : far > 30 ? metres(far) : '', txt = (F.name || 'Friend') + '|' + note;
+    F.tagT -= dt; const note = F.st.paused ? 'paused' : mode === 'lift' || mode === 'sit' || mode === 'drag' ? 'on the lift' : mode === 'cabin' ? 'in the gondola' : mode === 'bus' ? 'on the ski bus' : mode === 'dance' ? 'dancing' : mode === 'cocoa' ? '☕' : far > 30 ? metres(far) : '', txt = (F.name || 'Friend') + '|' + note;
     if (txt !== F.lastTag && F.tagT <= 0 || tag.dirty) { F.lastTag = txt; F.tagT = .4; tag.dirty = false; tag.write(F.name || 'Friend', note); }
     const s = Math.max(1.1, dist * .21) * Math.tan(cam.fov * Math.PI / 360) * (innerHeight > innerWidth ? 1 : 1.15); tag.visible = front && dist > 1.5; tag.scale.set(s * 1.7, s * 1.7 / 4, 1); tag.position.copy(pos); tag.position.y += (shown ? 2 : 1.2) + dist * .004; }
 

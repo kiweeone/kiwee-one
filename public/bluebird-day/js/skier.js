@@ -1,5 +1,6 @@
 // Viktor: the second rider, on skis. Same physics as the snowboard, his own body, skis, poles and way of moving.
 import * as THREE from 'three';
+import { steps } from './dance.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V3, Q, clamp, ss, wpos, ik2, rotW, setW, makeHands } from './rig.js';
 
@@ -70,10 +71,11 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     tw.v = ride ? spr('skitw', clamp(rel, -1.25, 1.25) - (S.air ? 0 : D.st * .16), 10, .8, Math.min(.05, dt)) : 0; const T = tw.v;
     if (ride && !S.air && !pf && sp > 5) { const s1 = Math.abs(D.st) > .35 ? Math.sign(D.st) : 0; if (s1 && s1 !== st0) { st0 = s1; plant = 1; pSide = s1; } } plant = Math.max(0, plant - dt * 2.6); const pk = Math.sin(Math.PI * plant) * (1 - tk) * (S.air || g > .05 ? 0 : 1);   // a pole plant starts every turn
 
+    const dn = K === 'stand' && S.dnc > 0 ? steps(S.dnc - 1) : null;   // dancing (dance.js)
     // hips
     let cr = K === 'walk' ? .07 + .02 * Math.abs(Math.cos(wph)) : K === 'sit' ? .45 : K === 'wave' || K === 'stand' || K === 'cocoa' ? .02 : K === 'drag' ? .07 : K === 'belt' ? .05
       : D.c * 1.05 + S.charge * .15 + (S.inPipe && !S.air ? (S.pl || 0) * .16 : 0) + tk * .17 + ft * .1 + br * .05 + g * .04 + pf * (P0.on ? Math.sin(P0.k * Math.PI) * .09 : .02);
-    if (wipe) cr = .12;
+    if (wipe) cr = .12; if (dn) cr = .05 + (1 - dn.up) * .035 + dn.squat * (.36 + dn.up * -.05);
     B.Hips.position.y = hipY - cr / ws;
     B.Hips.position.z += (ride ? -.05 - D.c * .28 - tk * .14 - br * .06 - pf * (P0.on ? P0.k * .1 : 0) + D.la * -.04 : K === 'drag' ? -.03 : K === 'sit' ? 0 : 0) / ws;
     B.Hips.position.x += (e * .13 + (br > .05 ? S.edge * .16 * br : 0)) / ws; if (ride) B.Hips.position.y += D.ch / ws;
@@ -98,6 +100,7 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
     const bend = K === 'walk' ? (S.lean ?? .1) : K === 'sit' ? -.05 : K === 'drag' ? .1 : K === 'belt' ? .08 : !ride ? 0 : .3 + D.c * .9 + f * .06 + tk * .62 + D.la * .2 + S.charge * .22 + ft * .75 + g * (gt === 'tail' ? .15 : .55) + pf * (P0.on ? .1 + P0.k * .55 : .12) + br * .08;
     const fold = bend > .9 ? .9 + .42 * (1 - Math.exp(-(bend - .9) / .42)) : bend;   // the back folds over the knees, never through them
     rotW(B.Hips, X, K === 'sit' ? -.32 : fold * .4); rotW(B.Spine02, X, K === 'sit' ? .16 : fold * .2); rotW(B.Spine01, X, K === 'sit' ? .1 : fold * .24); rotW(B.Spine, X, fold * .16);
+    if (dn) { const w = dn.side * dn.up; rotW(B.Hips, Z, w * .09); rotW(B.Spine02, Z, w * -.1); rotW(B.Spine01, Z, w * -.12); rotW(B.Spine01, Y, w * .16); rotW(B.Spine01, X, dn.squat * .16); }
     if (K === 'walk') { rotW(B.Hips, Y, Math.sin(wph) * .12); rotW(B.Spine01, Y, -Math.sin(wph) * .18); }
     if (ride) { rotW(B.Hips, Y, T * .3); rotW(B.Spine02, Y, T * .2); rotW(B.Spine01, Y, T * .22); rotW(B.Spine, Y, T * .16);
       const out = et * .5 + S.edge * br * .3; rotW(B.Spine02, Z, out * .35); rotW(B.Spine01, Z, out * .4); rotW(B.Spine, Z, out * .25);
@@ -109,7 +112,8 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
       if (K === 'walk') { const a = Math.max(0, -Math.sin(wph + (sx > 0 ? Math.PI : 0))) * .62;      // free heel: the boot turns on its toe as the leg goes back
         tgt = k.localToWorld(new V3(0, ankleH, -.2).applyAxisAngle(new V3(1, 0, 0), a).add(new V3(0, TOP, .145))); want = k.getWorldQuaternion(new Q()).multiply(new Q().setFromAxisAngle(new V3(1, 0, 0), a)).multiply(footRel[s]); }
       else if (K === 'stand' || K === 'cocoa') { const ph = wph + (sx > 0 ? Math.PI : 0), w = K === 'walk'; tgt = ctx.root.position.clone().addScaledVector(X, sx * .12).addScaledVector(Z, w ? Math.sin(ph) * .32 : sx * .03 - .03); tgt.y = (w && S.gnd ? S.gnd(tgt.x, tgt.z) : ctx.root.position.y) + ankleH + (w ? Math.max(0, Math.cos(ph)) * .14 : 0);
-        want = q.clone().multiply(new Q().setFromAxisAngle(UP, w ? 0 : sx * .22)).multiply(footRel[s]); if (w) want.premultiply(new Q().setFromAxisAngle(X, Math.max(0, -Math.sin(ph)) * .45)); }
+        const fr = dn && (sx > 0 ? 1 : -1) !== dn.side ? dn.up : 0; if (dn) tgt.addScaledVector(Z, fr * (.1 + dn.squat * .62)).addScaledVector(X, sx * (.03 + dn.squat * .05)).addScaledVector(Y, fr * (.17 + dn.squat * .06));
+        want = q.clone().multiply(new Q().setFromAxisAngle(UP, w ? 0 : sx * .22)).multiply(footRel[s]); if (fr) want.premultiply(new Q().setFromAxisAngle(X, fr * (.35 - dn.squat * 1.05))); if (w) want.premultiply(new Q().setFromAxisAngle(X, Math.max(0, -Math.sin(ph)) * .45)); }
       else { tgt = k.localToWorld(new V3(0, TOP + ankleH, -.055)); want = k.getWorldQuaternion(new Q()).multiply(footRel[s]); }
       ik2(B[s + 'UpLeg'], B[s + 'Leg'], B[s + 'Foot'], tgt, hip.clone().addScaledVector(Z, 1).addScaledVector(X, sx * .1 + (ride ? e * .25 : 0)).addScaledVector(Y, K === 'sit' ? .5 : -.1 + 1.1 * Math.max(g, ft))); setW(B[s + 'Foot'], want); }
 
@@ -125,6 +129,8 @@ export function makeSkier({ viktor, skis, poles, ctx, S, D, spr, stride, dynamic
       grip('Left'); arm('Left', off(sh.Left, .2, -.4, .24), off(sh.Left, .5, -.6, -.4)); hold('Left', off(new V3(), .1, -1, .05), Z);
     } else if (K === 'wave' || K === 'belt') {   // both hands on the poles, tips in the snow
       const b = Math.sin(S.waveT * 1.3) * .008; for (const s of ['Left', 'Right']) { const sx = SK[s]; grip(s); arm(s, off(sh[s], sx * .19, -.4 + b, .25), off(sh[s], sx * .5, -.6, -.4)); hold(s, off(new V3(), sx * .1, -1, .06), Z); }
+    } else if (dn) {   // hands on the hips, then up in the air, snapping the fingers
+      const hp = wpos(B.Hips); for (const s of ['Left', 'Right']) { const sx = SK[s], w = dn.arms, sn = Math.sin(S.dnc * 18.85 + (sx > 0 ? 0 : 1.2)) * .05; show[s] = false; const lo = off(hp, sx * .215, .1, .03), hi = off(sh[s], sx * (.34 + sn), .4 + dn.up * .05, .1), e0 = off(sh[s], sx * .75, -.32, -.22), e1 = off(sh[s], sx * .75, .02, -.05); arm(s, lo.lerp(hi, w).addScaledVector(Xa, sx * .16 * Math.sin(Math.PI * w)), e0.lerp(e1, w)); if (w > .5) H.orient(s, off(new V3(), sx * .1, 1, .1).normalize(), Z.clone().multiplyScalar(1)); }
     } else if (K === 'stand') {
       const b = Math.sin(S.waveT * 1.1) * .02; for (const s of ['Left', 'Right']) { const sx = SK[s]; show[s] = false; arm(s, off(sh[s], sx * .13, -.55, .07 + b * sx), off(sh[s], sx * .2, -.6, -.5)); }
     } else if (K === 'walk') {           // hiking with the poles: opposite arm and leg

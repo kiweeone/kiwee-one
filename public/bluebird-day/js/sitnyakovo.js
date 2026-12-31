@@ -67,6 +67,12 @@ export function makeSitnyakovo(T, world, scene, { chalet, hotel, put }) {
   // --- top of the chair: the look-out hut with a terrace, 1,780 m
   { const [x, z] = free(2404, -2196, 9), h = at(chalet(13, 9, 6.6, '#8a5a34', true, { sign: 'СИТНЯКОВО 1780 m', roof: '#5a3a24', shutter: '#8a2b1f' }), x, z, .15, 9, true); out.top = [x, z]; h.userData.kind = 'top'; }
   { const r = world.runs.find(q => q.id === 'sitnyakovo_1').pts, a = r[1], b = r[6], l = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / l, uz = (b[2] - a[2]) / l, x = a[0] + ux * 21 - uz * 3.6, z = a[2] + uz * 21 + ux * 3.6, s = board(["THE KING'S COTTAGE", '↩ behind you · 600 m'], '#5b1420', '#f3d27a', 5.2); s.position.set(x, Z(x, z) - .2, z); s.rotation.y = Math.atan2(-ux, -uz); scene.add(s); }   // you start with your back to it
+  // --- the way to Martinovi Baraki, signposted: where Sitnyakovo 3 leaves the lift line, where the ski road turns off, and at the neck
+  { const run = id => world.runs.find(q => q.id === id).pts, s2 = run('sitnyakovo_2'), s3 = run('sitnyakovo_3'), sk = run('ski_connection'); T.clearings = T.clearings || [];
+    const post = (x, z, fx, fz, lines, bg, w) => { const o = board(lines, bg, '#ffffff', w); o.position.set(x, Z(x, z) - .2, z); o.rotation.y = Math.atan2(fx - x, fz - z); scene.add(o); T.clearings.push([x, z, 5]); };
+    for (let i = 4; i < 60; i++) { let b = s2[0], bd = 1e9; for (const q of s2) { const d = Math.hypot(q[0] - s3[i][0], q[2] - s3[i][2]); if (d < bd) { bd = d; b = q; } } if (bd > s3[i][3] + b[3] + 7) { const k = (s3[i][3] + 3.5) / bd, m = s3[i - 7]; post(s3[i][0] + (b[0] - s3[i][0]) * k, s3[i][2] + (b[2] - s3[i][2]) * k, m[0], m[2], ['← МАРТИНОВИ БАРАКИ', '← MARTINOVI BARAKI'], '#c8102e', 5.6); break; } }
+    { const a = sk[1], b = sk[4], l = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / l, uz = (b[2] - a[2]) / l; post(a[0] + ux * 12 - uz * 7, a[2] + uz * 12 + ux * 7, a[0] - ux * 14, a[2] - uz * 14, ['МАРТИНОВИ БАРАКИ ↑', 'MARTINOVI BARAKI'], '#2b8a3e', 4.4); }
+    post(2118.5, -2877, 2141, -2845, ['← МАРТИНОВИ БАРАКИ 1', 'ЛИФТ · LIFT →'], '#1f5fbf', 5.2); }
   // --- Martinovi Baraki top: a small operator's hut on the clearing
   at(chalet(11, 9, 4.8, '#7a5232', false, { sign: 'МАРТИНОВИ БАРАКИ' }), 2118, -2955, Math.PI, 6);
   // --- the big hotel in the forest: three wings from one corner

@@ -442,7 +442,7 @@ function quitToTitle() { togglePause(false); $('cocoa').classList.remove('on'); 
 $('mQuit').onclick = quitToTitle; $('cQuit').onclick = quitToTitle;
 async function begin(which) {
   startAudio(); if (tiltOn) await setTilt(true); tilt0 = null;
-  $('title').classList.remove('on'); resetRun(which); setMode('ride'); if (muted && A.master) A.master.gain.value = 0;
+  $('title').classList.remove('on'); resetRun(which); setMode('ride'); countPlay(); if (muted && A.master) A.master.gain.value = 0;
   learn.start(); toast(which === 'sitnyakovo' ? 'Sitnyakovo → Martinovi Baraki → Hotel Rila' : which === 'markudjik' ? 'Markudjik bowl → Musala pathway' : 'Haramiya → Yastrebets runs', 2200);
   if (HBD && !heartFound && which !== 'sitnyakovo') { clearTimeout(begin.h); setTimeout(() => $('hint').classList.add('on'), 2600); begin.h = setTimeout(() => $('hint').classList.remove('on'), 10600); }
 }
@@ -744,6 +744,17 @@ rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null) kmTotal = +t;
 setInterval(() => { flushKm(); rpc('bbd_total', { p_season: SEASON }).then(t => { if (t !== null && !kmSending) { kmTotal = +t; showKm(); } }); }, 30000);
 addEventListener('pagehide', () => flushKm(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) flushKm(true); });
 
+// ---------- how many people play: only daily sums, nothing about anyone. Whether this browser played before is remembered in the browser itself ----------
+const COUNT = /(^|\.)kiwee\.one$/.test(location.hostname) || window.__count, played = {};
+function countPlay(friend) {
+  if (!COUNT) return; const w = [], today = new Date().toLocaleDateString('sv', { timeZone: 'Europe/Sofia' });
+  try { if (localStorage.getItem('bbd-admin')) return; } catch (_) {}   // the maker's own test rides don't count
+  if (friend) { if (played.friend) return; played.friend = true; w.push('friend'); }
+  else { w.push('run'); if (HBD) w.push('hbd'); else if (!played[rider.who]) { played[rider.who] = true; w.push(rider.who); }
+    try { const l = localStorage.getItem('bbd-played'); if (!l) w.push('new'); if (l !== today) { w.push('day', MOBILE ? 'phone' : 'computer'); localStorage.setItem('bbd-played', today); } } catch (_) {} }
+  rpc('bbd_play', { p_what: w });
+}
+
 // ---------- the reindeer in the palace yard tells the story of the place ----------
 const tale = makeTale({ T, world, scene, mobile: MOBILE, trees, lifts });
 const yeti = makeYeti({ T, scene, rider }), talker = () => tale.st.on ? tale : yeti.st.on ? yeti : null;
@@ -1036,7 +1047,7 @@ if (!HBD) {
     where: () => { const S = rider.S; return { off: mode !== 'ride' ? null : view.on ? view.planted : yeti.gear, mode: mode === 'ride' ? (['stand', 'walk', 'wave', 'cocoa'].includes(S.mode) ? S.mode : 'ride') : mode === 'hike' ? 'walk' : mode === 'lift' ? (S.mode === 'sit' ? 'lift' : S.mode === 'drag' ? 'drag' : 'ride') : mode === 'gondola' ? 'cabin' : mode, route, lobby: mode === 'title' ? { run, here: titleStep === 3 } : null, paused: paused || photoOpen, p: mode === 'gondola' ? cabin.position : mode === 'bus' ? busRide.pos : rider.root.position }; },
     load: async w => { const b = await makeRider(BASE, scene, { small: true, first: [w] }); b.dress = async w => { await b.ensure(w); b.setWho(w); if (w === 'maya' || w === 'viktor') b.model.traverse(o => { if (o.isSkinnedMesh) cleanLegs(w, o.material); }); b.root.traverse(o => { if (o.material && o.material.map) R.initTexture(o.material.map); }); }; await b.dress(w); return b; },
     on: { change: show, go: r => drop(r), full: () => toast('This ride already has four people', 3000),
-      met: f => { toast(`${who(f)} ${seen.has(f.id) ? 'is back' : 'joined your ride'}`, 2600); seen.add(f.id); blip(660, .12, 'triangle', .12); setTimeout(() => blip(990, .16, 'triangle', .12), 110); },
+      met: f => { countPlay(true); toast(`${who(f)} ${seen.has(f.id) ? 'is back' : 'joined your ride'}`, 2600); seen.add(f.id); blip(660, .12, 'triangle', .12); setTimeout(() => blip(990, .16, 'triangle', .12), 110); },
       gone: (f, why) => toast(why === 'left' ? `${who(f)} left the ride` : `${who(f)} lost the connection`, 2600) } });
   const sheet = v => { show(); $('mates').classList.toggle('on', v); };
   const make = () => { if (!friends.room || friends.state === 'full') { const r = newRoom(); friends.open(r, true); setUrl(r); } };
